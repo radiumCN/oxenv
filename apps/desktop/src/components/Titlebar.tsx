@@ -26,11 +26,14 @@ export function Titlebar({
       }}
       className="flex h-9 shrink-0 cursor-default select-none items-center justify-between border-b border-zinc-800 bg-zinc-900/90 pl-3"
     >
-      <div className="pointer-events-none flex items-center gap-2 text-xs font-medium text-zinc-300">
+      <div className="pointer-events-none flex items-center gap-2 text-xs">
         <div className="flex h-5 w-5 items-center justify-center rounded bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
           <Terminal className="h-3 w-3" />
         </div>
-        <span>OxEnv</span>
+        <span className="font-semibold tracking-tight text-zinc-200">
+          OxEnv
+        </span>
+        <span className="text-[11px] text-zinc-500">· {t.brandSubtitle}</span>
       </div>
       <div className="flex h-full items-center">
         <button

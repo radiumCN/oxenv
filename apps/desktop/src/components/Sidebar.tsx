@@ -52,15 +52,17 @@ export function Sidebar({
   const t = MESSAGES[locale];
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950 px-3 py-4">
-      <div className="mb-6 flex items-center gap-2.5 px-2">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
-          <Terminal className="h-4 w-4" />
+      {!isDesktop && (
+        <div className="mb-6 flex items-center gap-2.5 px-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
+            <Terminal className="h-4 w-4" />
+          </div>
+          <div>
+            <div className="text-sm font-semibold tracking-tight">OxEnv</div>
+            <div className="text-[11px] text-zinc-500">{t.brandSubtitle}</div>
+          </div>
         </div>
-        <div>
-          <div className="text-sm font-semibold tracking-tight">OxEnv</div>
-          <div className="text-[11px] text-zinc-500">{t.brandSubtitle}</div>
-        </div>
-      </div>
+      )}
 
       <nav className="flex flex-1 flex-col gap-1">
         {NAV_ITEMS.map(({ id, icon: Icon }) => {
