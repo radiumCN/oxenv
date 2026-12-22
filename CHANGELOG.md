@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
+### Fixed
+- **Reliable in-app update downloads under GitHub API rate limits**: when `api.github.com` returns HTTP 403 or fails and `check_for_update` falls back to `releases.atom`, OxEnv now resolves the matching platform desktop installer (including its real `sha256` digest and `Content-Length` size) from `releases/expanded_assets/<tag>` so **Download & Install** remains available with SHA-256 verification instead of dropping back to the browser release link.
+
 ## [0.1.5] - 2026-12-22
 
 ### Fixed
