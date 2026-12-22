@@ -83,6 +83,14 @@ export interface AvailableRelease {
   installed: boolean;
 }
 
+export interface BrewServiceStatus {
+  available: boolean;
+  formula: string | null;
+  installed_version: string | null;
+  latest_version: string | null;
+  outdated: boolean;
+}
+
 export interface InstallProgress {
   service_id: string;
   version: string;

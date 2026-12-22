@@ -8,6 +8,7 @@ import {
 import type {
   AvailableRelease,
   BatchServiceReport,
+  BrewServiceStatus,
   DatabaseEntry,
   DetectedService,
   HostSummary,
@@ -516,6 +517,36 @@ export const api = {
       serviceId,
       version,
       autoEnv,
+    });
+  },
+
+  async getBrewServiceStatus(serviceId: string): Promise<BrewServiceStatus> {
+    if (!isTauriRuntime()) {
+      return {
+        available: false,
+        formula: null,
+        installed_version: null,
+        latest_version: null,
+        outdated: false,
+      };
+    }
+    return invoke<BrewServiceStatus>("get_brew_service_status", {
+      serviceId,
+    });
+  },
+
+  async brewInstallOrUpgrade(
+    serviceId: string,
+    action: "install" | "upgrade",
+    targetVersion?: string | null
+  ): Promise<string> {
+    if (!isTauriRuntime()) {
+      throw new Error("Homebrew is only available in the macOS desktop app.");
+    }
+    return invoke<string>("brew_install_or_upgrade", {
+      serviceId,
+      action,
+      targetVersion: targetVersion ?? null,
     });
   },
 

@@ -503,17 +503,11 @@ impl OxEnvEngine {
             Some(cmd) => (cmd, args),
             None => {
                 // Prefer OxEnv-installed default version under OXENV_HOME/apps before system PATH.
-                let managed_bin = state.default_versions.get(service_id).and_then(|ver| {
-                    let bin_dir = detect_bin_dir(&self.paths.service_version_dir(service_id, ver));
-                    spec.binaries.iter().find_map(|name| {
-                        let candidate = if cfg!(windows) && !name.ends_with(".exe") {
-                            bin_dir.join(format!("{name}.exe"))
-                        } else {
-                            bin_dir.join(name)
-                        };
-                        candidate.is_file().then_some(candidate)
-                    })
-                });
+                let managed_bin = detector::find_managed_binary(
+                    &self.paths,
+                    &spec,
+                    state.default_versions.get(service_id).map(String::as_str),
+                );
                 let cmd_path = managed_bin
                     .or_else(|| detector::find_binary(spec.binaries))
                     .ok_or_else(|| OxEnvError::ServiceNotInstalled(service_id.into()))?;

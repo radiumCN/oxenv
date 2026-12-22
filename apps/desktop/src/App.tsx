@@ -542,9 +542,17 @@ export default function App() {
     rel: AvailableRelease,
     removeOld: boolean
   ) => {
+    if (installProgress !== null) return;
     setError(null);
     setNotice(null);
     const autoEnv = settings?.auto_write_env ?? true;
+    setInstallProgress({
+      service_id: rel.service_id,
+      version: rel.version,
+      phase: "downloading",
+      downloaded_bytes: 0,
+      total_bytes: null,
+    });
     try {
       const rep = await api.upgradeVersion(
         rel.service_id,
@@ -562,15 +570,24 @@ export default function App() {
       );
       await refreshAll();
     } catch (err) {
-      setInstallProgress(null);
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstallProgress(null);
     }
   };
 
   const handleInstallRelease = async (rel: AvailableRelease) => {
+    if (installProgress !== null) return;
     setError(null);
     setNotice(null);
     const autoEnv = settings?.auto_write_env ?? true;
+    setInstallProgress({
+      service_id: rel.service_id,
+      version: rel.version,
+      phase: "downloading",
+      downloaded_bytes: 0,
+      total_bytes: null,
+    });
     try {
       await api.installVersion(rel.service_id, rel.version, autoEnv);
       setNotice(
@@ -580,8 +597,39 @@ export default function App() {
       );
       await refreshAll();
     } catch (err) {
-      setInstallProgress(null);
       setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstallProgress(null);
+    }
+  };
+
+  const handleBrewAction = async (
+    serviceId: string,
+    action: "install" | "upgrade",
+    targetVersion: string | null
+  ) => {
+    if (installProgress !== null) return;
+    setError(null);
+    setNotice(null);
+    setInstallProgress({
+      service_id: serviceId,
+      version: targetVersion ?? "brew",
+      phase: "downloading",
+      downloaded_bytes: 0,
+      total_bytes: null,
+    });
+    try {
+      const formula = await api.brewInstallOrUpgrade(
+        serviceId,
+        action,
+        targetVersion
+      );
+      setNotice(t.workspace.brewDoneNotice(serviceId, action, formula));
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setInstallProgress(null);
     }
   };
 
@@ -1330,6 +1378,9 @@ export default function App() {
                 onInstallRelease={(rel) => void handleInstallRelease(rel)}
                 onUpgradeRelease={(rel, rmOld) =>
                   void handleUpgradeRelease(rel, rmOld)
+                }
+                onBrewAction={(svcId, action, targetVer) =>
+                  void handleBrewAction(svcId, action, targetVer)
                 }
                 onRefreshManifest={handleRefreshManifest}
                 onCopyText={(txt) => void handleCopyText(txt)}

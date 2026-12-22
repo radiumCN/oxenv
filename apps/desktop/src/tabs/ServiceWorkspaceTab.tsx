@@ -12,6 +12,7 @@ import {
 import { OriginBadge, StatusBadge } from "../components/Badges";
 import { ConfigEditor } from "../components/ConfigEditor";
 import { DatabaseManagerPanel } from "../components/DatabaseManagerPanel";
+import { InstallProgressBanner } from "../components/InstallProgressBanner";
 import { RedisBrowserPanel } from "../components/RedisBrowserPanel";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
@@ -24,6 +25,7 @@ import {
 } from "../lib/version";
 import type {
   AvailableRelease,
+  BrewServiceStatus,
   DetectedService,
   InstalledVersion,
   InstallProgress,
@@ -64,6 +66,7 @@ export function ServiceWorkspaceTab({
   onToggleAutoWriteEnv,
   onInstallRelease,
   onUpgradeRelease,
+  onBrewAction,
   onRefreshManifest,
   onCopyText,
   onNotice,
@@ -94,6 +97,11 @@ export function ServiceWorkspaceTab({
   onToggleAutoWriteEnv: (enabled: boolean) => void;
   onInstallRelease: (rel: AvailableRelease) => void;
   onUpgradeRelease: (rel: AvailableRelease, removeOld: boolean) => void;
+  onBrewAction: (
+    serviceId: string,
+    action: "install" | "upgrade",
+    targetVersion: string | null
+  ) => void;
   onRefreshManifest: () => Promise<string[]>;
   onCopyText: (text: string) => void;
   onNotice: (msg: string | null) => void;
@@ -108,6 +116,8 @@ export function ServiceWorkspaceTab({
   >(null);
   const [releases, setReleases] = useState<AvailableRelease[]>([]);
   const [releasesLoading, setReleasesLoading] = useState(false);
+  const [brewStatus, setBrewStatus] = useState<BrewServiceStatus | null>(null);
+  const [brewLoading, setBrewLoading] = useState(false);
   const [removeOldOnUpgrade, setRemoveOldOnUpgrade] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [liveLogs, setLiveLogs] = useState(false);
@@ -168,6 +178,7 @@ export function ServiceWorkspaceTab({
     setConfirmUninstall(false);
     setConfirmUninstallVerKey(null);
     setConfirmClearLogs(false);
+    setBrewStatus(null);
   }, [service.id]);
 
   // Fetch downloadable releases for this service when the Versions sub-tab is active.
@@ -193,6 +204,29 @@ export function ServiceWorkspaceTab({
       active = false;
     };
   }, [subTab, service.id, hasReleases, versions, onError]);
+
+  // On macOS, probe Homebrew formula status when a service has no manifest release for this platform.
+  useEffect(() => {
+    if (subTab !== "versions" || (hasReleases && (releasesLoading || releases.length > 0))) {
+      return;
+    }
+    let active = true;
+    setBrewLoading(true);
+    api
+      .getBrewServiceStatus(service.id)
+      .then((st) => {
+        if (active) setBrewStatus(st);
+      })
+      .catch(() => {
+        if (active) setBrewStatus(null);
+      })
+      .finally(() => {
+        if (active) setBrewLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [subTab, service.id, service.version, hasReleases, releasesLoading, releases.length]);
 
   // Load/stream logs when the Logs sub-tab is active.
   useEffect(() => {
@@ -236,6 +270,8 @@ export function ServiceWorkspaceTab({
       const updated = await onRefreshManifest();
       if (!updated.includes(service.id)) {
         setReleases([]);
+        const st = await api.getBrewServiceStatus(service.id).catch(() => null);
+        setBrewStatus(st);
         return;
       }
       const rows = await api.listAvailableVersions(service.id, false, 12, false);
@@ -387,6 +423,9 @@ export function ServiceWorkspaceTab({
       >
       {subTab === "service" && (
         <div className="max-w-5xl space-y-4">
+          {installProgress && installProgress.service_id === service.id && (
+            <InstallProgressBanner progress={installProgress} locale={locale} />
+          )}
           <section className="oxenv-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-1.5 font-mono text-xs text-zinc-400">
@@ -571,6 +610,9 @@ export function ServiceWorkspaceTab({
 
       {subTab === "versions" && (
         <div className="space-y-5">
+          {installProgress && (
+            <InstallProgressBanner progress={installProgress} locale={locale} />
+          )}
           {upgradeCandidate && currentActiveVer && (
             <section className="flex flex-col gap-3 rounded-xl border border-orange-500/30 bg-orange-500/10 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -715,13 +757,16 @@ export function ServiceWorkspaceTab({
                     })}
                     {hasExternalActive && (
                       <tr key="external-detected">
-                        <td className="px-4 py-3 font-mono text-zinc-100">
-                          <div className="inline-flex items-center gap-2">
-                            <span className="font-semibold">
+                        <td className="max-w-[320px] px-4 py-3 font-mono text-zinc-100">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className="truncate font-semibold"
+                              title={externalDisplayVer ?? undefined}
+                            >
                               {externalDisplayVer}
                             </span>
                             <OriginBadge origin="external" locale={locale} />
-                            <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                            <span className="oxenv-badge-installed shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
                               {t.versions.currentBadge}
                             </span>
                           </div>
@@ -732,12 +777,12 @@ export function ServiceWorkspaceTab({
                         >
                           {service.binary_path ?? service.version ?? "-"}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="whitespace-nowrap px-4 py-3 text-right">
                           {service.binary_path && (
                             <button
                               type="button"
                               onClick={() => onRevealPath(service.binary_path!)}
-                              className="oxenv-btn-quiet"
+                              className="oxenv-btn-quiet whitespace-nowrap"
                             >
                               {t.services.openLocation}
                             </button>
@@ -784,10 +829,78 @@ export function ServiceWorkspaceTab({
                 </button>
               </div>
             </div>
-            {!hasReleases ? (
-              <div className="p-6 text-center text-xs text-zinc-500">
-                {tw.noVersionsForService(service.name)}
-              </div>
+            {!hasReleases || (!releasesLoading && releases.length === 0) ? (
+              brewLoading ? (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  {t.loading}
+                </div>
+              ) : brewStatus?.available && brewStatus.formula ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
+                        {tw.brewFallbackTitle}
+                      </span>
+                      <span className="font-mono text-zinc-300">
+                        {tw.brewFormulaLabel(brewStatus.formula)}
+                      </span>
+                    </div>
+                    <div className="text-zinc-400">
+                      {brewStatus.installed_version && brewStatus.latest_version
+                        ? tw.brewCurrentLatest(
+                            brewStatus.installed_version,
+                            brewStatus.latest_version
+                          )
+                        : brewStatus.latest_version
+                          ? tw.brewLatestOnly(brewStatus.latest_version)
+                          : brewStatus.installed_version
+                            ? tw.brewInstalledOnly(brewStatus.installed_version)
+                            : tw.noVersionsForService(service.name)}
+                    </div>
+                  </div>
+                  {brewStatus.installed_version ? (
+                    brewStatus.outdated ? (
+                      <button
+                        type="button"
+                        disabled={installProgress !== null}
+                        onClick={() =>
+                          onBrewAction(
+                            service.id,
+                            "upgrade",
+                            brewStatus.latest_version
+                          )
+                        }
+                        className="shrink-0 whitespace-nowrap rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                      >
+                        {tw.brewUpgradeBtn(brewStatus.latest_version)}
+                      </button>
+                    ) : (
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-emerald-400">
+                        {tw.brewUpToDate}
+                      </span>
+                    )
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={installProgress !== null}
+                      onClick={() =>
+                        onBrewAction(
+                          service.id,
+                          "install",
+                          brewStatus.latest_version
+                        )
+                      }
+                      className="oxenv-btn-quiet shrink-0 whitespace-nowrap"
+                    >
+                      {tw.brewInstallBtn(brewStatus.latest_version)}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  {tw.noVersionsForService(service.name)}
+                </div>
+              )
             ) : releasesLoading ? (
               <div className="p-6 text-center text-xs text-zinc-500">
                 {t.loading}
@@ -806,7 +919,7 @@ export function ServiceWorkspaceTab({
                           <div className="inline-flex items-center gap-2">
                             <span>{rel.version}</span>
                             {matchesExternal && (
-                              <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                              <span className="oxenv-badge-installed shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
                                 {t.versions.currentExternalBadge}
                               </span>
                             )}

@@ -8,7 +8,7 @@ use sysinfo::{Pid, ProcessesToUpdate, System};
 use crate::catalog::{ServiceCategory, ServiceSpec, builtin_catalog};
 use crate::config::OxEnvPaths;
 use crate::port::{discover_listening_pids, is_port_listening};
-use crate::version::list_installed_versions;
+use crate::version::{detect_bin_dir, list_installed_versions};
 
 /// Runtime status of a service or language runtime on the host machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,8 +87,10 @@ pub fn detect_all(
             let enabled = enabled_services.iter().any(|id| id == spec.id);
 
             let has_listener_table = !listeners.is_empty();
+            let managed_bin = find_managed_binary(paths, &spec, default_ver);
             detect_spec_with_context(
                 &spec,
+                managed_bin,
                 managed_pid,
                 listener_pid,
                 owner_process,
@@ -105,6 +107,7 @@ pub fn detect_all(
 pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedService {
     detect_spec_with_context(
         spec,
+        None,
         managed_pid,
         None,
         None,
@@ -118,6 +121,7 @@ pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedServ
 #[allow(clippy::too_many_arguments)]
 fn detect_spec_with_context(
     spec: &ServiceSpec,
+    managed_binary: Option<PathBuf>,
     managed_pid: Option<u32>,
     listener_pid: Option<u32>,
     owner_process: Option<String>,
@@ -126,10 +130,22 @@ fn detect_spec_with_context(
     enabled: bool,
     has_listener_table: bool,
 ) -> DetectedService {
-    let binary_path = find_binary(spec.binaries);
-    let version = binary_path
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut binary_path = managed_binary.or_else(|| find_binary(spec.binaries));
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut version = binary_path
         .as_deref()
         .and_then(|path| probe_version(path, spec.version_args));
+
+    // macOS ships a `/usr/bin/java` stub that exits non-zero when no JDK is visible
+    // to GUI processes without `JAVA_HOME`; ignore it and check common JDK locations.
+    #[cfg(target_os = "macos")]
+    if spec.id == "java" && version.is_none() && is_macos_java_stub(binary_path.as_deref()) {
+        binary_path = find_macos_jdk_binary();
+        version = binary_path
+            .as_deref()
+            .and_then(|path| probe_version(path, spec.version_args));
+    }
 
     let installed = binary_path.is_some() || !installed_versions.is_empty();
     let port_active = if has_listener_table {
@@ -183,6 +199,24 @@ fn detect_spec_with_context(
     }
 }
 
+/// Resolve the OxEnv-managed binary for `spec`'s active default version under `OXENV_HOME/apps`.
+pub fn find_managed_binary(
+    paths: &OxEnvPaths,
+    spec: &ServiceSpec,
+    default_version: Option<&str>,
+) -> Option<PathBuf> {
+    let ver = default_version?;
+    let bin_dir = detect_bin_dir(&paths.service_version_dir(spec.id, ver));
+    spec.binaries.iter().find_map(|name| {
+        let candidate = if cfg!(windows) && !name.ends_with(".exe") {
+            bin_dir.join(format!("{name}.exe"))
+        } else {
+            bin_dir.join(name)
+        };
+        candidate.is_file().then_some(candidate)
+    })
+}
+
 /// Locate the first matching binary on `PATH` (plus common Homebrew/user locations on Unix/macOS
 /// so GUI bundles launched from Finder still detect installed runtimes and services).
 pub fn find_binary(candidates: &[&str]) -> Option<PathBuf> {
@@ -226,6 +260,9 @@ fn probe_version(path: &std::path::Path, args: &[&str]) -> Option<String> {
     }
 
     let output = cmd.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
 
@@ -240,4 +277,76 @@ fn probe_version(path: &std::path::Path, args: &[&str]) -> Option<String> {
         .map(str::trim)
         .find(|line| !line.is_empty())
         .map(ToOwned::to_owned)
+}
+
+#[cfg(target_os = "macos")]
+fn is_macos_java_stub(path: Option<&std::path::Path>) -> bool {
+    path.is_some_and(|p| p == std::path::Path::new("/usr/bin/java"))
+}
+
+/// Locate a real JDK binary on macOS when `/usr/bin/java` is an unconfigured stub
+/// (e.g. keg-only Homebrew OpenJDK installs not linked into `/opt/homebrew/bin`).
+#[cfg(target_os = "macos")]
+fn find_macos_jdk_binary() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for opt_root in ["/opt/homebrew/opt", "/usr/local/opt"] {
+        let root = std::path::Path::new(opt_root);
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        let mut names: Vec<String> = entries
+            .flatten()
+            .filter_map(|e| e.file_name().to_str().map(ToOwned::to_owned))
+            .filter(|n| n == "openjdk" || n.starts_with("openjdk@"))
+            .collect();
+        names.sort_by(|a, b| b.cmp(a));
+        for name in names {
+            candidates.push(root.join(name).join("bin").join("java"));
+        }
+    }
+    if let Ok(entries) = std::fs::read_dir("/Library/Java/JavaVirtualMachines") {
+        let mut jvms: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+        jvms.sort_by(|a, b| b.cmp(a));
+        for jvm in jvms {
+            candidates.push(jvm.join("Contents/Home/bin/java"));
+        }
+    }
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::find_spec;
+
+    #[test]
+    fn prefers_managed_default_binary_over_system_path() {
+        let temp = std::env::temp_dir().join(format!("oxenv-det-{}", uuid::Uuid::new_v4()));
+        let paths = OxEnvPaths::from_root(temp.clone());
+        let bin_dir = paths.service_version_dir("go", "1.27.5").join("bin");
+        std::fs::create_dir_all(&bin_dir).expect("mkdir bin");
+        let fake_go = bin_dir.join(if cfg!(windows) { "go.exe" } else { "go" });
+        std::fs::write(&fake_go, b"fake").expect("write go");
+
+        let spec = find_spec("go").expect("go spec");
+        let resolved = find_managed_binary(&paths, &spec, Some("1.27.5"));
+        assert_eq!(resolved.as_deref(), Some(fake_go.as_path()));
+
+        let detected = detect_spec_with_context(
+            &spec,
+            resolved,
+            None,
+            None,
+            None,
+            Some("1.27.5".to_string()),
+            vec!["1.27.5".to_string()],
+            false,
+            false,
+        );
+        assert_eq!(detected.binary_path.as_deref(), Some(fake_go.as_path()));
+        assert_eq!(detected.default_version.as_deref(), Some("1.27.5"));
+        assert!(detected.installed);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
 }

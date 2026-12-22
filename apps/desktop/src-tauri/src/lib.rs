@@ -252,6 +252,181 @@ async fn upgrade_version(
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+struct BrewServiceStatus {
+    available: bool,
+    formula: Option<String>,
+    installed_version: Option<String>,
+    latest_version: Option<String>,
+    outdated: bool,
+}
+
+#[cfg(target_os = "macos")]
+fn brew_formula_for_service(service_id: &str) -> Option<&'static str> {
+    match service_id {
+        "nginx" => Some("nginx"),
+        "apache" => Some("httpd"),
+        "redis" => Some("redis"),
+        "php" => Some("php"),
+        "mariadb" => Some("mariadb"),
+        "memcached" => Some("memcached"),
+        "rabbitmq" => Some("rabbitmq"),
+        "tomcat" => Some("tomcat"),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+async fn get_brew_service_status(service_id: String) -> Result<BrewServiceStatus, String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            let empty = BrewServiceStatus {
+                available: false,
+                formula: None,
+                installed_version: None,
+                latest_version: None,
+                outdated: false,
+            };
+            let Some(formula) = brew_formula_for_service(&service_id) else {
+                return Ok(empty);
+            };
+            let Some(brew) = oxenv_core::detector::find_binary(&["brew"]) else {
+                return Ok(empty);
+            };
+            let output = std::process::Command::new(&brew)
+                .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+                .args(["info", "--json=v2", formula])
+                .output()
+                .map_err(|e| format!("failed to run brew: {e}"))?;
+            if !output.status.success() {
+                return Ok(BrewServiceStatus {
+                    available: true,
+                    formula: Some(formula.to_string()),
+                    installed_version: None,
+                    latest_version: None,
+                    outdated: false,
+                });
+            }
+            let parsed: serde_json::Value = serde_json::from_slice(&output.stdout)
+                .map_err(|e| format!("failed to parse brew output: {e}"))?;
+            let entry = parsed
+                .get("formulae")
+                .and_then(|v| v.as_array())
+                .and_then(|a| a.first());
+            let latest_version = entry
+                .and_then(|f| f.get("versions"))
+                .and_then(|v| v.get("stable"))
+                .and_then(|v| v.as_str())
+                .map(ToOwned::to_owned);
+            let installed_version = entry
+                .and_then(|f| f.get("installed"))
+                .and_then(|v| v.as_array())
+                .and_then(|a| a.first())
+                .and_then(|i| i.get("version"))
+                .and_then(|v| v.as_str())
+                .map(ToOwned::to_owned);
+            let outdated = entry
+                .and_then(|f| f.get("outdated"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            Ok(BrewServiceStatus {
+                available: true,
+                formula: Some(formula.to_string()),
+                installed_version,
+                latest_version,
+                outdated,
+            })
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = service_id;
+        Ok(BrewServiceStatus {
+            available: false,
+            formula: None,
+            installed_version: None,
+            latest_version: None,
+            outdated: false,
+        })
+    }
+}
+
+#[tauri::command]
+async fn brew_install_or_upgrade(
+    app: AppHandle,
+    service_id: String,
+    action: String,
+    target_version: Option<String>,
+) -> Result<String, String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            let formula = brew_formula_for_service(&service_id).ok_or_else(|| {
+                format!("No Homebrew formula configured for service '{service_id}'")
+            })?;
+            let brew_cmd = match action.as_str() {
+                "install" => "install",
+                "upgrade" => "upgrade",
+                other => return Err(format!("Unsupported Homebrew action: {other}")),
+            };
+            let brew = oxenv_core::detector::find_binary(&["brew"])
+                .ok_or_else(|| "Homebrew (brew) is not installed".to_string())?;
+            let label = target_version
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(formula)
+                .to_string();
+            let _ = app.emit(
+                "oxenv://install-progress",
+                oxenv_core::InstallProgress {
+                    service_id: service_id.clone(),
+                    version: label.clone(),
+                    phase: oxenv_core::InstallPhase::Downloading,
+                    downloaded_bytes: 0,
+                    total_bytes: None,
+                },
+            );
+            let output = std::process::Command::new(&brew)
+                .env("HOMEBREW_NO_AUTO_UPDATE", "1")
+                .env("HOMEBREW_NO_INSTALL_CLEANUP", "1")
+                .args([brew_cmd, formula])
+                .output();
+            let _ = app.emit(
+                "oxenv://install-progress",
+                oxenv_core::InstallProgress {
+                    service_id: service_id.clone(),
+                    version: label,
+                    phase: oxenv_core::InstallPhase::Done,
+                    downloaded_bytes: 0,
+                    total_bytes: None,
+                },
+            );
+            let output = output.map_err(|e| format!("failed to run brew: {e}"))?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let detail = if !stderr.trim().is_empty() {
+                    stderr.trim().lines().last().unwrap_or_default().to_string()
+                } else {
+                    stdout.trim().lines().last().unwrap_or_default().to_string()
+                };
+                return Err(format!("brew {brew_cmd} {formula} failed: {detail}"));
+            }
+            Ok(formula.to_string())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, service_id, action, target_version);
+        Err("Homebrew is only supported on macOS".to_string())
+    }
+}
+
 #[tauri::command]
 async fn uninstall_version(service_id: String, version: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1563,6 +1738,8 @@ pub fn run() {
             list_available_versions,
             install_version,
             upgrade_version,
+            get_brew_service_status,
+            brew_install_or_upgrade,
             uninstall_version,
             use_version,
             resolve_current_env,

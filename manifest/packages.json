@@ -650,7 +650,7 @@
     },
     {
       "service_id": "java",
-      "version": "21.0.13+100000002.0.LTS",
+      "version": "21.0.13.1",
       "lts": true,
       "released_at": "2026-11-21",
       "assets": {
@@ -688,7 +688,7 @@
     },
     {
       "service_id": "java",
-      "version": "17.0.21+100000002",
+      "version": "17.0.21.1",
       "lts": true,
       "released_at": "2026-11-20",
       "assets": {

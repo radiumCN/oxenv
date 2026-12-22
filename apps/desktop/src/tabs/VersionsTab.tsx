@@ -1,5 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { OriginBadge } from "../components/Badges";
+import { InstallProgressBanner } from "../components/InstallProgressBanner";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import { extractSemver, isPathInside, isSameVersion } from "../lib/version";
@@ -84,43 +85,7 @@ export function VersionsTab({
   return (
     <div className="space-y-6">
       {installProgress && (
-        <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 text-xs text-orange-200">
-          <div className="flex items-center justify-between font-medium">
-            <span>
-              {t.versions.phaseLabels[installProgress.phase]}:{" "}
-              {installProgress.service_id} {installProgress.version}
-            </span>
-            {installProgress.phase === "downloading" &&
-              installProgress.total_bytes && (
-                <span>
-                  {Math.round(
-                    (installProgress.downloaded_bytes /
-                      installProgress.total_bytes) *
-                      100
-                  )}
-                  %
-                </span>
-              )}
-          </div>
-          {installProgress.phase === "downloading" &&
-            installProgress.total_bytes && (
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-900">
-                <div
-                  className="h-full bg-orange-400 transition-all"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      Math.round(
-                        (installProgress.downloaded_bytes /
-                          installProgress.total_bytes) *
-                          100
-                      )
-                    )}%`,
-                  }}
-                />
-              </div>
-            )}
-        </div>
+        <InstallProgressBanner progress={installProgress} locale={locale} />
       )}
 
       <section className="overflow-hidden oxenv-card">

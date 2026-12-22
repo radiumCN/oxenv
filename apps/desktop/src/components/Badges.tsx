@@ -16,7 +16,7 @@ export function StatusBadge({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none ${styles[status]}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none ${styles[status]}`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
@@ -46,7 +46,7 @@ export function OriginBadge({
       : "border-zinc-700 bg-zinc-800/80 text-zinc-300";
   return (
     <span
-      className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${cls}`}
+      className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${cls}`}
     >
       {MESSAGES[locale].origin[origin]}
     </span>

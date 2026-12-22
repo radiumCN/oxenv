@@ -205,12 +205,14 @@ pub fn fetch_unified_manifest(paths: &OxEnvPaths, use_cache: bool) -> Result<Rem
     Ok(serde_json::from_str(&body)?)
 }
 
-/// Return the ordered list of all installable service ids from the active manifest plus built-in fallbacks.
+/// Return the ordered list of installable service ids available for the current host platform
+/// from the active manifest plus built-in fallbacks.
 pub fn list_supported_release_services(
     paths: &OxEnvPaths,
     configured_url: Option<&str>,
     use_cache: bool,
 ) -> Vec<String> {
+    let platform = current_platform();
     let mut ids: Vec<String> = Vec::new();
     let mut push_unique = |id: &str| {
         if !ids.iter().any(|existing| existing == id) {
@@ -231,7 +233,9 @@ pub fn list_supported_release_services(
     if let Some(url) = custom_url {
         if let Ok(manifest) = fetch_custom_manifest(paths, &url, use_cache) {
             for pkg in manifest.packages {
-                push_unique(&pkg.service_id);
+                if pkg.assets.contains_key(platform) {
+                    push_unique(&pkg.service_id);
+                }
             }
         }
         return ids;
@@ -239,7 +243,9 @@ pub fn list_supported_release_services(
 
     if let Ok(manifest) = fetch_unified_manifest(paths, use_cache) {
         for pkg in manifest.packages {
-            push_unique(&pkg.service_id);
+            if pkg.assets.contains_key(platform) {
+                push_unique(&pkg.service_id);
+            }
         }
     }
 

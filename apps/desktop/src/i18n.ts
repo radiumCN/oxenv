@@ -306,6 +306,21 @@ export const MESSAGES = {
       sidebarQuickLogs: "Open logs folder",
       noVersionsForService: (svc: string) =>
         `No downloadable releases listed for ${svc} yet.`,
+      brewFallbackTitle: "Homebrew (macOS)",
+      brewFormulaLabel: (formula: string) => `Formula: ${formula}`,
+      brewCurrentLatest: (installed: string, latest: string) =>
+        `Installed ${installed} · Latest ${latest}`,
+      brewLatestOnly: (latest: string) => `Latest stable: ${latest}`,
+      brewInstalledOnly: (installed: string) => `Installed: ${installed}`,
+      brewUpToDate: "Up to date",
+      brewInstallBtn: (ver: string | null) =>
+        ver ? `Install ${ver} via Homebrew` : "Install via Homebrew",
+      brewUpgradeBtn: (ver: string | null) =>
+        ver ? `Upgrade to ${ver} via Homebrew` : "Upgrade via Homebrew",
+      brewDoneNotice: (svc: string, action: "install" | "upgrade", formula: string) =>
+        action === "upgrade"
+          ? `Upgraded ${svc} (brew formula: ${formula}).`
+          : `Installed ${svc} (brew formula: ${formula}).`,
       sidebarOther: "Other",
       navToolbox: "Toolbox",
       settingsTabGeneral: "General",
@@ -632,6 +647,21 @@ export const MESSAGES = {
       sidebarQuickLogs: "打开日志目录",
       noVersionsForService: (svc: string) =>
         `当前清单中暂无 ${svc} 的可下载版本。`,
+      brewFallbackTitle: "Homebrew（macOS）",
+      brewFormulaLabel: (formula: string) => `Formula：${formula}`,
+      brewCurrentLatest: (installed: string, latest: string) =>
+        `当前 ${installed} · 最新 ${latest}`,
+      brewLatestOnly: (latest: string) => `最新稳定版：${latest}`,
+      brewInstalledOnly: (installed: string) => `已安装：${installed}`,
+      brewUpToDate: "已是最新",
+      brewInstallBtn: (ver: string | null) =>
+        ver ? `使用 Homebrew 安装 ${ver}` : "使用 Homebrew 安装",
+      brewUpgradeBtn: (ver: string | null) =>
+        ver ? `使用 Homebrew 升级至 ${ver}` : "使用 Homebrew 升级",
+      brewDoneNotice: (svc: string, action: "install" | "upgrade", formula: string) =>
+        action === "upgrade"
+          ? `已通过 Homebrew 升级 ${svc}（${formula}）。`
+          : `已通过 Homebrew 安装 ${svc}（${formula}）。`,
       sidebarOther: "其他",
       navToolbox: "工具箱",
       settingsTabGeneral: "通用",

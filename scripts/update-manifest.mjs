@@ -180,7 +180,10 @@ async function fetchJava() {
         const item = rows?.[0];
         const pkg = item?.binary?.package;
         if (!pkg?.link || !pkg?.checksum) continue;
-        version = item.version?.semver || String(major);
+        version =
+          item.version?.openjdk_version?.split("+")[0] ||
+          item.version?.semver ||
+          String(major);
         released_at = item.binary?.updated_at?.split("T")[0];
         assets[plat] = {
           url: pkg.link,
