@@ -22,6 +22,7 @@ import type {
   ResolvedEnv,
   ServiceConfigFile,
   SiteRecord,
+  UpdateAsset,
   UpdateInfo,
   UpgradeReport,
   UserEnvSnapshot,
@@ -1119,8 +1120,29 @@ export const api = {
         published_at: null,
         notes: null,
         has_published_release: false,
+        download_asset: null,
       };
     }
     return invoke<UpdateInfo>("check_for_update");
+  },
+
+  async downloadAndLaunchUpdate(
+    asset: UpdateAsset,
+    launch = true
+  ): Promise<string> {
+    if (!isTauriRuntime()) {
+      window.open(asset.url, "_blank", "noopener,noreferrer");
+      return asset.name;
+    }
+    return invoke<string>("download_and_launch_update", { asset, launch });
+  },
+
+  async onUpdateProgress(
+    cb: (progress: InstallProgress) => void
+  ): Promise<() => void> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<InstallProgress>("oxenv://update-progress", (event) => {
+      cb(event.payload);
+    });
   },
 };

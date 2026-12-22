@@ -1,13 +1,27 @@
 use std::cmp::Ordering;
+use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::archive::verify_sha256;
+use crate::config::OxEnvPaths;
+use crate::downloader::{InstallPhase, InstallProgress, download_to_file};
 use crate::error::{OxEnvError, Result};
-use crate::manifest::parse_github_atom_entries;
+use crate::manifest::{parse_github_atom_entries, validate_download_url};
 
 pub const OXENV_REPO: &str = "radiumCN/oxenv";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Downloadable desktop installer asset matched to the current platform.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateAsset {
+    pub name: String,
+    pub url: String,
+    pub size_bytes: Option<u64>,
+    pub sha256: Option<String>,
+}
 
 /// Result of checking GitHub Releases for a newer OxEnv version.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,6 +33,18 @@ pub struct UpdateInfo {
     pub published_at: Option<String>,
     pub notes: Option<String>,
     pub has_published_release: bool,
+    #[serde(default)]
+    pub download_asset: Option<UpdateAsset>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ReleaseAssetRow {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    size: Option<u64>,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -29,6 +55,126 @@ struct LatestReleaseRow {
     published_at: Option<String>,
     #[serde(default)]
     body: Option<String>,
+    #[serde(default)]
+    assets: Vec<ReleaseAssetRow>,
+}
+
+/// Pick the best desktop installer asset for the given OS/architecture.
+fn select_platform_installer(
+    assets: &[ReleaseAssetRow],
+    os: &str,
+    arch: &str,
+) -> Option<UpdateAsset> {
+    let preferred_suffixes: &[&str] = match (os, arch) {
+        ("windows", "x86_64") => &["_x64-setup.exe", "_x64_en-US.msi", ".msi"],
+        ("macos", "aarch64") => &["_aarch64.dmg", "_aarch64.app.tar.gz"],
+        ("macos", "x86_64") => &["_x64.dmg", "_x64.app.tar.gz"],
+        ("linux", "x86_64") => &["_amd64.AppImage", "_amd64.deb"],
+        _ => return None,
+    };
+
+    for suffix in preferred_suffixes {
+        if let Some(row) = assets.iter().find(|a| {
+            let n = a.name.as_str();
+            !n.starts_with("oxenv-cli-") && n.ends_with(suffix)
+        }) {
+            if validate_download_url(&row.browser_download_url).is_err() {
+                continue;
+            }
+            let sha256 = row
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .map(|h| h.trim().to_ascii_lowercase())
+                .filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()));
+            return Some(UpdateAsset {
+                name: row.name.clone(),
+                url: row.browser_download_url.clone(),
+                size_bytes: row.size,
+                sha256,
+            });
+        }
+    }
+    None
+}
+
+/// Stream-download an OxEnv desktop update installer into the user's Downloads folder,
+/// verifying SHA-256 when provided by GitHub Releases.
+pub fn download_update_installer<F>(
+    paths: &OxEnvPaths,
+    asset: &UpdateAsset,
+    mut on_progress: F,
+) -> Result<PathBuf>
+where
+    F: FnMut(InstallProgress),
+{
+    let name = asset.name.trim();
+    if name.is_empty()
+        || name == "."
+        || name == ".."
+        || name.contains('/')
+        || name.contains('\\')
+        || name.contains('\0')
+    {
+        return Err(OxEnvError::InvalidPath(format!(
+            "invalid update asset filename: '{name}'"
+        )));
+    }
+    validate_download_url(&asset.url)?;
+
+    let target_dir = dirs::download_dir().unwrap_or_else(|| paths.downloads_dir.clone());
+    fs::create_dir_all(&target_dir).map_err(|source| OxEnvError::Io {
+        path: target_dir.display().to_string(),
+        source,
+    })?;
+    let final_path = target_dir.join(name);
+    let part_path = target_dir.join(format!("{name}.part"));
+
+    let dl_res = download_to_file(&asset.url, &part_path, |downloaded, total| {
+        on_progress(InstallProgress {
+            service_id: "oxenv".to_string(),
+            version: name.to_string(),
+            phase: InstallPhase::Downloading,
+            downloaded_bytes: downloaded,
+            total_bytes: total.or(asset.size_bytes),
+        });
+    });
+    if let Err(err) = dl_res {
+        let _ = fs::remove_file(&part_path);
+        return Err(err);
+    }
+
+    if let Some(expected) = asset.sha256.as_deref() {
+        on_progress(InstallProgress {
+            service_id: "oxenv".to_string(),
+            version: name.to_string(),
+            phase: InstallPhase::Verifying,
+            downloaded_bytes: 0,
+            total_bytes: None,
+        });
+        if let Err(err) = verify_sha256(&part_path, expected) {
+            let _ = fs::remove_file(&part_path);
+            return Err(err);
+        }
+    }
+
+    if final_path.exists() {
+        let _ = fs::remove_file(&final_path);
+    }
+    fs::rename(&part_path, &final_path).map_err(|source| OxEnvError::Io {
+        path: final_path.display().to_string(),
+        source,
+    })?;
+
+    on_progress(InstallProgress {
+        service_id: "oxenv".to_string(),
+        version: name.to_string(),
+        phase: InstallPhase::Done,
+        downloaded_bytes: 0,
+        total_bytes: None,
+    });
+
+    Ok(final_path)
 }
 
 /// Compare two semver-like version strings (`"v0.2.0"` vs `"0.1.9"`).
@@ -90,6 +236,11 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                 .body
                 .map(|b| b.trim().to_string())
                 .filter(|b| !b.is_empty());
+            let download_asset = select_platform_installer(
+                &row.assets,
+                std::env::consts::OS,
+                std::env::consts::ARCH,
+            );
             Ok(UpdateInfo {
                 current_version: CURRENT_VERSION.to_string(),
                 latest_version: Some(latest),
@@ -100,6 +251,7 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                     .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
                 notes,
                 has_published_release: true,
+                download_asset,
             })
         }
         Err(ureq::Error::Status(404, _)) => Ok(UpdateInfo {
@@ -110,6 +262,7 @@ pub fn check_for_update() -> Result<UpdateInfo> {
             published_at: None,
             notes: None,
             has_published_release: false,
+            download_asset: None,
         }),
         Err(_) => {
             // Fall back to public Atom feed when rate-limited.
@@ -135,6 +288,7 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                         published_at,
                         notes: None,
                         has_published_release: true,
+                        download_asset: None,
                     })
                 }
                 None => Ok(UpdateInfo {
@@ -145,6 +299,7 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                     published_at: None,
                     notes: None,
                     has_published_release: false,
+                    download_asset: None,
                 }),
             }
         }
@@ -162,5 +317,50 @@ mod tests {
         assert!(is_newer_version("0.1.10", "0.1.2"));
         assert!(!is_newer_version("0.1.0", "0.1.0"));
         assert!(!is_newer_version("0.0.9", "0.1.0"));
+    }
+
+    #[test]
+    fn selects_platform_installer_and_ignores_cli_archive() {
+        let mk = |name: &str| ReleaseAssetRow {
+            name: name.to_string(),
+            browser_download_url: format!(
+                "https://github.com/radiumCN/oxenv/releases/download/v0.1.2/{name}"
+            ),
+            size: Some(1024),
+            digest: Some(format!("sha256:{}", "a".repeat(64))),
+        };
+        let assets = vec![
+            mk("oxenv-cli-windows-x86_64.zip"),
+            mk("OxEnv_0.1.2_x64_en-US.msi"),
+            mk("OxEnv_0.1.2_x64-setup.exe"),
+            mk("OxEnv_0.1.2_aarch64.dmg"),
+            mk("OxEnv_0.1.2_x64.dmg"),
+            mk("OxEnv_0.1.2_amd64.AppImage"),
+        ];
+
+        assert_eq!(
+            select_platform_installer(&assets, "windows", "x86_64")
+                .unwrap()
+                .name,
+            "OxEnv_0.1.2_x64-setup.exe"
+        );
+        assert_eq!(
+            select_platform_installer(&assets, "macos", "aarch64")
+                .unwrap()
+                .name,
+            "OxEnv_0.1.2_aarch64.dmg"
+        );
+        assert_eq!(
+            select_platform_installer(&assets, "macos", "x86_64")
+                .unwrap()
+                .name,
+            "OxEnv_0.1.2_x64.dmg"
+        );
+        assert_eq!(
+            select_platform_installer(&assets, "linux", "x86_64")
+                .unwrap()
+                .name,
+            "OxEnv_0.1.2_amd64.AppImage"
+        );
     }
 }

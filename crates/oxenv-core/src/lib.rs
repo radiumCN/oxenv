@@ -77,7 +77,10 @@ pub use template::{
     primary_config_path, read_service_config, render_base_nginx_conf, reset_service_config,
     save_service_config,
 };
-pub use updater::{CURRENT_VERSION, OXENV_REPO, UpdateInfo, check_for_update, is_newer_version};
+pub use updater::{
+    CURRENT_VERSION, OXENV_REPO, UpdateAsset, UpdateInfo, check_for_update,
+    download_update_installer, is_newer_version,
+};
 pub use version::{
     InstalledVersion, detect_bin_dir, list_all_installed_versions, list_installed_versions,
     match_version, validate_version_name,

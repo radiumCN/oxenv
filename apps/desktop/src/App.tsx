@@ -93,6 +93,12 @@ export default function App() {
   const [envValInput, setEnvValInput] = useState<string>("");
   const [envPathInput, setEnvPathInput] = useState<string>("");
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<InstallProgress | null>(
+    null
+  );
+  const [downloadedInstallerPath, setDownloadedInstallerPath] = useState<
+    string | null
+  >(null);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
@@ -267,6 +273,21 @@ export default function App() {
     api
       .onInstallProgress((progress) => {
         setInstallProgress(progress.phase === "done" ? null : progress);
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    api
+      .onUpdateProgress((progress) => {
+        setUpdateProgress(progress.phase === "done" ? null : progress);
       })
       .then((fn) => {
         unlisten = fn;
@@ -980,6 +1001,25 @@ export default function App() {
     }
   };
 
+  const handleDownloadUpdate = async () => {
+    const asset = updateInfo?.download_asset;
+    if (!asset || isBusy("settings:update-download")) return;
+    setError(null);
+    setNotice(null);
+    setDownloadedInstallerPath(null);
+    await runBusy("settings:update-download", async () => {
+      try {
+        const savedPath = await api.downloadAndLaunchUpdate(asset, true);
+        setDownloadedInstallerPath(savedPath);
+        setNotice(t.settings.updateLaunchedNotice(savedPath));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setUpdateProgress(null);
+      }
+    });
+  };
+
   const handleExportBackup = async () => {
     if (isBusy("settings:export")) return;
     setError(null);
@@ -1456,8 +1496,12 @@ export default function App() {
                 onAddUserPath={(dir) => void handleAddUserPath(dir)}
                 onRemoveUserPath={(dir) => void handleRemoveUserPath(dir)}
                 updateInfo={updateInfo}
+                updateProgress={updateProgress}
+                downloadedInstallerPath={downloadedInstallerPath}
                 checkingUpdate={checkingUpdate}
                 onCheckUpdate={() => void handleCheckUpdate()}
+                onDownloadUpdate={() => void handleDownloadUpdate()}
+                onRevealPath={(p) => void handleRevealPath(p)}
                 onOpenExternalUrl={(url) => void api.openExternalUrl(url)}
                 backupJson={backupJson}
                 onBackupJsonChange={setBackupJson}

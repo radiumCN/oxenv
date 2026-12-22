@@ -169,6 +169,13 @@ export interface UserEnvSnapshot {
   os_user_path: string[];
 }
 
+export interface UpdateAsset {
+  name: string;
+  url: string;
+  size_bytes: number | null;
+  sha256: string | null;
+}
+
 export interface UpdateInfo {
   current_version: string;
   latest_version: string | null;
@@ -177,6 +184,7 @@ export interface UpdateInfo {
   published_at: string | null;
   notes: string | null;
   has_published_release: boolean;
+  download_asset: UpdateAsset | null;
 }
 
 export interface ServiceConfigFile {

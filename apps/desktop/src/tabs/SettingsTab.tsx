@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { Download, ExternalLink, FolderOpen } from "lucide-react";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type {
   DetectedService,
   HostSummary,
+  InstallProgress,
   OxEnvSettings,
   ServiceCategory,
   UpdateInfo,
@@ -50,8 +51,12 @@ export function SettingsTab({
   onAddUserPath,
   onRemoveUserPath,
   updateInfo,
+  updateProgress,
+  downloadedInstallerPath,
   checkingUpdate,
   onCheckUpdate,
+  onDownloadUpdate,
+  onRevealPath,
   onOpenExternalUrl,
   backupJson,
   onBackupJsonChange,
@@ -87,8 +92,12 @@ export function SettingsTab({
   onAddUserPath: (dir: string) => void;
   onRemoveUserPath: (dir: string) => void;
   updateInfo: UpdateInfo | null;
+  updateProgress: InstallProgress | null;
+  downloadedInstallerPath: string | null;
   checkingUpdate: boolean;
   onCheckUpdate: () => void;
+  onDownloadUpdate: () => void;
+  onRevealPath: (path: string) => void;
   onOpenExternalUrl: (url: string) => void;
   backupJson: string;
   onBackupJsonChange: (val: string) => void;
@@ -448,42 +457,158 @@ export function SettingsTab({
         </section>
       )}
 
-      {subTab === "about" && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
-          <div>
-            <div className="text-sm font-medium">{t.settings.updateTitle}</div>
-            <div className="mt-1 text-xs text-zinc-500">
-              {updateInfo
-                ? !updateInfo.has_published_release
-                  ? t.settings.updateNoRelease(updateInfo.current_version)
-                  : updateInfo.update_available
-                    ? t.settings.updateAvailable(updateInfo.latest_version ?? "")
-                    : t.settings.updateUpToDate(updateInfo.current_version)
-                : t.settings.updateCurrent(appVersion)}
+      {subTab === "about" && (() => {
+        const dlBusy = isBusy("settings:update-download");
+        const pct =
+          updateProgress &&
+          updateProgress.total_bytes &&
+          updateProgress.total_bytes > 0
+            ? Math.min(
+                100,
+                Math.round(
+                  (updateProgress.downloaded_bytes /
+                    updateProgress.total_bytes) *
+                    100
+                )
+              )
+            : null;
+        const fmtMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+        return (
+          <section className="space-y-4 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/oxenv-logo.svg"
+                  alt="OxEnv"
+                  className="h-9 w-9 shrink-0"
+                />
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+                    <span>{t.settings.updateTitle}</span>
+                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                      v{appVersion}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-xs text-zinc-500">
+                    {updateInfo
+                      ? !updateInfo.has_published_release
+                        ? t.settings.updateNoRelease(updateInfo.current_version)
+                        : updateInfo.update_available
+                          ? t.settings.updateAvailable(
+                              updateInfo.latest_version ?? ""
+                            )
+                          : t.settings.updateUpToDate(
+                              updateInfo.current_version
+                            )
+                      : t.settings.updateCurrent(appVersion)}
+                    {updateInfo?.published_at &&
+                      ` · ${updateInfo.published_at}`}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {updateInfo?.update_available && updateInfo.download_asset && (
+                  <button
+                    onClick={onDownloadUpdate}
+                    disabled={dlBusy}
+                    className="inline-flex items-center gap-1.5 rounded-md bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {dlBusy
+                      ? updateProgress?.phase === "verifying"
+                        ? t.settings.verifyingUpdate
+                        : t.settings.downloadingUpdate
+                      : t.settings.downloadInstallBtn}
+                    {!dlBusy &&
+                      updateInfo.download_asset.size_bytes != null && (
+                        <span className="font-mono text-[10px] opacity-80">
+                          ({fmtMb(updateInfo.download_asset.size_bytes)})
+                        </span>
+                      )}
+                  </button>
+                )}
+                {updateInfo?.update_available && (
+                  <button
+                    onClick={() => onOpenExternalUrl(updateInfo.release_url)}
+                    className={`inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium ${
+                      updateInfo.download_asset
+                        ? "border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                        : "bg-orange-500 text-zinc-950 hover:bg-orange-400"
+                    }`}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    {t.settings.openReleaseBtn}
+                  </button>
+                )}
+                <button
+                  onClick={onCheckUpdate}
+                  disabled={checkingUpdate || dlBusy}
+                  className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
+                >
+                  {checkingUpdate
+                    ? t.settings.checkingUpdate
+                    : t.settings.checkUpdateBtn}
+                </button>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            {updateInfo?.update_available && (
-              <button
-                onClick={() => onOpenExternalUrl(updateInfo.release_url)}
-                className="inline-flex items-center gap-1 rounded-md bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                {t.settings.openReleaseBtn}
-              </button>
+
+            {updateProgress && (
+              <div className="space-y-1.5 rounded-lg border border-orange-500/20 bg-zinc-950/70 p-3">
+                <div className="flex items-center justify-between text-[11px] text-zinc-300">
+                  <span className="truncate font-mono">
+                    {updateProgress.version}
+                  </span>
+                  <span className="shrink-0 font-mono text-orange-300">
+                    {updateProgress.phase === "verifying"
+                      ? t.settings.verifyingUpdate
+                      : pct != null
+                        ? `${pct}% (${fmtMb(updateProgress.downloaded_bytes)} / ${fmtMb(updateProgress.total_bytes ?? 0)})`
+                        : fmtMb(updateProgress.downloaded_bytes)}
+                  </span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">
+                  <div
+                    className="h-full rounded-full bg-orange-500 transition-all duration-150"
+                    style={{
+                      width:
+                        updateProgress.phase === "verifying"
+                          ? "100%"
+                          : `${pct ?? 15}%`,
+                    }}
+                  />
+                </div>
+              </div>
             )}
-            <button
-              onClick={onCheckUpdate}
-              disabled={checkingUpdate}
-              className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
-            >
-              {checkingUpdate
-                ? t.settings.checkingUpdate
-                : t.settings.checkUpdateBtn}
-            </button>
-          </div>
-        </section>
-      )}
+
+            {downloadedInstallerPath && !updateProgress && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-200">
+                <span className="truncate font-mono text-[11px]">
+                  {downloadedInstallerPath}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onRevealPath(downloadedInstallerPath)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/20"
+                >
+                  <FolderOpen className="h-3 w-3" />
+                  {t.settings.openInstallerFolder}
+                </button>
+              </div>
+            )}
+
+            {updateInfo?.notes && (
+              <div className="space-y-1.5 border-t border-zinc-800/70 pt-3">
+                <div className="text-[11px] font-medium text-zinc-400">
+                  {t.settings.releaseNotesLabel}
+                </div>
+                <pre className="oxenv-scroll max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3 font-sans text-xs leading-relaxed text-zinc-300">
+                  {updateInfo.notes}
+                </pre>
+              </div>
+            )}
+          </section>
+        );
+      })()}
       </div>
     </div>
   );

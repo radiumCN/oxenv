@@ -233,7 +233,14 @@ export const MESSAGES = {
       updateNoRelease: (ver: string) =>
         `Current version v${ver} — no GitHub Release published yet.`,
       updateAvailable: (ver: string) => `New version available: v${ver}`,
-      openReleaseBtn: "Open Release",
+      openReleaseBtn: "Release",
+      downloadInstallBtn: "Download & Install",
+      downloadingUpdate: "Downloading...",
+      verifyingUpdate: "Verifying SHA-256...",
+      updateLaunchedNotice: (path: string) =>
+        `Installer downloaded and launched: ${path}`,
+      openInstallerFolder: "Show in Folder",
+      releaseNotesLabel: "Release Notes",
       envTitle: "User Environment Variables & PATH",
       envDesc:
         "Writes to your current user environment (Windows HKCU / Unix shell profile). Restart open terminals to pick up changes.",
@@ -529,7 +536,13 @@ export const MESSAGES = {
       updateNoRelease: (ver: string) =>
         `当前版本 v${ver} — 仓库暂未发布 GitHub Release。`,
       updateAvailable: (ver: string) => `发现新版本：v${ver}`,
-      openReleaseBtn: "前往下载",
+      openReleaseBtn: "Release",
+      downloadInstallBtn: "立即下载安装",
+      downloadingUpdate: "正在下载...",
+      verifyingUpdate: "校验 SHA-256...",
+      updateLaunchedNotice: (path: string) => `安装包已下载并启动：${path}`,
+      openInstallerFolder: "打开所在文件夹",
+      releaseNotesLabel: "更新内容",
       envTitle: "用户环境变量与 PATH",
       envDesc:
         "仅写入当前用户级环境（Windows HKCU / Unix Shell 配置，无需管理员权限）。重启终端后生效。",

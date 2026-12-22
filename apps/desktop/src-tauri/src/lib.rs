@@ -9,7 +9,7 @@ use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
     OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord,
     ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, ServiceConfigFile, SiteRecord,
-    UpdateInfo, UpgradeReport, UserEnvSnapshot,
+    UpdateAsset, UpdateInfo, UpgradeReport, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -927,6 +927,92 @@ async fn check_for_update() -> Result<UpdateInfo, String> {
 }
 
 #[tauri::command]
+async fn download_and_launch_update(
+    app: AppHandle,
+    asset: UpdateAsset,
+    launch: bool,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let path = oxenv_core::download_update_installer(&engine.paths, &asset, |progress| {
+            let _ = app.emit("oxenv://update-progress", progress);
+        })
+        .map_err(|e| e.to_string())?;
+
+        if launch {
+            launch_downloaded_installer(&path)?;
+        }
+        Ok(path.display().to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn launch_downloaded_installer(path: &std::path::Path) -> Result<(), String> {
+    let lower = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let allowed = lower.ends_with(".exe")
+        || lower.ends_with(".msi")
+        || lower.ends_with(".dmg")
+        || lower.ends_with(".appimage")
+        || lower.ends_with(".deb")
+        || lower.ends_with(".rpm")
+        || lower.ends_with(".tar.gz");
+    if !allowed {
+        return Err("downloaded file is not a supported installer format".to_string());
+    }
+
+    #[cfg(windows)]
+    {
+        if lower.ends_with(".exe") {
+            std::process::Command::new(path)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        } else if lower.ends_with(".msi") {
+            std::process::Command::new("msiexec")
+                .args(["/i"])
+                .arg(path)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        } else {
+            open_in_os(&path.display().to_string())?;
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(path)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        if lower.ends_with(".appimage") {
+            use std::os::unix::fs::PermissionsExt;
+            let mut perms = std::fs::metadata(path)
+                .map_err(|e| e.to_string())?
+                .permissions();
+            perms.set_mode(0o755);
+            std::fs::set_permissions(path, perms).map_err(|e| e.to_string())?;
+            std::process::Command::new(path)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        } else {
+            std::process::Command::new("xdg-open")
+                .arg(path)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("http://") || lower.starts_with("https://")) {
@@ -1315,6 +1401,7 @@ pub fn run() {
             export_config_backup,
             import_config_backup,
             check_for_update,
+            download_and_launch_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");
