@@ -9,22 +9,22 @@ export function StatusBadge({
   locale: Locale;
 }) {
   const styles: Record<ServiceStatus, string> = {
-    running: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    stopped: "bg-zinc-800 text-zinc-300 border-zinc-700",
-    installed: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    not_installed: "bg-zinc-900 text-zinc-500 border-zinc-800",
+    running: "oxenv-badge-running",
+    stopped: "oxenv-badge-stopped",
+    installed: "oxenv-badge-installed",
+    not_installed: "oxenv-badge-missing",
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[status]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none ${styles[status]}`}
     >
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           status === "running"
-            ? "bg-emerald-400"
+            ? "bg-emerald-500"
             : status === "installed"
-              ? "bg-sky-400"
-              : "bg-zinc-500"
+              ? "bg-emerald-500/75"
+              : "bg-zinc-400"
         }`}
       />
       {MESSAGES[locale].status[status]}

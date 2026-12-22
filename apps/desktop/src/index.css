@@ -92,8 +92,56 @@ html.ox-light .text-red-400,
 html.ox-light .text-red-200 {
   color: #b91c1c;
 }
+html.ox-light .text-sky-300,
+html.ox-light .text-sky-400,
+html.ox-light .text-sky-200 {
+  color: #0369a1;
+}
 html.ox-light .bg-orange-500.text-zinc-950 {
   color: #ffffff;
+}
+
+/* Calm semantic status badges across both Dark & Light themes */
+.oxenv-badge-running {
+  background-color: rgb(16 185 129 / 0.12);
+  border-color: rgb(16 185 129 / 0.28);
+  color: #6ee7b7;
+}
+.oxenv-badge-installed {
+  background-color: rgb(148 163 184 / 0.1);
+  border-color: rgb(148 163 184 / 0.2);
+  color: #d4d4d8;
+}
+.oxenv-badge-stopped {
+  background-color: rgb(63 63 70 / 0.42);
+  border-color: rgb(82 82 91 / 0.45);
+  color: #a1a1aa;
+}
+.oxenv-badge-missing {
+  background-color: rgb(39 39 42 / 0.5);
+  border-color: rgb(63 63 70 / 0.5);
+  color: #71717a;
+}
+
+html.ox-light .oxenv-badge-running {
+  background-color: rgb(16 185 129 / 0.1);
+  border-color: rgb(5 150 105 / 0.22);
+  color: #047857;
+}
+html.ox-light .oxenv-badge-installed {
+  background-color: rgb(15 23 42 / 0.04);
+  border-color: rgb(15 23 42 / 0.1);
+  color: #3f3f46;
+}
+html.ox-light .oxenv-badge-stopped {
+  background-color: rgb(15 23 42 / 0.035);
+  border-color: rgb(15 23 42 / 0.08);
+  color: #52525b;
+}
+html.ox-light .oxenv-badge-missing {
+  background-color: rgb(15 23 42 / 0.025);
+  border-color: rgb(15 23 42 / 0.07);
+  color: #71717a;
 }
 html.ox-light .border-white\/\[0\.06\],
 html.ox-light .border-white\/\[0\.065\],

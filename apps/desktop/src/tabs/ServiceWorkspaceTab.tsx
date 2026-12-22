@@ -339,47 +339,41 @@ export function ServiceWorkspaceTab({
 
       <div key={`${service.id}:${subTab}`} className="oxenv-panel-enter">
       {subTab === "service" && (
-        <div className="space-y-4">
-          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+        <div className="max-w-5xl space-y-4">
+          <section className="oxenv-card p-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <ServiceIcon id={service.id} size="md" />
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-semibold">{service.name}</h2>
-                    <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                      {t.categories[service.category]}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-zinc-400">
-                    {serviceDesc(service)}
-                  </p>
-                  <div className="mt-3 space-y-1 font-mono text-xs text-zinc-500">
-                    <div>
-                      {service.version ??
-                        (service.installed
-                          ? t.status.installed
-                          : t.services.notDetected)}
-                    </div>
-                    {service.binary_path && (
-                      <div className="flex items-center gap-2">
-                        <span className="truncate">{service.binary_path}</span>
-                        <button
-                          onClick={() => onRevealPath(service.binary_path!)}
-                          className="shrink-0 rounded border border-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                        >
-                          {t.services.openLocation}
-                        </button>
-                      </div>
-                    )}
-                    {service.port && (
-                      <div>
-                        Port: :{service.port}
-                        {service.owner_pid ? ` · PID ${service.owner_pid}` : ""}
-                      </div>
-                    )}
-                  </div>
+              <div className="min-w-0 space-y-1.5 font-mono text-xs text-zinc-400">
+                <div className="flex flex-wrap items-center gap-2 font-sans">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+                    {t.categories[service.category]}
+                  </span>
+                  <span className="text-zinc-600">·</span>
+                  <span className="font-mono text-xs text-zinc-300">
+                    {service.version ??
+                      (service.installed
+                        ? t.status.installed
+                        : t.services.notDetected)}
+                  </span>
                 </div>
+                {service.binary_path && (
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-zinc-500">
+                      {service.binary_path}
+                    </span>
+                    <button
+                      onClick={() => onRevealPath(service.binary_path!)}
+                      className="shrink-0 rounded-md border border-[var(--ox-surface-border)] bg-zinc-950/60 px-2 py-0.5 font-sans text-[11px] text-zinc-300 transition-colors hover:text-zinc-100"
+                    >
+                      {t.services.openLocation}
+                    </button>
+                  </div>
+                )}
+                {service.port && (
+                  <div className="text-zinc-500">
+                    Port: :{service.port}
+                    {service.owner_pid ? ` · PID ${service.owner_pid}` : ""}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">

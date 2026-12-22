@@ -113,7 +113,7 @@ export function Sidebar({
                           className={`inline-flex shrink-0 transition-opacity ${
                             selected || running
                               ? "opacity-100"
-                              : "opacity-70 group-hover:opacity-100"
+                              : "opacity-85 group-hover:opacity-100"
                           }`}
                         >
                           <ServiceIcon id={svc.id} size="xs" variant="plain" />
@@ -155,41 +155,41 @@ export function Sidebar({
       </div>
 
       {/* FlyEnv-style clean "其他" section pinned at bottom */}
-      <div className="mt-3 space-y-1 border-t border-zinc-800/70 pt-3">
-        <div className="px-2 pb-0.5 text-[11px] font-medium text-zinc-500">
+      <div className="mt-3 space-y-1 border-t border-[var(--ox-divider)] pt-3">
+        <div className="px-2 pb-0.5 text-[11px] font-medium tracking-wide text-zinc-500">
           {t.workspace.sidebarOther}
         </div>
         <button
           onClick={() => onSelectTab("overview")}
-          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
+          className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             tab === "overview"
-              ? "bg-orange-500/12 font-medium text-orange-200"
-              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
-          <Gauge className="h-4 w-4 shrink-0 text-zinc-400" />
+          <Gauge className="h-4 w-4 shrink-0 opacity-80" />
           <span>{t.nav.overview}</span>
         </button>
         <button
           onClick={() => onSelectTab(isToolboxActive ? tab : "sites")}
-          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
+          className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             isToolboxActive
-              ? "bg-orange-500/12 font-medium text-orange-200"
-              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
-          <Wrench className="h-4 w-4 shrink-0 text-zinc-400" />
+          <Wrench className="h-4 w-4 shrink-0 opacity-80" />
           <span>{t.workspace.navToolbox}</span>
         </button>
         <button
           onClick={() => onSelectTab("settings")}
-          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
+          className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             tab === "settings"
-              ? "bg-orange-500/12 font-medium text-orange-200"
-              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
-          <Settings className="h-4 w-4 shrink-0 text-zinc-400" />
+          <Settings className="h-4 w-4 shrink-0 opacity-80" />
           <span>{t.nav.settings}</span>
         </button>
       </div>
