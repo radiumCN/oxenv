@@ -341,6 +341,138 @@
       }
     },
     {
+      "service_id": "python",
+      "version": "3.12.16",
+      "lts": false,
+      "released_at": "2026-12-15",
+      "assets": {
+        "darwin-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "a842b95eceea309be6ab2bafc75c53babf777b8a587ea77d972bca227305e64c",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "71bdb4f0109369e12e46517eaf12b0b665164afa7742845e7bca9344ae66e7ae",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-apple-darwin-install_only.tar.gz",
+          "sha256": "b97d29d167d50b9e266b853edfcf8a2ff7923fb063cdf72c7e8f62e4ea9fc2f6",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "b5bd28026facbca690b9bd546d98e638a1fa9351298de0896f0d31073c4e7a81",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "bcf13b51a5db1de95ae4e72498c0d46f14dd79a7fee55b58cb7f4166687b9093",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "python",
+      "version": "3.13.18",
+      "lts": false,
+      "released_at": "2026-12-15",
+      "assets": {
+        "darwin-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "181427362c2020b901e316118aecf7f1c8960a5cba34981c597e2dde35b01793",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-aarch64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "e36888ad39fc06a8ef6f4b1920aae0efd90a75ce189c8e4b60c7d9c90d78c0a9",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "afa942232391bfac4d2be350fc27cb5d9cff324ec3f1e6c512d7d3d9d59d8737",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-x86_64-apple-darwin-install_only.tar.gz",
+          "sha256": "7acd7e68e2acfc14a3ef90b9b542083a098cd2a34372827cc3169482b7516391",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-x86_64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "92289fa6f7d1a60d0f2d16518af4e18061a6a2f9408876ff8b74a7c7e87c212b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "f047c0214cc4e037b2189b0d48be9e499bb51d8342fe981d4584b2e1414f9740",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "python",
+      "version": "3.14.11",
+      "lts": false,
+      "released_at": "2026-12-15",
+      "assets": {
+        "darwin-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-apple-darwin-install_only.tar.gz",
+          "sha256": "1484d8e95022ead98930a7adb668a33f318c23e99ac148b416d8b9c31f37fcd9",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "8f505d6ca82f9bc283618d0fc59978c6f0f3b3f7251f2e5ac30b6bc039c7b65f",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "5426f31ae33f3ace9fed4fea4a381ba8d2592792778933de9e44ca20e2a1805c",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-apple-darwin-install_only.tar.gz",
+          "sha256": "addf05290dabf0e21a07d7e623529e5beda6df65d1e7b8d3118a04e5862be4c4",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-pc-windows-msvc-install_only.tar.gz",
+          "sha256": "39653187e85c3a2adb2367e20129da5f8a643625ff2d4b39296d865d9ce088e9",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz",
+          "sha256": "a4077fcbc4043af06bde0e6739bacc660dcbacb52d39d0f69287031f6113d018",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
       "service_id": "java",
       "version": "21.0.13+100000002.0.LTS",
       "lts": true,
@@ -614,6 +746,18 @@
       "lts": false,
       "released_at": "2026-12-09",
       "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-pc-windows-msvc.zip",
+          "sha256": "ff26a561821d20dde72a982a69d5db2dfc70cec75abdfdf620666f4f076d9d41",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
         "darwin-aarch64": {
           "url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-apple-darwin.zip",
           "sha256": "09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f",
@@ -646,6 +790,18 @@
       "lts": false,
       "released_at": "2026-10-21",
       "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-pc-windows-msvc.zip",
+          "sha256": "b413b92b735b50c198e8fe3b85af1aa50e29d5f72e229aab701d132286e14cef",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
         "darwin-aarch64": {
           "url": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-apple-darwin.zip",
           "sha256": "9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce7c98e",
@@ -678,6 +834,18 @@
       "lts": false,
       "released_at": "2026-09-17",
       "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "a0c3101b4158d1dfb7d6a78a7bf0f3de80c96bb423c152beec8beb22786f2238",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.7/deno-aarch64-pc-windows-msvc.zip",
+          "sha256": "c4c4ac8bfdaa37814bda5c05fc9cdf2154904e2ef8277673a30bdceaaa649807",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
         "darwin-aarch64": {
           "url": "https://github.com/denoland/deno/releases/download/v2.9.7/deno-aarch64-apple-darwin.zip",
           "sha256": "5cd46d6268f6f78f5d88bdc7159d20bd44cdaa4b3303474839f87ec6fe7ae25c",
@@ -710,6 +878,18 @@
       "lts": false,
       "released_at": "2026-08-27",
       "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.6/deno-x86_64-pc-windows-msvc.zip",
+          "sha256": "15e5300b0ba3c3695a7621d90160a746ec9e710228cee639afa9d580f6e3cd11",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/denoland/deno/releases/download/v2.9.6/deno-aarch64-pc-windows-msvc.zip",
+          "sha256": "acb014afe2299847764e232b4993e162e3946cdeec36603e3f1a0b548cd1ea55",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
         "darwin-aarch64": {
           "url": "https://github.com/denoland/deno/releases/download/v2.9.6/deno-aarch64-apple-darwin.zip",
           "sha256": "213a2f304f04d3c9cb5220669afad138f60a5aab1fe80962abdeb8f35807a472",
@@ -732,6 +912,488 @@
           "url": "https://github.com/denoland/deno/releases/download/v2.9.6/deno-aarch64-unknown-linux-gnu.zip",
           "sha256": "9a46afc6c392c7cd2ff71a31558935545b46408d0e87f7a86908c712721c046e",
           "archive_type": "zip",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "caddy",
+      "version": "2.11.9",
+      "lts": false,
+      "released_at": "2026-11-05",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip",
+          "sha256": "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_arm64.zip",
+          "sha256": "bdf5fa34e7f3646ee04f59634d66cbcbfa39516f08108d8661ff3ceb3913a0c7",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_mac_arm64.tar.gz",
+          "sha256": "d075afc620376679a77b453399bf7ada264cab3280b2833e4ed1372abc0c1c13",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_mac_amd64.tar.gz",
+          "sha256": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz",
+          "sha256": "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_arm64.tar.gz",
+          "sha256": "5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "caddy",
+      "version": "2.11.8",
+      "lts": false,
+      "released_at": "2026-11-04",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_windows_amd64.zip",
+          "sha256": "eaf062366aeba9d782af7f70edb4b49097652be1af31e8141f9f2761aa25cb1f",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_windows_arm64.zip",
+          "sha256": "ac5fbbac1464bb1e1df7d39d68324d8986bc6e7343895efca5cbfcc5a2d17cf9",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_mac_arm64.tar.gz",
+          "sha256": "efb5b0cb4e24091d9788075e57a4949a6c7905704b099c77ffb61a0b0a0422c8",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_mac_amd64.tar.gz",
+          "sha256": "2e7d89092bb963a3b64b353738a13e8240922c2e812f5c332ff00c2e4ac8e39b",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_linux_amd64.tar.gz",
+          "sha256": "f032f8805e4df2ce5e1a8a624495c91e9ff763d8ff3ceddadd4784a07c472f40",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.8/caddy_2.11.8_linux_arm64.tar.gz",
+          "sha256": "6781a68e090fecda8c563b5a3b00115e18d7134084099ae804a017622471bed1",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "caddy",
+      "version": "2.11.7",
+      "lts": false,
+      "released_at": "2026-10-03",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_windows_amd64.zip",
+          "sha256": "0a1edc0b799512051c57071ce0e798d3f2cf67dc98171366f1d2b326072e3b06",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_windows_arm64.zip",
+          "sha256": "34804a5e61106fa6718682f5be6c9edc4cceec9601ba7e25beec1e176cfc3b47",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_mac_arm64.tar.gz",
+          "sha256": "cda3030e5d5b13eb9f0b6fb541037f633bddd958c070c5f561d7a5cccb581665",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_mac_amd64.tar.gz",
+          "sha256": "110c53e5c093e4cfce6eda787f94f23bef913c309f620fab26b4f678031841ad",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz",
+          "sha256": "727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_arm64.tar.gz",
+          "sha256": "d8fc6d179a5d283028a472a5618564f6ad8a86fed513e64f032b3b0b7cc45e42",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "postgres",
+      "version": "19.0.0",
+      "lts": false,
+      "released_at": "2026-11-22",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "2cf7918634790e9443ef4edb5ea47006e2fcbaa659e88e74c0dae63cdcf9d19b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "4ffd0a62fd2f073e77bbc4640e13175e3048d2e926554d1fd0a586c4a644c0d1",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "3165a453906bb345f54e189f65db828a76d60e7696191afd26fca6dc73ba51a4",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "f255a9c1a3489b4125794c7d2221ff6d82466d5da24876a3a9655c5a596e2efd",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "ec7044fb9e2f1126383a869e463c8028d403d161c6a4a88501f43ca64112b623",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/19.0.0/postgresql-19.0.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "256ae47d0e9e0e6e22586643e10ed554b54d5679b6f401ef63d09a0fbc3368d2",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "postgres",
+      "version": "18.7.0",
+      "lts": false,
+      "released_at": "2026-11-12",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "6e054adb854dbed1f78f9933a1c65737d85a47d2446ce0e9b5f055fb3794fe5c",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "6226f348f07bd6d9b9928aab53ce3c694fde769633ebd805488866949adc562f",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "86456c0ed99d2466524eaa074db6580cf7d748b91042e252c83eaca9a9d216e7",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "9cd649259d6bf4af60a235e772c83853df215b63f4c1967c2eed7f9376aefb89",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "6fcf45163aa044fe58597885b0e27c4b1614c53ad088d4d0ebbbfdf5df510eaf",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "postgres",
+      "version": "17.12.0",
+      "lts": false,
+      "released_at": "2026-11-12",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "11c843939c303aceb70ad79d4c3c27da4b7dec2ffb2d5022ec8edd501517b21b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "65de60f8b27d64266483f1f34d49ea69d207984f7485210f110a3f75abdbfda1",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "2f752033b208f9a6a12ef64a9ee23bf19149cff160841980db1e221bf7d24809",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "34ba0eca0f15776b4ab9a07b2decc6fb0b1910a57870ad7d7dacb7399b43c9bd",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "af316b6e42266ec0a153bdc9194e0b1b5f12c9ce4f0b13d9a96dfca77d9aaecc",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/17.12.0/postgresql-17.12.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "9b3ca376cbdecb297711f9b09bfe834ae0f7c231042de58b7cb4bb2c0a526301",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "postgres",
+      "version": "16.16.0",
+      "lts": false,
+      "released_at": "2026-11-12",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "4557b8251bb967c1c09eab57439fb2f1179d35c70debfc692fe637bb08d2f20c",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "b4e87e4c2a3b9c3e375e2bbd67527791561321aeb4006e91852c8f9ada006870",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "b7f002d554cd8a916d189e24b8f885d088b7909bb6d2de092f82c10274cb8251",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "6bcc3f98c76fdb4b52bf4e59781308ea996058941566579a0961b3a25626b6bb",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "f668fbc685cdcb71d6a82f57035bed7d97b059e2d8a1d3adf317ec36c5e861d2",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "05f13472e1da9df11e801fc7b1ad92408ba02fb6af7f7cbaffd346934a5e5b0a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "redis",
+      "version": "8.12.2",
+      "lts": false,
+      "released_at": "2026-12-09",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/redis-windows/redis-windows/releases/download/8.12.2/Redis-8.12.2-Windows-x64-cygwin-with-Service.zip",
+          "sha256": "f0054d91bba6d5cee4bc913df2b86198b1c7661ae1340a422d0f4cb121ec6370",
+          "archive_type": "zip",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "redis",
+      "version": "8.12.1",
+      "lts": false,
+      "released_at": "2026-12-05",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/redis-windows/redis-windows/releases/download/8.12.1/Redis-8.12.1-Windows-x64-cygwin-with-Service.zip",
+          "sha256": "cc9ab73795dbd34b9be1bc30c53c9acc30b99be007f1130e514dcf252b54eecf",
+          "archive_type": "zip",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "redis",
+      "version": "8.12.0",
+      "lts": false,
+      "released_at": "2026-11-28",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/redis-windows/redis-windows/releases/download/8.12.0/Redis-8.12.0-Windows-x64-cygwin-with-Service.zip",
+          "sha256": "6ff9ebf423b5360350dc9713fe0fa46a0602b2546c7b92562a7d5f18af44e3dd",
+          "archive_type": "zip",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "mailpit",
+      "version": "1.35.1",
+      "lts": false,
+      "released_at": "2026-12-13",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-windows-amd64.zip",
+          "sha256": "9d2c3cff5066130b4ec441a6d4e8bc53bc291ad9eaaab640ae120f912d708d27",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-windows-arm64.zip",
+          "sha256": "bceff850783c924a67ca5dbe9ee56efdaf651bc90f6d91d40058a17afaac41cd",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-darwin-arm64.tar.gz",
+          "sha256": "b4a10f859ceaef30f19aa320571a4ea0c885d127e67dcede2bb4da66dd15443a",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-darwin-amd64.tar.gz",
+          "sha256": "53ef44158d9219f17f6373f7f5abee0febe65f1affecff3808b2390e7932484b",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz",
+          "sha256": "f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-arm64.tar.gz",
+          "sha256": "50d1fbf5d9bb63c0eb283ec6061ae3bbe22ad37ec18115687303355514730874",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "mailpit",
+      "version": "1.35.0",
+      "lts": false,
+      "released_at": "2026-12-11",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-windows-amd64.zip",
+          "sha256": "ab7e1b51b8ba38d82ba8862ed8ca16bb2733b5490e311d741bbaf4156a3ef33b",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-windows-arm64.zip",
+          "sha256": "563a9948eb86a397f1426317452b7eaec589d69fed346ec7640b848b4b4c3fda",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-darwin-arm64.tar.gz",
+          "sha256": "fe06e41ba3d4d91687377236a05c3d11adc2736c7576d52fb0debcc9dedc1b76",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-darwin-amd64.tar.gz",
+          "sha256": "a0d94ea13e8aefa3981dfd3a73fbdb49891d9b43e4e40b42b610b96a91ad8509",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-linux-amd64.tar.gz",
+          "sha256": "5e1aa072d22fbd7a171a1cd55ae98ae6b9f237dee90ad9c9779c48e11674f130",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-linux-arm64.tar.gz",
+          "sha256": "506ae5fe69ccbc01b6c55fa346b9ee5da5b2c7a88d544619907c9133dcc37f6a",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "mailpit",
+      "version": "1.34.1",
+      "lts": false,
+      "released_at": "2026-11-30",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-amd64.zip",
+          "sha256": "6a562cb4d37d5806fa024e0614de7513e0b132934d47bd9b249bed1ff31eced3",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-arm64.zip",
+          "sha256": "068687040bb9eb7deaf626406e73cec0ad139bd34079de10b5c8a7c2d737c822",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-darwin-arm64.tar.gz",
+          "sha256": "78d38a3a625d52133cc1542fda6f2936eae9e27b21996b89ca777a85d906144e",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-darwin-amd64.tar.gz",
+          "sha256": "85521713bd38f73c6fce2ffdfd756df1644f6e6e294334aa944d485e76c45d56",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-linux-amd64.tar.gz",
+          "sha256": "018fb5d931f8d3725ea46839622fcb89ab2440a104186c7f410a74ada04895cc",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-linux-arm64.tar.gz",
+          "sha256": "0561a0dd94fa42836854c10eaadce02d176e8ff0cbfb556243d92ccc5dbf473b",
+          "archive_type": "tar.gz",
           "strip_components": 0
         }
       }

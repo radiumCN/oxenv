@@ -183,11 +183,32 @@ fn detect_spec_with_context(
     }
 }
 
-/// Locate the first matching binary on `PATH`.
+/// Locate the first matching binary on `PATH` (plus common Homebrew/user locations on Unix/macOS
+/// so GUI bundles launched from Finder still detect installed runtimes and services).
 pub fn find_binary(candidates: &[&str]) -> Option<PathBuf> {
     for bin in candidates {
         if let Ok(path) = which::which(bin) {
             return Some(path);
+        }
+    }
+    #[cfg(unix)]
+    {
+        let mut extra_dirs = vec![
+            PathBuf::from("/opt/homebrew/bin"),
+            PathBuf::from("/opt/homebrew/sbin"),
+            PathBuf::from("/usr/local/bin"),
+            PathBuf::from("/usr/local/sbin"),
+        ];
+        if let Some(home) = std::env::var_os("HOME") {
+            extra_dirs.push(PathBuf::from(home).join(".cargo").join("bin"));
+        }
+        for dir in extra_dirs {
+            for bin in candidates {
+                let candidate = dir.join(bin);
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
         }
     }
     None

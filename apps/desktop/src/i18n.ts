@@ -123,6 +123,11 @@ export const MESSAGES = {
       addSite: "Add Site",
       localSites: "Local Sites",
       syncAndPreview: "Sync Proxy & Preview Hosts",
+      writeHosts: "Write Hosts",
+      trustCa: "Trust Root CA",
+      hostsWrittenNotice: (count: number, path: string) =>
+        `Updated system hosts (${count} domains) at ${path}.`,
+      caInstalledNotice: "Local mkcert root CA is installed and trusted.",
       emptySites: "No local sites configured yet. Add a `.test` domain above.",
       issueCert: "Issue Cert",
       enable: "Enable",
@@ -336,6 +341,11 @@ export const MESSAGES = {
       addSite: "添加站点",
       localSites: "本地站点",
       syncAndPreview: "生成反代并预览 Hosts",
+      writeHosts: "一键写入 Hosts",
+      trustCa: "信任本地 CA",
+      hostsWrittenNotice: (count: number, path: string) =>
+        `已写入系统 Hosts（${count} 个域名）：${path}`,
+      caInstalledNotice: "本地 mkcert 根 CA 已安装并受系统信任。",
       emptySites: "暂未配置本地站点，请在上方添加一个 `.test` 域名。",
       issueCert: "签发证书",
       enable: "启用",

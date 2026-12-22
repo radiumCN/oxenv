@@ -659,6 +659,30 @@ export default function App() {
     }
   };
 
+  const handleWriteHosts = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await api.syncSystemHostsElevated();
+      setNotice(t.sites.hostsWrittenNotice(res.domains.length, res.path));
+      const hosts = await api.previewHosts();
+      setHostsPreview(hosts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleTrustCa = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      await api.installLocalCaElevated();
+      setNotice(t.sites.caInstalledNotice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleSaveManifestUrl = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -1714,16 +1738,31 @@ export default function App() {
               </form>
 
               <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-                <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
                   <span className="text-sm font-medium">
                     {t.sites.localSites}
                   </span>
-                  <button
-                    onClick={() => void handleSyncProxy()}
-                    className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
-                  >
-                    {t.sites.syncAndPreview}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      onClick={() => void handleTrustCa()}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                    >
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                      {t.sites.trustCa}
+                    </button>
+                    <button
+                      onClick={() => void handleWriteHosts()}
+                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-3 py-1 text-xs font-medium text-orange-300 hover:bg-orange-500/25"
+                    >
+                      {t.sites.writeHosts}
+                    </button>
+                    <button
+                      onClick={() => void handleSyncProxy()}
+                      className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                    >
+                      {t.sites.syncAndPreview}
+                    </button>
+                  </div>
                 </div>
                 {sites.length === 0 ? (
                   <div className="p-6 text-center text-xs text-zinc-500">

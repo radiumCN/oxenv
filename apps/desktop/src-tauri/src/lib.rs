@@ -408,6 +408,197 @@ fn preview_hosts() -> Result<String, String> {
     open_engine()?.preview_hosts().map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct HostsWriteResult {
+    path: String,
+    domains: Vec<String>,
+    elevated: bool,
+}
+
+fn locate_helper_binary() -> Option<PathBuf> {
+    let exe_name = if cfg!(windows) {
+        "oxenv-helper.exe"
+    } else {
+        "oxenv-helper"
+    };
+
+    if let Ok(current) = std::env::current_exe()
+        && let Some(dir) = current.parent()
+    {
+        let sibling = dir.join(exe_name);
+        if sibling.is_file() {
+            return Some(sibling);
+        }
+        // macOS .app bundle: Contents/MacOS/<exe> -> Contents/Resources/<helper>
+        if let Some(contents) = dir.parent() {
+            let res_helper = contents.join("Resources").join(exe_name);
+            if res_helper.is_file() {
+                return Some(res_helper);
+            }
+        }
+        // Dev layout: apps/desktop/src-tauri/target/<profile> -> <repo>/target/<profile>
+        let mut cursor = dir.to_path_buf();
+        for _ in 0..5 {
+            if let Some(parent) = cursor.parent() {
+                cursor = parent.to_path_buf();
+                for profile in ["release", "debug"] {
+                    let dev_helper = cursor.join("target").join(profile).join(exe_name);
+                    if dev_helper.is_file() {
+                        return Some(dev_helper);
+                    }
+                }
+            }
+        }
+    }
+
+    oxenv_core::detector::find_binary(&["oxenv-helper"])
+}
+
+#[cfg(target_os = "macos")]
+fn posix_single_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+#[cfg(target_os = "macos")]
+fn applescript_escape(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn run_helper_elevated(args: &[String]) -> Result<(), String> {
+    let helper = locate_helper_binary().ok_or_else(|| {
+        "oxenv-helper binary not found; build it via `cargo build --release -p oxenv-helper`"
+            .to_string()
+    })?;
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let script = r#"
+$argList = @()
+if ($env:OXENV_H_ARG0) { $argList += $env:OXENV_H_ARG0 }
+if ($env:OXENV_H_ARG1) { $argList += $env:OXENV_H_ARG1 }
+if ($env:OXENV_H_ARG2 -ne $null -and $env:OXENV_H_ARG2 -ne '') { $argList += $env:OXENV_H_ARG2 }
+$p = Start-Process -FilePath $env:OXENV_HELPER_BIN -ArgumentList $argList -Verb RunAs -Wait -PassThru -WindowStyle Hidden
+exit $p.ExitCode
+"#;
+        let mut cmd = std::process::Command::new("powershell");
+        cmd.creation_flags(CREATE_NO_WINDOW)
+            .args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .env("OXENV_HELPER_BIN", &helper);
+        for (idx, val) in args.iter().enumerate() {
+            cmd.env(format!("OXENV_H_ARG{idx}"), val);
+        }
+        let status = cmd.status().map_err(|e| e.to_string())?;
+        if !status.success() {
+            return Err(format!("elevated helper exited with status {status}"));
+        }
+        Ok(())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let mut cmd_parts = Vec::with_capacity(args.len() + 1);
+        cmd_parts.push(posix_single_quote(&helper.display().to_string()));
+        for a in args {
+            cmd_parts.push(posix_single_quote(a));
+        }
+        let shell_cmd = cmd_parts.join(" ");
+        let script = format!(
+            "do shell script \"{}\" with administrator privileges",
+            applescript_escape(&shell_cmd)
+        );
+        let output = std::process::Command::new("osascript")
+            .args(["-e", &script])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("osascript elevation failed: {}", stderr.trim()));
+        }
+        Ok(())
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let status = std::process::Command::new("pkexec")
+            .arg(&helper)
+            .args(args)
+            .status()
+            .map_err(|e| format!("failed to run pkexec: {e}"))?;
+        if !status.success() {
+            return Err(format!("pkexec helper exited with status {status}"));
+        }
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn sync_system_hosts_elevated() -> Result<HostsWriteResult, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let engine = open_engine()?;
+        let sites = engine.list_sites().map_err(|e| e.to_string())?;
+        let mut domains = Vec::new();
+        for site in sites {
+            if !site.enabled {
+                continue;
+            }
+            let normalized =
+                oxenv_core::normalize_domain(&site.domain).map_err(|e| e.to_string())?;
+            if !domains.contains(&normalized) {
+                domains.push(normalized);
+            }
+        }
+        domains.sort();
+
+        match oxenv_core::sync_system_hosts(&domains) {
+            Ok(path) => Ok(HostsWriteResult {
+                path: path.display().to_string(),
+                domains,
+                elevated: false,
+            }),
+            Err(oxenv_core::OxEnvError::PermissionDenied { .. }) => {
+                let joined = domains.join(",");
+                run_helper_elevated(&[
+                    "hosts-sync".to_string(),
+                    "--domains".to_string(),
+                    joined,
+                ])?;
+                Ok(HostsWriteResult {
+                    path: oxenv_core::system_hosts_path().display().to_string(),
+                    domains,
+                    elevated: true,
+                })
+            }
+            Err(err) => Err(err.to_string()),
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn install_local_ca_elevated() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mkcert = oxenv_core::detector::find_binary(&["mkcert"]).ok_or_else(|| {
+            "mkcert binary not found on PATH; install mkcert first from Versions".to_string()
+        })?;
+        // Try running `mkcert -install` directly first (uses native trust prompt on Windows/macOS).
+        let output = std::process::Command::new(&mkcert)
+            .args(["-install"])
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            return Ok("mkcert root CA installed and trusted".to_string());
+        }
+        // Fall back to allowlisted elevated helper when system trust store requires admin.
+        run_helper_elevated(&["cert-install-ca".to_string()])?;
+        Ok("mkcert root CA installed with elevation".to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn clear_service_logs(service_id: String) -> Result<(), String> {
     open_engine()?
@@ -748,6 +939,8 @@ pub fn run() {
             issue_site_cert,
             sync_proxy_configs,
             preview_hosts,
+            sync_system_hosts_elevated,
+            install_local_ca_elevated,
             clear_service_logs,
             get_settings,
             set_manifest_url,

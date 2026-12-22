@@ -56,6 +56,23 @@ function parseAtomEntries(xml) {
   return out;
 }
 
+/**
+ * Fetches filename -> sha256 map from GitHub's rate-limit-free `expanded_assets` HTML page.
+ * Each asset block lists its download href and (for modern releases) a `sha256:<64hex>` digest.
+ */
+async function fetchExpandedAssetDigests(repo, tag) {
+  const html = await getText(`https://github.com/${repo}/releases/expanded_assets/${tag}`);
+  const map = new Map();
+  for (const block of html.split("<li").slice(1)) {
+    const hrefMatch = block.match(/releases\/download\/[^"']+\/([^"'?#]+)/);
+    const digestMatch = block.match(/sha256:([0-9a-f]{64})/);
+    if (hrefMatch && digestMatch) {
+      map.set(decodeURIComponent(hrefMatch[1]), digestMatch[1].toLowerCase());
+    }
+  }
+  return map;
+}
+
 async function fetchNode() {
   const rows = await getJson("https://nodejs.org/dist/index.json");
   const ltsRows = rows.filter((r) => Boolean(r.lts)).slice(0, 4);
@@ -273,6 +290,137 @@ async function fetchFromAtomWithChecksums(serviceId, repo, checksumFn, assetMapF
   return entries;
 }
 
+async function fetchPython() {
+  const xml = await getText("https://github.com/astral-sh/python-build-standalone/releases.atom");
+  const latest = parseAtomEntries(xml).find((t) => /^\d{8}$/.test(t.tag));
+  if (!latest) return [];
+  const base = `https://github.com/astral-sh/python-build-standalone/releases/download/${latest.tag}`;
+  const sums = await getText(`${base}/SHA256SUMS`);
+
+  const targetMap = [
+    ["windows-x86_64", "x86_64-pc-windows-msvc"],
+    ["windows-aarch64", "aarch64-pc-windows-msvc"],
+    ["darwin-aarch64", "aarch64-apple-darwin"],
+    ["darwin-x86_64", "x86_64-apple-darwin"],
+    ["linux-x86_64", "x86_64-unknown-linux-gnu"],
+    ["linux-aarch64", "aarch64-unknown-linux-gnu"],
+  ];
+
+  // Pick the latest patch for each target minor series (3.14, 3.13, 3.12).
+  const byMinor = new Map();
+  for (const line of sums.split(/\r?\n/)) {
+    const m = line.trim().match(/^([0-9a-fA-F]{64})\s+\*?(cpython-(3\.(?:14|13|12)\.\d+)\+\d+-([^-]+-[^-]+-[^-]+(?:-[^-]+)?)-install_only\.tar\.gz)$/);
+    if (!m) continue;
+    const [, hash, filename, fullVer, triple] = m;
+    const target = targetMap.find(([, tr]) => tr === triple);
+    if (!target) continue;
+    const minor = fullVer.split(".").slice(0, 2).join(".");
+    const entry = byMinor.get(minor) || {
+      service_id: "python",
+      version: fullVer,
+      lts: false,
+      released_at: latest.date,
+      assets: {},
+    };
+    entry.assets[target[0]] = {
+      url: `${base}/${filename}`,
+      sha256: hash.toLowerCase(),
+      archive_type: "tar.gz",
+      strip_components: 1,
+    };
+    byMinor.set(minor, entry);
+  }
+  return [...byMinor.values()].filter((e) => Object.keys(e.assets).length > 0);
+}
+
+async function fetchPostgres() {
+  const xml = await getText("https://github.com/theseus-rs/postgresql-binaries/releases.atom");
+  const tags = parseAtomEntries(xml)
+    .filter((t) => /^\d+\.\d+\.\d+$/.test(t.tag))
+    .slice(0, 4);
+
+  // Pick at most one latest release per major version (e.g. 19, 18, 17).
+  const seenMajor = new Set();
+  const picked = [];
+  for (const t of tags) {
+    const major = t.tag.split(".")[0];
+    if (seenMajor.has(major)) continue;
+    seenMajor.add(major);
+    picked.push(t);
+  }
+
+  const targets = [
+    ["windows-x86_64", "x86_64-pc-windows-msvc"],
+    ["windows-aarch64", "aarch64-pc-windows-msvc"],
+    ["darwin-aarch64", "aarch64-apple-darwin"],
+    ["darwin-x86_64", "x86_64-apple-darwin"],
+    ["linux-x86_64", "x86_64-unknown-linux-gnu"],
+    ["linux-aarch64", "aarch64-unknown-linux-gnu"],
+  ];
+
+  const entries = [];
+  for (const { tag, date } of picked) {
+    const digests = await fetchExpandedAssetDigests("theseus-rs/postgresql-binaries", tag);
+    const base = `https://github.com/theseus-rs/postgresql-binaries/releases/download/${tag}`;
+    const assets = {};
+    for (const [plat, triple] of targets) {
+      const filename = `postgresql-${tag}-${triple}.tar.gz`;
+      const sha256 = digests.get(filename);
+      if (!sha256) continue;
+      assets[plat] = {
+        url: `${base}/${filename}`,
+        sha256,
+        archive_type: "tar.gz",
+        strip_components: 1,
+      };
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: "postgres",
+        version: tag,
+        lts: false,
+        released_at: date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
+async function fetchFromExpandedAssets(serviceId, repo, assetMapFn, strip, maxReleases = 3) {
+  const xml = await getText(`https://github.com/${repo}/releases.atom`);
+  const tags = parseAtomEntries(xml)
+    .filter((t) => !/(alpha|beta|rc|nightly)/i.test(t.tag))
+    .slice(0, maxReleases);
+  const entries = [];
+  for (const { tag, date } of tags) {
+    const ver = tag.replace(/^bun-v/, "").replace(/^v/, "");
+    const base = `https://github.com/${repo}/releases/download/${tag}`;
+    const digests = await fetchExpandedAssetDigests(repo, tag);
+    const assets = {};
+    for (const [plat, filename, ext] of assetMapFn(tag, ver)) {
+      const sha256 = digests.get(filename);
+      if (!sha256) continue;
+      assets[plat] = {
+        url: `${base}/${filename}`,
+        sha256,
+        archive_type: ext,
+        strip_components: strip,
+      };
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: serviceId,
+        version: ver,
+        lts: false,
+        released_at: date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
 async function fetchRedisWindows() {
   const xml = await getText("https://github.com/redis-windows/redis-windows/releases.atom");
   const tags = parseAtomEntries(xml)
@@ -281,32 +429,26 @@ async function fetchRedisWindows() {
   const entries = [];
   for (const { tag, date } of tags) {
     const ver = tag.replace(/^v/, "");
-    const filename = `Redis-${ver}-Windows-x64-msys2.zip`;
-    const base = `https://github.com/redis-windows/redis-windows/releases/download/${tag}`;
-    try {
-      const api = await getJson(`https://api.github.com/repos/redis-windows/redis-windows/releases/tags/${tag}`);
-      const asset = (api.assets || []).find((a) => a.name.toLowerCase().includes("x64") && a.name.endsWith(".zip"));
-      const sha256 = asset?.digest?.replace(/^sha256:/, "")?.toLowerCase();
-      if (!asset || !sha256) continue;
-      entries.push({
-        service_id: "redis",
-        version: ver,
-        lts: false,
-        released_at: date,
-        assets: {
-          "windows-x86_64": {
-            url: asset.browser_download_url,
-            sha256,
-            archive_type: "zip",
-            strip_components: 1,
-          },
+    const digests = await fetchExpandedAssetDigests("redis-windows/redis-windows", tag);
+    const hit = [...digests.entries()].find(([name]) =>
+      name.toLowerCase().includes("x64") && name.endsWith(".zip")
+    );
+    if (!hit) continue;
+    const [filename, sha256] = hit;
+    entries.push({
+      service_id: "redis",
+      version: ver,
+      lts: false,
+      released_at: date,
+      assets: {
+        "windows-x86_64": {
+          url: `https://github.com/redis-windows/redis-windows/releases/download/${tag}/${filename}`,
+          sha256,
+          archive_type: "zip",
+          strip_components: 1,
         },
-      });
-    } catch {
-      // Fallback skip when rate limited
-      void filename;
-      void base;
-    }
+      },
+    });
   }
   return entries;
 }
@@ -330,6 +472,7 @@ async function main() {
   const results = [
     ...(await runAdapter("node", fetchNode)),
     ...(await runAdapter("go", fetchGo)),
+    ...(await runAdapter("python", fetchPython)),
     ...(await runAdapter("java", fetchJava)),
     ...(await runAdapter("flutter", fetchFlutter)),
     ...(await runAdapter("bun", () =>
@@ -348,25 +491,25 @@ async function main() {
       )
     )),
     ...(await runAdapter("deno", () =>
-      fetchFromAtomWithChecksums(
+      fetchFromExpandedAssets(
         "deno",
         "denoland/deno",
-        () => null,
         () => [
-          ["windows-x86_64", "deno-x86_64-pc-windows-msvc.zip", "zip", "deno-x86_64-pc-windows-msvc.zip.sha256sum"],
-          ["darwin-aarch64", "deno-aarch64-apple-darwin.zip", "zip", "deno-aarch64-apple-darwin.zip.sha256sum"],
-          ["darwin-x86_64", "deno-x86_64-apple-darwin.zip", "zip", "deno-x86_64-apple-darwin.zip.sha256sum"],
-          ["linux-x86_64", "deno-x86_64-unknown-linux-gnu.zip", "zip", "deno-x86_64-unknown-linux-gnu.zip.sha256sum"],
-          ["linux-aarch64", "deno-aarch64-unknown-linux-gnu.zip", "zip", "deno-aarch64-unknown-linux-gnu.zip.sha256sum"],
+          ["windows-x86_64", "deno-x86_64-pc-windows-msvc.zip", "zip"],
+          ["windows-aarch64", "deno-aarch64-pc-windows-msvc.zip", "zip"],
+          ["darwin-aarch64", "deno-aarch64-apple-darwin.zip", "zip"],
+          ["darwin-x86_64", "deno-x86_64-apple-darwin.zip", "zip"],
+          ["linux-x86_64", "deno-x86_64-unknown-linux-gnu.zip", "zip"],
+          ["linux-aarch64", "deno-aarch64-unknown-linux-gnu.zip", "zip"],
         ],
-        0
+        0,
+        4
       )
     )),
     ...(await runAdapter("caddy", () =>
-      fetchFromAtomWithChecksums(
+      fetchFromExpandedAssets(
         "caddy",
         "caddyserver/caddy",
-        (base, _tag, ver) => `${base}/caddy_${ver}_checksums.txt`,
         (_tag, ver) => [
           ["windows-x86_64", `caddy_${ver}_windows_amd64.zip`, "zip"],
           ["windows-aarch64", `caddy_${ver}_windows_arm64.zip`, "zip"],
@@ -378,11 +521,12 @@ async function main() {
         0
       )
     )),
+    ...(await runAdapter("postgres", fetchPostgres)),
+    ...(await runAdapter("redis", fetchRedisWindows)),
     ...(await runAdapter("mailpit", () =>
-      fetchFromAtomWithChecksums(
+      fetchFromExpandedAssets(
         "mailpit",
         "axllent/mailpit",
-        (base) => `${base}/checksums.txt`,
         () => [
           ["windows-x86_64", "mailpit-windows-amd64.zip", "zip"],
           ["windows-aarch64", "mailpit-windows-arm64.zip", "zip"],
@@ -394,7 +538,6 @@ async function main() {
         0
       )
     )),
-    ...(await runAdapter("redis", fetchRedisWindows)),
   ];
 
   // Preserve previous packages for any adapter that failed temporarily.

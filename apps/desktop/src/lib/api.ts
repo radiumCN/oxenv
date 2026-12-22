@@ -787,6 +787,28 @@ export const api = {
     return invoke<string>("preview_hosts");
   },
 
+  async syncSystemHostsElevated(): Promise<{
+    path: string;
+    domains: string[];
+    elevated: boolean;
+  }> {
+    if (!isTauriRuntime()) {
+      return {
+        path: "/etc/hosts",
+        domains: previewSitesState.filter((s) => s.enabled).map((s) => s.domain),
+        elevated: false,
+      };
+    }
+    return invoke("sync_system_hosts_elevated");
+  },
+
+  async installLocalCaElevated(): Promise<string> {
+    if (!isTauriRuntime()) {
+      return "[preview] mkcert root CA installed";
+    }
+    return invoke<string>("install_local_ca_elevated");
+  },
+
   async clearServiceLogs(serviceId: string): Promise<void> {
     if (!isTauriRuntime()) return;
     await invoke("clear_service_logs", { serviceId });
