@@ -23,6 +23,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { ServiceIcon } from "./components/ServiceIcon";
 import {
   loadInitialLocale,
   MESSAGES,
@@ -1053,21 +1054,27 @@ export default function App() {
                         key={svc.id}
                         className="flex items-center justify-between px-4 py-3"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-medium">
-                              {svc.name}
-                            </span>
-                            <OriginBadge origin={svc.origin} locale={locale} />
-                          </div>
-                          <div className="text-xs text-zinc-500">
-                            {svc.owner_pid
-                              ? `PID ${svc.owner_pid}${
-                                  svc.owner_process
-                                    ? ` · ${svc.owner_process}`
-                                    : ""
-                                }`
-                              : (svc.version ?? serviceDesc(svc))}
+                        <div className="flex items-center gap-3">
+                          <ServiceIcon id={svc.id} size="sm" />
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-medium">
+                                {svc.name}
+                              </span>
+                              <OriginBadge
+                                origin={svc.origin}
+                                locale={locale}
+                              />
+                            </div>
+                            <div className="text-xs text-zinc-500">
+                              {svc.owner_pid
+                                ? `PID ${svc.owner_pid}${
+                                    svc.owner_process
+                                      ? ` · ${svc.owner_process}`
+                                      : ""
+                                  }`
+                                : (svc.version ?? serviceDesc(svc))}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
@@ -1145,19 +1152,25 @@ export default function App() {
                       className="flex flex-col justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm font-semibold">
-                              {svc.name}
-                            </span>
-                            <OriginBadge origin={svc.origin} locale={locale} />
-                            <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                              {t.categories[svc.category]}
-                            </span>
+                        <div className="flex items-start gap-3">
+                          <ServiceIcon id={svc.id} size="md" />
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-semibold">
+                                {svc.name}
+                              </span>
+                              <OriginBadge
+                                origin={svc.origin}
+                                locale={locale}
+                              />
+                              <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                                {t.categories[svc.category]}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-zinc-400">
+                              {serviceDesc(svc)}
+                            </p>
                           </div>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            {serviceDesc(svc)}
-                          </p>
                         </div>
                         <StatusBadge status={svc.status} locale={locale} />
                       </div>
@@ -1304,7 +1317,10 @@ export default function App() {
                       {versions.map((v) => (
                         <tr key={`${v.service_id}-${v.version}`}>
                           <td className="px-4 py-3 font-medium text-zinc-200">
-                            {v.service_id}
+                            <div className="flex items-center gap-2">
+                              <ServiceIcon id={v.service_id} size="xs" />
+                              <span>{v.service_id}</span>
+                            </div>
                           </td>
                           <td className="px-4 py-3 font-mono text-zinc-300">
                             {v.version}
@@ -1380,12 +1396,13 @@ export default function App() {
                         <button
                           key={svc}
                           onClick={() => setReleaseService(svc)}
-                          className={`rounded-md border px-2.5 py-1 font-medium transition-colors ${
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors ${
                             releaseService === svc
                               ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
                               : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                           }`}
                         >
+                          <ServiceIcon id={svc} size="xs" />
                           {label}
                         </button>
                       );
@@ -1800,7 +1817,12 @@ export default function App() {
                         {p.port}
                       </td>
                       <td className="px-4 py-3 text-zinc-300">
-                        {p.service_name ?? "-"}
+                        <div className="flex items-center gap-2">
+                          {p.service_id && (
+                            <ServiceIcon id={p.service_id} size="xs" />
+                          )}
+                          <span>{p.service_name ?? "-"}</span>
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         <OriginBadge origin={p.origin} locale={locale} />
