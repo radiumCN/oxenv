@@ -973,14 +973,24 @@ export default function App() {
 
   return (
     <div
-      className={`flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 ${
+      className={`flex h-screen flex-col overflow-hidden bg-[#0c0c0f] text-zinc-100 ${
         api.isDesktop() && !isMaximized
-          ? "border border-zinc-600/80 ring-1 ring-inset ring-white/5"
+          ? "border border-zinc-700/80 ring-1 ring-inset ring-white/5"
           : ""
       }`}
     >
       {api.isDesktop() && (
-        <Titlebar locale={locale} isMaximized={isMaximized} />
+        <Titlebar
+          locale={locale}
+          appVersion={updateInfo?.current_version ?? appVersion}
+          isMaximized={isMaximized}
+          loading={loading}
+          isBusy={isBusy}
+          onToggleLocale={() => setLocale((l) => (l === "en" ? "zh" : "en"))}
+          onRefresh={() => void refreshAll()}
+          onStartAll={() => void handleStartAll()}
+          onStopAll={() => void handleStopAll()}
+        />
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -990,54 +1000,51 @@ export default function App() {
           onSelectTab={setTab}
           onSelectService={handleOpenWorkspace}
           onToggleService={(svc) => void handleToggleService(svc)}
-          onStartAll={() => void handleStartAll()}
-          onStopAll={() => void handleStopAll()}
-          onRefresh={() => void refreshAll()}
-          onOpenLogsDir={() => void api.openLogsDir()}
-          loading={loading}
           isBusy={isBusy}
           services={services}
           locale={locale}
           isDesktop={api.isDesktop()}
-          appVersion={updateInfo?.current_version ?? appVersion}
-          summary={summary}
         />
 
-        <main className="flex flex-1 flex-col overflow-hidden">
-          <header className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight">
+        <main className="flex flex-1 flex-col overflow-hidden bg-[#0f0f13]">
+          <header className="flex h-12 shrink-0 items-center justify-between border-b border-zinc-800/60 px-6">
+            <div className="flex items-baseline gap-3">
+              <h1 className="text-[15px] font-semibold tracking-tight text-zinc-100">
                 {tab === "workspace"
                   ? (activeService?.name ?? t.nav.services)
                   : t.nav[tab]}
               </h1>
-              <p className="text-xs text-zinc-400">
-                {summary
-                  ? `${summary.os} · ${summary.arch} · ${summary.cpu_count} CPUs`
-                  : t.inspectingHost}
-              </p>
+              {tab === "overview" && (
+                <span className="text-xs text-zinc-500">
+                  {summary
+                    ? `${summary.os} · ${summary.arch} · ${summary.cpu_count} CPUs`
+                    : t.inspectingHost}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setLocale((l) => (l === "en" ? "zh" : "en"))}
-                className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-              >
-                {locale === "en" ? "中文" : "EN"}
-              </button>
-              <button
-                onClick={() => void refreshAll()}
-                disabled={loading}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-                />
-                {t.refresh}
-              </button>
-            </div>
+            {!api.isDesktop() && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setLocale((l) => (l === "en" ? "zh" : "en"))}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+                >
+                  {locale === "en" ? "中文" : "EN"}
+                </button>
+                <button
+                  onClick={() => void refreshAll()}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${loading ? "animate-spin" : ""}`}
+                  />
+                  {t.refresh}
+                </button>
+              </div>
+            )}
           </header>
 
-          <div className="oxenv-scroll flex-1 overflow-y-auto p-6">
+          <div className="oxenv-scroll flex-1 overflow-y-auto px-6 py-5">
             {error && (
               <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
                 <span className="break-words">{error}</span>
@@ -1071,6 +1078,7 @@ export default function App() {
                 daemonServices={daemonServices}
                 currentEnv={currentEnv}
                 serviceDesc={serviceDesc}
+                onOpenService={handleOpenWorkspace}
               />
             )}
 

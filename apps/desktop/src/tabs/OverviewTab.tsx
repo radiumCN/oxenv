@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { OriginBadge, StatusBadge } from "../components/Badges";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
@@ -10,6 +11,7 @@ export function OverviewTab({
   daemonServices,
   currentEnv,
   serviceDesc,
+  onOpenService,
 }: {
   locale: Locale;
   summary: HostSummary | null;
@@ -17,11 +19,18 @@ export function OverviewTab({
   daemonServices: DetectedService[];
   currentEnv: ResolvedEnv | null;
   serviceDesc: (svc: DetectedService) => string;
+  onOpenService?: (serviceId: string) => void;
 }) {
   const t = MESSAGES[locale];
+  const memPct = summary
+    ? Math.round(
+        (summary.used_memory_mb / Math.max(summary.total_memory_mb, 1)) * 100
+      )
+    : null;
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
           {
             label: t.overview.installed,
@@ -40,13 +49,7 @@ export function OverviewTab({
           },
           {
             label: t.overview.memory,
-            value: summary
-              ? `${Math.round(
-                  (summary.used_memory_mb /
-                    Math.max(summary.total_memory_mb, 1)) *
-                    100
-                )}%`
-              : "-",
+            value: memPct !== null ? `${memPct}%` : "-",
             sub: summary
               ? `${summary.used_memory_mb} / ${summary.total_memory_mb} MB`
               : "",
@@ -54,21 +57,23 @@ export function OverviewTab({
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
+            className="rounded-xl border border-zinc-800/70 bg-zinc-900/50 px-4 py-3.5"
           >
-            <div className="text-xs text-zinc-400">{card.label}</div>
-            <div className="mt-2 text-2xl font-semibold tabular-nums">
+            <div className="text-[11px] font-medium text-zinc-400">
+              {card.label}
+            </div>
+            <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-zinc-100">
               {card.value}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-500">{card.sub}</div>
+            <div className="mt-0.5 text-[11px] text-zinc-500">{card.sub}</div>
           </div>
         ))}
       </div>
 
       {currentEnv?.project_name && (
-        <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+        <section className="rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
           <div className="flex items-center justify-between">
-            <div className="text-sm font-medium">
+            <div className="text-xs font-medium text-zinc-200">
               {t.overview.activeWorkspace(currentEnv.project_name)}
             </div>
             <span className="font-mono text-[11px] text-zinc-500">
@@ -103,26 +108,30 @@ export function OverviewTab({
         </section>
       )}
 
-      <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-        <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
+      <section className="overflow-hidden rounded-xl border border-zinc-800/70 bg-zinc-900/50">
+        <div className="border-b border-zinc-800/70 px-4 py-2.5 text-xs font-medium text-zinc-300">
           {t.overview.detectedDaemons}
         </div>
-        <div className="divide-y divide-zinc-800/60">
+        <div className="divide-y divide-zinc-800/50">
           {daemonServices.length === 0 ? (
             <div className="p-6 text-center text-xs text-zinc-500">
               {t.overview.noInstalledDaemons}
             </div>
           ) : (
             daemonServices.map((svc) => (
-              <div
+              <button
+                type="button"
                 key={svc.id}
-                className="flex items-center justify-between px-4 py-3"
+                onClick={() => onOpenService?.(svc.id)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-zinc-800/40"
               >
                 <div className="flex items-center gap-3">
                   <ServiceIcon id={svc.id} size="sm" />
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium">{svc.name}</span>
+                      <span className="text-sm font-medium text-zinc-100">
+                        {svc.name}
+                      </span>
                       <OriginBadge origin={svc.origin} locale={locale} />
                     </div>
                     <div className="text-xs text-zinc-500">
@@ -141,8 +150,9 @@ export function OverviewTab({
                     </span>
                   )}
                   <StatusBadge status={svc.status} locale={locale} />
+                  <ChevronRight className="h-3.5 w-3.5 text-zinc-600" />
                 </div>
-              </div>
+              </button>
             ))
           )}
         </div>
