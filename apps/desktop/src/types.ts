@@ -185,3 +185,10 @@ export interface ServiceConfigFile {
   supported: boolean;
   content: string;
 }
+
+export interface UpgradeReport {
+  installed: InstalledVersion;
+  removed_versions: string[];
+  skipped_major_db: boolean;
+  data_preserved: boolean;
+}

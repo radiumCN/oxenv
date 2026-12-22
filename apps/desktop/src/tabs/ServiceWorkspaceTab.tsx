@@ -50,6 +50,7 @@ export function ServiceWorkspaceTab({
   onUninstallVersion,
   onToggleAutoWriteEnv,
   onInstallRelease,
+  onUpgradeRelease,
   onRefreshManifest,
   onCopyText,
   onNotice,
@@ -79,6 +80,7 @@ export function ServiceWorkspaceTab({
   onUninstallVersion: (v: InstalledVersion) => void;
   onToggleAutoWriteEnv: (enabled: boolean) => void;
   onInstallRelease: (rel: AvailableRelease) => void;
+  onUpgradeRelease: (rel: AvailableRelease, removeOld: boolean) => void;
   onRefreshManifest: () => Promise<string[]>;
   onCopyText: (text: string) => void;
   onNotice: (msg: string | null) => void;
@@ -93,11 +95,46 @@ export function ServiceWorkspaceTab({
   >(null);
   const [releases, setReleases] = useState<AvailableRelease[]>([]);
   const [releasesLoading, setReleasesLoading] = useState(false);
+  const [removeOldOnUpgrade, setRemoveOldOnUpgrade] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [liveLogs, setLiveLogs] = useState(false);
   const [confirmClearLogs, setConfirmClearLogs] = useState(false);
 
   const serviceVersions = versions.filter((v) => v.service_id === service.id);
+  const isStatefulDb = [
+    "postgres",
+    "mysql",
+    "mariadb",
+    "mongodb",
+    "redis",
+    "rabbitmq",
+  ].includes(service.id);
+  const parseSemverParts = (ver: string) =>
+    ver
+      .trim()
+      .replace(/^v/i, "")
+      .split(/[-+]/)[0]
+      .split(".")
+      .map((part) => Number.parseInt(part, 10) || 0);
+  const isNewer = (candidate: string, current: string) => {
+    const a = parseSemverParts(candidate);
+    const b = parseSemverParts(current);
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i += 1) {
+      const av = a[i] ?? 0;
+      const bv = b[i] ?? 0;
+      if (av !== bv) return av > bv;
+    }
+    return false;
+  };
+  const currentManagedVer =
+    service.default_version ?? serviceVersions[0]?.version ?? null;
+  const upgradeCandidate =
+    currentManagedVer && releases.length > 0
+      ? releases.find(
+          (r) => !r.installed && isNewer(r.version, currentManagedVer)
+        ) ?? null
+      : null;
   const hasConfig = [
     "nginx",
     "caddy",
@@ -425,6 +462,46 @@ export function ServiceWorkspaceTab({
 
       {subTab === "versions" && (
         <div className="space-y-5">
+          {upgradeCandidate && (
+            <section className="flex flex-col gap-3 rounded-xl border border-orange-500/30 bg-orange-500/10 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-medium text-orange-200">
+                    {tw.upgradeAvailable(upgradeCandidate.version)}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-300">
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={removeOldOnUpgrade}
+                        onChange={(e) =>
+                          setRemoveOldOnUpgrade(e.target.checked)
+                        }
+                        className="accent-orange-500"
+                      />
+                      {tw.upgradeRemoveOld}
+                    </label>
+                  </div>
+                  {isStatefulDb && (
+                    <div className="mt-1 text-[11px] text-amber-300/90">
+                      {tw.upgradeDbMajorNote}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={installProgress !== null}
+                  onClick={() =>
+                    onUpgradeRelease(upgradeCandidate, removeOldOnUpgrade)
+                  }
+                  className="shrink-0 rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                >
+                  {tw.upgradeBtn(upgradeCandidate.version)}
+                </button>
+              </div>
+            </section>
+          )}
+
           <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
             <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
               {t.versions.installedLocal}

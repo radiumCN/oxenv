@@ -510,6 +510,35 @@ export default function App() {
     });
   };
 
+  const handleUpgradeRelease = async (
+    rel: AvailableRelease,
+    removeOld: boolean
+  ) => {
+    setError(null);
+    setNotice(null);
+    const autoEnv = settings?.auto_write_env ?? true;
+    try {
+      const rep = await api.upgradeVersion(
+        rel.service_id,
+        rel.version,
+        autoEnv,
+        removeOld
+      );
+      setNotice(
+        t.workspace.upgradeDoneNotice(
+          rel.service_id,
+          rep.installed.version,
+          rep.removed_versions.length,
+          rep.skipped_major_db
+        )
+      );
+      await refreshAll();
+    } catch (err) {
+      setInstallProgress(null);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleInstallRelease = async (rel: AvailableRelease) => {
     setError(null);
     setNotice(null);
@@ -1216,6 +1245,9 @@ export default function App() {
                 onUninstallVersion={(v) => void handleUninstallVersion(v)}
                 onToggleAutoWriteEnv={(en) => void handleToggleAutoWriteEnv(en)}
                 onInstallRelease={(rel) => void handleInstallRelease(rel)}
+                onUpgradeRelease={(rel, rmOld) =>
+                  void handleUpgradeRelease(rel, rmOld)
+                }
                 onRefreshManifest={handleRefreshManifest}
                 onCopyText={(txt) => void handleCopyText(txt)}
                 onNotice={setNotice}

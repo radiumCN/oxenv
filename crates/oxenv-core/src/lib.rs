@@ -971,6 +971,118 @@ pub struct OxEnvBackup {
     pub user_path_entries: Vec<std::path::PathBuf>,
 }
 
+/// Summary returned after upgrading an OxEnv-managed service version.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct UpgradeReport {
+    pub installed: InstalledVersion,
+    pub removed_versions: Vec<String>,
+    /// True when old binary versions were preserved because a stateful database jumped major versions.
+    pub skipped_major_db: bool,
+    /// Always true: `OXENV_HOME/data/` and `OXENV_HOME/config/` are never removed during version upgrades.
+    pub data_preserved: bool,
+}
+
+/// Returns true for stateful services whose on-disk data format can break across major versions.
+pub fn is_stateful_service(service_id: &str) -> bool {
+    matches!(
+        service_id,
+        "postgres" | "mysql" | "mariadb" | "mongodb" | "redis" | "rabbitmq"
+    )
+}
+
+fn parse_major_version(ver: &str) -> Option<u64> {
+    ver.trim()
+        .trim_start_matches('v')
+        .split(['.', '-', '+'])
+        .next()?
+        .parse::<u64>()
+        .ok()
+}
+
+/// Decide whether `old_ver` may be safely auto-removed when upgrading to `new_ver`.
+/// Returns `(should_remove, skipped_due_to_major_db)`.
+pub fn evaluate_old_version_cleanup(
+    service_id: &str,
+    old_ver: &str,
+    new_ver: &str,
+    remove_old: bool,
+) -> (bool, bool) {
+    if !remove_old || !is_newer_version(new_ver, old_ver) {
+        return (false, false);
+    }
+    if is_stateful_service(service_id)
+        && let (Some(old_major), Some(new_major)) =
+            (parse_major_version(old_ver), parse_major_version(new_ver))
+        && new_major > old_major
+    {
+        return (false, true);
+    }
+    (true, false)
+}
+
+impl OxEnvEngine {
+    /// Download, verify, activate a newer version, and optionally prune older managed binaries.
+    /// Never removes `OXENV_HOME/data/` or `OXENV_HOME/config/`; skips major-version DB binary removal.
+    pub fn upgrade_version<F>(
+        &self,
+        service_id: &str,
+        target_version: &str,
+        auto_env: bool,
+        remove_old: bool,
+        on_progress: F,
+    ) -> Result<UpgradeReport>
+    where
+        F: FnMut(InstallProgress),
+    {
+        let existing_versions = list_installed_versions(&self.paths, service_id, None)?;
+        let state = self.load_state()?;
+        let was_running = state.managed_processes.contains_key(service_id);
+        if was_running {
+            let _ = self.stop_service(service_id);
+        }
+
+        let installed = self.install_version_with_options(
+            service_id,
+            target_version,
+            true,
+            auto_env,
+            on_progress,
+        )?;
+        let activated = self.use_version(service_id, &installed.version)?;
+
+        let mut removed_versions = Vec::new();
+        let mut skipped_major_db = false;
+        if remove_old {
+            for old in existing_versions {
+                if old.version == activated.version {
+                    continue;
+                }
+                let (should_remove, skipped_major) = evaluate_old_version_cleanup(
+                    service_id,
+                    &old.version,
+                    &activated.version,
+                    true,
+                );
+                if skipped_major {
+                    skipped_major_db = true;
+                    continue;
+                }
+                if should_remove {
+                    self.uninstall_version(service_id, &old.version)?;
+                    removed_versions.push(old.version);
+                }
+            }
+        }
+
+        Ok(UpgradeReport {
+            installed: activated,
+            removed_versions,
+            skipped_major_db,
+            data_preserved: true,
+        })
+    }
+}
+
 fn default_backup_version() -> u32 {
     1
 }
@@ -1010,5 +1122,33 @@ mod backup_tests {
         assert_eq!(reloaded.enabled_services, vec!["nginx".to_string()]);
 
         let _ = std::fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn guards_database_major_version_auto_cleanup() {
+        // Runtime: safe to remove older version when opted in.
+        assert_eq!(
+            evaluate_old_version_cleanup("node", "22.14.0", "24.1.0", true),
+            (true, false)
+        );
+        // Opted out: never remove.
+        assert_eq!(
+            evaluate_old_version_cleanup("node", "22.14.0", "24.1.0", false),
+            (false, false)
+        );
+        // Database patch/minor upgrade: safe to remove old binary (data/ is separate).
+        assert_eq!(
+            evaluate_old_version_cleanup("postgres", "17.2", "17.4", true),
+            (true, false)
+        );
+        // Database major upgrade: must preserve old binary for data migration safety.
+        assert_eq!(
+            evaluate_old_version_cleanup("postgres", "17.4", "18.0", true),
+            (false, true)
+        );
+        assert_eq!(
+            evaluate_old_version_cleanup("mysql", "8.2.0", "9.0.0", true),
+            (false, true)
+        );
     }
 }

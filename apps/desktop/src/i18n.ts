@@ -283,6 +283,15 @@ export const MESSAGES = {
       settingsTabAbout: "About",
       modulesHint:
         "Toggle which modules appear in the left sidebar. Installed services are enabled by default.",
+      upgradeAvailable: (ver: string) => `Newer version available: ${ver}`,
+      upgradeBtn: (ver: string) => `Upgrade to ${ver}`,
+      upgradeRemoveOld: "Remove older managed versions after upgrade (data & config preserved)",
+      upgradeDbMajorNote:
+        "Major database upgrades always keep the previous binary for safe data migration.",
+      upgradeDoneNotice: (svc: string, ver: string, removed: number, keptDb: boolean) =>
+        `Upgraded ${svc} to ${ver} (data & config preserved)${
+          removed > 0 ? `, removed ${removed} old version(s)` : ""
+        }${keptDb ? ". Previous major DB version was kept for safety." : "."}`,
     },
   },
   zh: {
@@ -565,6 +574,15 @@ export const MESSAGES = {
       settingsTabAbout: "关于",
       modulesHint:
         "开关控制左侧栏显示的模块（已安装项默认开启，按需精简侧边栏）。",
+      upgradeAvailable: (ver: string) => `发现可升级版本：${ver}`,
+      upgradeBtn: (ver: string) => `一键升级至 ${ver}`,
+      upgradeRemoveOld: "升级后自动卸载旧托管版本（保留数据与配置）",
+      upgradeDbMajorNote:
+        "数据库跨大版本升级时会自动保留旧程序，以免影响数据迁移或回退。",
+      upgradeDoneNotice: (svc: string, ver: string, removed: number, keptDb: boolean) =>
+        `已将 ${svc} 升级至 ${ver}（数据与配置已保留）${
+          removed > 0 ? `，已清理 ${removed} 个旧版本` : ""
+        }${keptDb ? "；数据库跨大版本已自动保留旧程序。" : "。"}`,
     },
   },
 } as const;

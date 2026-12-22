@@ -9,7 +9,7 @@ use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
     OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord,
     ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, ServiceConfigFile, SiteRecord,
-    UpdateInfo, UserEnvSnapshot,
+    UpdateInfo, UpgradeReport, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -210,6 +210,41 @@ async fn install_version(
             .install_version_with_options(&service_id, &version, true, write_env, |progress| {
                 let _ = app.emit("oxenv://install-progress", progress);
             })
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn upgrade_version(
+    app: AppHandle,
+    service_id: String,
+    version: String,
+    auto_env: Option<bool>,
+    remove_old: Option<bool>,
+) -> Result<UpgradeReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let write_env = match auto_env {
+            Some(flag) => flag,
+            None => {
+                engine
+                    .get_settings()
+                    .map_err(|e| e.to_string())?
+                    .auto_write_env
+            }
+        };
+        engine
+            .upgrade_version(
+                &service_id,
+                &version,
+                write_env,
+                remove_old.unwrap_or(false),
+                |progress| {
+                    let _ = app.emit("oxenv://install-progress", progress);
+                },
+            )
             .map_err(|e| e.to_string())
     })
     .await
@@ -1224,6 +1259,7 @@ pub fn run() {
             list_supported_release_services,
             list_available_versions,
             install_version,
+            upgrade_version,
             uninstall_version,
             use_version,
             resolve_current_env,

@@ -23,6 +23,7 @@ import type {
   ServiceConfigFile,
   SiteRecord,
   UpdateInfo,
+  UpgradeReport,
   UserEnvSnapshot,
 } from "../types";
 
@@ -507,6 +508,30 @@ export const api = {
       serviceId,
       version,
       autoEnv,
+    });
+  },
+
+  async upgradeVersion(
+    serviceId: string,
+    version: string,
+    autoEnv?: boolean,
+    removeOld = false
+  ): Promise<UpgradeReport> {
+    if (!isTauriRuntime()) {
+      const installed = await api.installVersion(serviceId, version, autoEnv);
+      await api.useVersion(serviceId, installed.version);
+      return {
+        installed,
+        removed_versions: [],
+        skipped_major_db: false,
+        data_preserved: true,
+      };
+    }
+    return invoke<UpgradeReport>("upgrade_version", {
+      serviceId,
+      version,
+      autoEnv,
+      removeOld,
     });
   },
 
