@@ -172,6 +172,15 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `Cache cleaned (freed ${mb} MB).`,
       languageTitle: "Language",
       languageDesc: "Switch display language for the entire OxEnv interface.",
+      updateTitle: "Updates",
+      updateCurrent: (ver: string) => `Current version: v${ver}`,
+      checkUpdateBtn: "Check for Updates",
+      checkingUpdate: "Checking...",
+      updateUpToDate: (ver: string) => `OxEnv v${ver} is up to date.`,
+      updateNoRelease: (ver: string) =>
+        `Current version v${ver} — no GitHub Release published yet.`,
+      updateAvailable: (ver: string) => `New version available: v${ver}`,
+      openReleaseBtn: "Open Release",
       envTitle: "User Environment Variables & PATH",
       envDesc:
         "Writes to your current user environment (Windows HKCU / Unix shell profile). Restart open terminals to pick up changes.",
@@ -362,6 +371,15 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `缓存已清理（释放 ${mb} MB）。`,
       languageTitle: "界面语言",
       languageDesc: "切换整个 OxEnv 界面的显示语言。",
+      updateTitle: "版本与更新",
+      updateCurrent: (ver: string) => `当前版本：v${ver}`,
+      checkUpdateBtn: "检查更新",
+      checkingUpdate: "检查中...",
+      updateUpToDate: (ver: string) => `当前 OxEnv v${ver} 已是最新版本。`,
+      updateNoRelease: (ver: string) =>
+        `当前版本 v${ver} — 仓库暂未发布 GitHub Release。`,
+      updateAvailable: (ver: string) => `发现新版本：v${ver}`,
+      openReleaseBtn: "前往下载",
       envTitle: "用户环境变量与 PATH",
       envDesc:
         "仅写入当前用户级环境（Windows HKCU / Unix Shell 配置，无需管理员权限）。重启终端后生效。",

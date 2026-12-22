@@ -15,6 +15,7 @@ pub mod proxy;
 pub mod state;
 pub mod sysenv;
 pub mod template;
+pub mod updater;
 pub mod version;
 
 use std::path::Path;
@@ -73,6 +74,7 @@ pub use sysenv::{
 pub use template::{
     ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch, render_base_nginx_conf,
 };
+pub use updater::{CURRENT_VERSION, OXENV_REPO, UpdateInfo, check_for_update, is_newer_version};
 pub use version::{
     InstalledVersion, detect_bin_dir, list_all_installed_versions, list_installed_versions,
     match_version, validate_version_name,

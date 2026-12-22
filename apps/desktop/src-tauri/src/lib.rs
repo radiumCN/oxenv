@@ -8,7 +8,7 @@ use std::time::Duration;
 use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
     OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport,
-    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UserEnvSnapshot,
+    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UpdateInfo, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -500,6 +500,15 @@ fn open_logs_dir() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn check_for_update() -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        oxenv_core::check_for_update().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn open_external_url(url: String) -> Result<(), String> {
     let lower = url.to_ascii_lowercase();
     if !(lower.starts_with("http://") || lower.starts_with("https://")) {
@@ -687,6 +696,7 @@ pub fn run() {
             open_logs_dir,
             open_external_url,
             pick_directory,
+            check_for_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");

@@ -46,6 +46,7 @@ import type {
   ServiceCategory,
   ServiceStatus,
   SiteRecord,
+  UpdateInfo,
   UserEnvSnapshot,
 } from "./types";
 
@@ -146,6 +147,8 @@ export default function App() {
   const [envKeyInput, setEnvKeyInput] = useState<string>("");
   const [envValInput, setEnvValInput] = useState<string>("");
   const [envPathInput, setEnvPathInput] = useState<string>("");
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -760,6 +763,19 @@ export default function App() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    setError(null);
+    setCheckingUpdate(true);
+    try {
+      const info = await api.checkForUpdate();
+      setUpdateInfo(info);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCheckingUpdate(false);
     }
   };
 
@@ -2043,6 +2059,49 @@ export default function App() {
                     ))}
                   </div>
                 )}
+              </section>
+
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div>
+                  <div className="text-sm font-medium">
+                    {t.settings.updateTitle}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500">
+                    {updateInfo
+                      ? !updateInfo.has_published_release
+                        ? t.settings.updateNoRelease(updateInfo.current_version)
+                        : updateInfo.update_available
+                          ? t.settings.updateAvailable(
+                              updateInfo.latest_version ?? ""
+                            )
+                          : t.settings.updateUpToDate(
+                              updateInfo.current_version
+                            )
+                      : t.settings.updateCurrent("0.1.0")}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  {updateInfo?.update_available && (
+                    <button
+                      onClick={() =>
+                        void api.openExternalUrl(updateInfo.release_url)
+                      }
+                      className="inline-flex items-center gap-1 rounded-md bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      {t.settings.openReleaseBtn}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => void handleCheckUpdate()}
+                    disabled={checkingUpdate}
+                    className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
+                  >
+                    {checkingUpdate
+                      ? t.settings.checkingUpdate
+                      : t.settings.checkUpdateBtn}
+                  </button>
+                </div>
               </section>
 
               <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">

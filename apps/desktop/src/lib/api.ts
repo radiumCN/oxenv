@@ -16,6 +16,7 @@ import type {
   ProxySyncResult,
   ResolvedEnv,
   SiteRecord,
+  UpdateInfo,
   UserEnvSnapshot,
 } from "../types";
 
@@ -934,5 +935,20 @@ export const api = {
   async pickDirectory(): Promise<string | null> {
     if (!isTauriRuntime()) return null;
     return invoke<string | null>("pick_directory");
+  },
+
+  async checkForUpdate(): Promise<UpdateInfo> {
+    if (!isTauriRuntime()) {
+      return {
+        current_version: "0.1.0",
+        latest_version: null,
+        update_available: false,
+        release_url: "https://github.com/radiumCN/oxenv/releases",
+        published_at: null,
+        notes: null,
+        has_published_release: false,
+      };
+    }
+    return invoke<UpdateInfo>("check_for_update");
   },
 };

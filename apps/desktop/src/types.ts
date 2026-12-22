@@ -168,3 +168,13 @@ export interface UserEnvSnapshot {
   managed_paths: string[];
   os_user_path: string[];
 }
+
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string | null;
+  update_available: boolean;
+  release_url: string;
+  published_at: string | null;
+  notes: string | null;
+  has_published_release: boolean;
+}

@@ -162,6 +162,8 @@ enum Commands {
     },
     /// Run OxEnv as a stdio Model Context Protocol (MCP) server for AI assistants
     Mcp,
+    /// Check GitHub Releases for a newer OxEnv version
+    UpdateCheck,
 }
 
 #[derive(Debug, Subcommand)]
@@ -1029,6 +1031,26 @@ fn main() -> Result<()> {
             let stdin = std::io::stdin();
             let stdout = std::io::stdout();
             run_mcp_stdio(&engine, stdin.lock(), stdout.lock())?;
+        }
+        Commands::UpdateCheck => {
+            let info = oxenv_core::check_for_update()?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&info)?);
+            } else if !info.has_published_release {
+                println!(
+                    "OxEnv v{} — no GitHub Release published yet ({})",
+                    info.current_version, info.release_url
+                );
+            } else if info.update_available {
+                println!(
+                    "Update available: v{} -> v{} ({})",
+                    info.current_version,
+                    info.latest_version.unwrap_or_default(),
+                    info.release_url
+                );
+            } else {
+                println!("OxEnv v{} is up to date.", info.current_version);
+            }
         }
     }
 
