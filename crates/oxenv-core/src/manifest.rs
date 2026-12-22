@@ -134,6 +134,8 @@ pub fn fetch_available_releases_with_url(
             use_cache,
         )?),
         Some("mkcert") => out.extend(fetch_mkcert_releases(paths, use_cache)?),
+        Some("bun") => out.extend(fetch_bun_releases(paths, use_cache)?),
+        Some("deno") => out.extend(fetch_deno_releases(paths, use_cache)?),
         Some(other) => {
             return Err(OxEnvError::ReleaseNotFound {
                 service: other.to_string(),
@@ -165,6 +167,12 @@ pub fn fetch_available_releases_with_url(
                 use_cache,
             ) {
                 out.extend(mailpit);
+            }
+            if let Ok(bun) = fetch_bun_releases(paths, use_cache) {
+                out.extend(bun);
+            }
+            if let Ok(deno) = fetch_deno_releases(paths, use_cache) {
+                out.extend(deno);
             }
         }
     }
@@ -587,16 +595,159 @@ fn fetch_mkcert_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<Mani
     Ok(entries)
 }
 
+fn fetch_bun_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
+    let cache_path = paths.manifests_dir.join("gh-bun.json");
+    let url = "https://api.github.com/repos/oven-sh/bun/releases?per_page=10";
+    let body = fetch_cached_text(&cache_path, url, use_cache)?;
+    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
+    Ok(parse_bun_release_rows(rows))
+}
+
+fn parse_bun_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
+    let mut entries = Vec::new();
+    for row in rows {
+        if row.draft || row.prerelease {
+            continue;
+        }
+        let ver = row
+            .tag_name
+            .trim_start_matches("bun-v")
+            .trim_start_matches('v')
+            .to_string();
+        let mut assets = BTreeMap::new();
+        for asset in row.assets {
+            let plat = match asset.name.as_str() {
+                "bun-windows-x64.zip" => "windows-x86_64",
+                "bun-darwin-aarch64.zip" => "darwin-aarch64",
+                "bun-darwin-x64.zip" => "darwin-x86_64",
+                "bun-linux-x64.zip" => "linux-x86_64",
+                "bun-linux-aarch64.zip" => "linux-aarch64",
+                _ => continue,
+            };
+            let sha256 = asset
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .map(|h| h.to_ascii_lowercase())
+                .unwrap_or_default();
+            assets.insert(
+                plat.to_string(),
+                PackageAsset {
+                    url: asset.browser_download_url,
+                    sha256,
+                    archive_type: Some("zip".into()),
+                    strip_components: 1,
+                },
+            );
+        }
+        if !assets.is_empty() {
+            entries.push(ManifestEntry {
+                service_id: "bun".into(),
+                version: ver,
+                lts: false,
+                released_at: row
+                    .published_at
+                    .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
+                assets,
+            });
+        }
+    }
+    entries
+}
+
+fn fetch_deno_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
+    let cache_path = paths.manifests_dir.join("gh-deno.json");
+    let url = "https://api.github.com/repos/denoland/deno/releases?per_page=10";
+    let body = fetch_cached_text(&cache_path, url, use_cache)?;
+    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
+    Ok(parse_deno_release_rows(rows))
+}
+
+fn parse_deno_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
+    let mut entries = Vec::new();
+    for row in rows {
+        if row.draft || row.prerelease {
+            continue;
+        }
+        let ver = row.tag_name.trim_start_matches('v').to_string();
+        let mut assets = BTreeMap::new();
+        for asset in row.assets {
+            let plat = match asset.name.as_str() {
+                "deno-x86_64-pc-windows-msvc.zip" => "windows-x86_64",
+                "deno-aarch64-apple-darwin.zip" => "darwin-aarch64",
+                "deno-x86_64-apple-darwin.zip" => "darwin-x86_64",
+                "deno-x86_64-unknown-linux-gnu.zip" => "linux-x86_64",
+                "deno-aarch64-unknown-linux-gnu.zip" => "linux-aarch64",
+                _ => continue,
+            };
+            let sha256 = asset
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .map(|h| h.to_ascii_lowercase())
+                .unwrap_or_default();
+            assets.insert(
+                plat.to_string(),
+                PackageAsset {
+                    url: asset.browser_download_url,
+                    sha256,
+                    archive_type: Some("zip".into()),
+                    strip_components: 0,
+                },
+            );
+        }
+        if !assets.is_empty() {
+            entries.push(ManifestEntry {
+                service_id: "deno".into(),
+                version: ver,
+                lts: false,
+                released_at: row
+                    .published_at
+                    .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
+                assets,
+            });
+        }
+    }
+    entries
+}
+
+/// Produce a sample custom/mirror manifest document for self-hosted enterprise or local mirrors.
+pub fn sample_remote_manifest() -> RemoteManifest {
+    let mut assets = BTreeMap::new();
+    assets.insert(
+        "windows-x86_64".to_string(),
+        PackageAsset {
+            url: "https://mirror.example.com/packages/redis-7.4.0-windows-x64.zip".to_string(),
+            sha256: "0000000000000000000000000000000000000000000000000000000000000000".to_string(),
+            archive_type: Some("zip".to_string()),
+            strip_components: 1,
+        },
+    );
+    RemoteManifest {
+        schema_version: 1,
+        updated_at: Some("2026-12-22".to_string()),
+        packages: vec![ManifestEntry {
+            service_id: "redis".to_string(),
+            version: "7.4.0".to_string(),
+            lts: false,
+            released_at: Some("2026-12-01".to_string()),
+            assets,
+        }],
+    }
+}
+
 /// Resolve SHA-256 digest for a GitHub-hosted release asset via its companion checksum file.
 pub fn fetch_github_asset_sha256(
     service_id: &str,
     version: &str,
     filename: &str,
 ) -> Result<String> {
-    let (repo, suffix) = match service_id {
-        "caddy" => ("caddyserver/caddy", "checksums.txt"),
-        "mailpit" => ("axllent/mailpit", "checksums.txt"),
-        "mkcert" => ("FiloSottile/mkcert", "checksums.txt"),
+    let (repo, tag_prefix, suffix) = match service_id {
+        "caddy" => ("caddyserver/caddy", "v", "checksums.txt"),
+        "mailpit" => ("axllent/mailpit", "v", "checksums.txt"),
+        "mkcert" => ("FiloSottile/mkcert", "v", "checksums.txt"),
+        "bun" => ("oven-sh/bun", "bun-v", "SHASUMS256.txt"),
+        "deno" => ("denoland/deno", "v", "checksums.txt"),
         _ => {
             return Err(OxEnvError::ReleaseNotFound {
                 service: service_id.to_string(),
@@ -605,8 +756,8 @@ pub fn fetch_github_asset_sha256(
             });
         }
     };
-    let clean = version.trim_start_matches('v');
-    let api_url = format!("https://api.github.com/repos/{repo}/releases/tags/v{clean}");
+    let clean = version.trim_start_matches("bun-v").trim_start_matches('v');
+    let api_url = format!("https://api.github.com/repos/{repo}/releases/tags/{tag_prefix}{clean}");
     let body = http_get_text(&api_url)?;
     let release: GitHubReleaseRow = serde_json::from_str(&body)?;
 
@@ -678,15 +829,40 @@ fn fetch_cached_text(cache_path: &PathBuf, url: &str, use_cache: bool) -> Result
 
 fn http_get_text(url: &str) -> Result<String> {
     validate_download_url(url)?;
-    let resp = ureq::get(url)
+    let mut req = ureq::get(url)
         .timeout(Duration::from_secs(20))
         .set("User-Agent", concat!("oxenv/", env!("CARGO_PKG_VERSION")))
         .set(
             "Accept",
             "application/vnd.github+json, application/json, text/plain, */*",
-        )
-        .call()
-        .map_err(|e| OxEnvError::Network(format!("GET {url} failed: {e}")))?;
+        );
+
+    if url.starts_with("https://api.github.com/") {
+        let token = std::env::var("GITHUB_TOKEN")
+            .ok()
+            .filter(|t| !t.trim().is_empty())
+            .or_else(|| {
+                std::env::var("GH_TOKEN")
+                    .ok()
+                    .filter(|t| !t.trim().is_empty())
+            });
+        if let Some(tok) = token {
+            req = req.set("Authorization", &format!("Bearer {}", tok.trim()));
+        }
+    }
+
+    let resp = req.call().map_err(|e| {
+        let msg = e.to_string();
+        if url.starts_with("https://api.github.com/")
+            && (msg.contains("403") || msg.contains("429"))
+        {
+            OxEnvError::Network(format!(
+                "GitHub API rate limit reached for {url}. Set GITHUB_TOKEN or configure a custom mirror via `oxenv config set-manifest-url <url>`. ({msg})"
+            ))
+        } else {
+            OxEnvError::Network(format!("GET {url} failed: {msg}"))
+        }
+    })?;
     resp.into_string()
         .map_err(|e| OxEnvError::Network(format!("reading response from {url} failed: {e}")))
 }
@@ -780,5 +956,38 @@ bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *node-v22.14.0-
             "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         );
         assert!(parsed[0].assets.contains_key("linux-aarch64"));
+    }
+
+    #[test]
+    fn parses_bun_and_deno_release_rows() {
+        let bun = parse_bun_release_rows(vec![GitHubReleaseRow {
+            tag_name: "bun-v1.3.0".into(),
+            prerelease: false,
+            draft: false,
+            published_at: Some("2026-06-01T00:00:00Z".into()),
+            assets: vec![GitHubAssetRow {
+                name: "bun-windows-x64.zip".into(),
+                browser_download_url: "https://github.com/oven-sh/bun/releases/download/bun-v1.3.0/bun-windows-x64.zip".into(),
+                digest: Some("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+            }],
+        }]);
+        assert_eq!(bun.len(), 1);
+        assert_eq!(bun[0].version, "1.3.0");
+        assert!(bun[0].assets.contains_key("windows-x86_64"));
+
+        let deno = parse_deno_release_rows(vec![GitHubReleaseRow {
+            tag_name: "v2.4.0".into(),
+            prerelease: false,
+            draft: false,
+            published_at: Some("2026-07-01T00:00:00Z".into()),
+            assets: vec![GitHubAssetRow {
+                name: "deno-x86_64-pc-windows-msvc.zip".into(),
+                browser_download_url: "https://github.com/denoland/deno/releases/download/v2.4.0/deno-x86_64-pc-windows-msvc.zip".into(),
+                digest: Some("sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into()),
+            }],
+        }]);
+        assert_eq!(deno.len(), 1);
+        assert_eq!(deno[0].version, "2.4.0");
+        assert_eq!(deno[0].assets["windows-x86_64"].strip_components, 0);
     }
 }

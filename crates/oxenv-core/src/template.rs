@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use crate::config::OxEnvPaths;
+use crate::detector::find_binary;
 use crate::error::{OxEnvError, Result};
 use crate::proxy::{SiteRecord, sync_proxy_configs};
 
@@ -152,6 +154,48 @@ http {{\n\
   include \"{inc}\";\n\
 }}\n"
     )
+}
+
+/// Initialize an isolated UTF-8 PostgreSQL cluster under `OXENV_HOME/data/postgres/<instance>`.
+pub fn init_postgres_data_dir(paths: &OxEnvPaths, instance: &str) -> Result<PathBuf> {
+    let data_dir = paths.service_data_dir("postgres", instance);
+    if data_dir.join("PG_VERSION").is_file() {
+        return Ok(data_dir);
+    }
+    let initdb =
+        find_binary(&["initdb"]).ok_or_else(|| OxEnvError::ServiceNotInstalled("initdb".into()))?;
+    ensure_dir(&data_dir)?;
+
+    let mut cmd = Command::new(initdb);
+    cmd.args([
+        "-D",
+        &data_dir.display().to_string(),
+        "-U",
+        "postgres",
+        "--encoding=UTF8",
+        "--locale=C",
+    ]);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd
+        .output()
+        .map_err(|e| OxEnvError::Process(format!("failed to execute initdb: {e}")))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(OxEnvError::Process(format!(
+            "initdb failed: {}",
+            stderr.trim()
+        )));
+    }
+
+    Ok(data_dir)
 }
 
 fn ensure_dir(dir: &Path) -> Result<()> {

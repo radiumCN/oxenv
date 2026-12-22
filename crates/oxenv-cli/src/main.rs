@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use oxenv_core::{
     InstallPhase, OxEnvEngine, ProcessOrigin, ProxyEngine, ServiceStatus, ShellKind, exec_in_env,
-    render_hook_script, render_shell_script, run_mcp_stdio,
+    render_hook_script, render_shell_script, run_mcp_stdio, sample_remote_manifest,
 };
 
 #[derive(Debug, Parser)]
@@ -117,6 +117,18 @@ enum Commands {
         #[command(subcommand)]
         action: ConfigAction,
     },
+    /// Initialize an isolated database data directory under OXENV_HOME/data
+    InitDb {
+        /// Database service id (currently supported: postgres)
+        service: String,
+        #[arg(long, default_value = "default")]
+        instance: String,
+    },
+    /// Inspect or generate custom mirror manifest JSON templates
+    Manifest {
+        #[command(subcommand)]
+        action: ManifestAction,
+    },
     /// Manage isolated project workspaces (.oxenv.toml)
     Project {
         #[command(subcommand)]
@@ -167,6 +179,12 @@ enum HostsAction {
     Preview,
     /// Write the managed OxEnv block to the system hosts file
     Sync,
+}
+
+#[derive(Debug, Subcommand)]
+enum ManifestAction {
+    /// Print a sample JSON manifest for hosting self-managed or mirror packages
+    Sample,
 }
 
 #[derive(Debug, Subcommand)]
@@ -664,6 +682,28 @@ fn main() -> Result<()> {
                             .unwrap_or_else(|| "(official default)".into())
                     );
                 }
+            }
+        },
+        Commands::InitDb { service, instance } => {
+            let data_dir = engine.init_database(&service, &instance)?;
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "service": service, "instance": instance, "data_dir": data_dir })
+                );
+            } else {
+                println!(
+                    "Initialized {service} data directory at {}",
+                    data_dir.display()
+                );
+            }
+        }
+        Commands::Manifest { action } => match action {
+            ManifestAction::Sample => {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&sample_remote_manifest())?
+                );
             }
         },
         Commands::Project { action } => match action {

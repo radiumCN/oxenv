@@ -46,7 +46,7 @@ pub use manifest::{
     AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
     fetch_available_releases, fetch_available_releases_with_url, fetch_checksum_from_url,
     fetch_custom_manifest, fetch_github_asset_sha256, fetch_node_sha256, parse_shasums256,
-    validate_download_url,
+    sample_remote_manifest, validate_download_url,
 };
 pub use mcp::{MCP_PROTOCOL_VERSION, handle_mcp_message, mcp_tool_definitions, run_mcp_stdio};
 pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
@@ -63,7 +63,9 @@ pub use proxy::{
     render_caddyfile, render_nginx_conf, sync_proxy_configs, validate_upstream,
 };
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
-pub use template::{ServiceLaunchPlan, prepare_service_launch, render_base_nginx_conf};
+pub use template::{
+    ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch, render_base_nginx_conf,
+};
 pub use version::{
     InstalledVersion, detect_bin_dir, list_all_installed_versions, list_installed_versions,
     match_version, validate_version_name,
@@ -293,7 +295,7 @@ impl OxEnvEngine {
                 .ok_or_else(|| OxEnvError::InvalidPath(asset.url.clone()))?;
             asset.sha256 = match service_id {
                 "node" => fetch_node_sha256(&matched.version, filename)?,
-                "caddy" | "mailpit" | "mkcert" => {
+                "caddy" | "mailpit" | "mkcert" | "bun" | "deno" => {
                     fetch_github_asset_sha256(service_id, &matched.version, filename)?
                 }
                 _ => String::new(),
@@ -401,6 +403,15 @@ impl OxEnvEngine {
 
     pub fn clear_logs(&self, service_id: &str) -> Result<()> {
         clear_service_logs(&self.paths, service_id)
+    }
+
+    pub fn init_database(&self, service_id: &str, instance: &str) -> Result<std::path::PathBuf> {
+        match service_id {
+            "postgres" => init_postgres_data_dir(&self.paths, instance),
+            other => Err(OxEnvError::UnknownService(format!(
+                "init-db is not implemented for '{other}' (supported: postgres)"
+            ))),
+        }
     }
 
     pub fn get_settings(&self) -> Result<OxEnvSettings> {

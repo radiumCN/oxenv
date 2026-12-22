@@ -133,7 +133,7 @@ export default function App() {
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
   const [releaseService, setReleaseService] = useState<
-    "node" | "go" | "caddy" | "mailpit" | "mkcert"
+    "node" | "go" | "bun" | "deno" | "caddy" | "mailpit" | "mkcert"
   >("node");
   const [ltsOnly, setLtsOnly] = useState<boolean>(true);
   const [liveLogs, setLiveLogs] = useState<boolean>(false);
@@ -881,7 +881,9 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
                   <div className="text-sm font-medium">Available Releases</div>
                   <div className="flex items-center gap-2 text-xs">
-                    {(["node", "go", "caddy", "mailpit", "mkcert"] as const).map((svc) => (
+                    {(
+                      ["node", "go", "bun", "deno", "caddy", "mailpit", "mkcert"] as const
+                    ).map((svc) => (
                       <button
                         key={svc}
                         onClick={() => setReleaseService(svc)}
@@ -895,11 +897,15 @@ export default function App() {
                           ? "Node.js"
                           : svc === "go"
                             ? "Go"
-                            : svc === "caddy"
-                              ? "Caddy"
-                              : svc === "mailpit"
-                                ? "Mailpit"
-                                : "mkcert"}
+                            : svc === "bun"
+                              ? "Bun"
+                              : svc === "deno"
+                                ? "Deno"
+                                : svc === "caddy"
+                                  ? "Caddy"
+                                  : svc === "mailpit"
+                                    ? "Mailpit"
+                                    : "mkcert"}
                       </button>
                     ))}
                     {releaseService === "node" && (
@@ -1278,8 +1284,8 @@ export default function App() {
                 </div>
                 <p className="text-xs text-zinc-500">
                   {locale === "zh"
-                    ? "留空则使用官方默认源（Node.js / Go / Caddy / Mailpit / mkcert）。环境变量 OXENV_MANIFEST_URL 优先级更高。"
-                    : "Leave empty to use official defaults (Node.js / Go / Caddy / Mailpit / mkcert). OXENV_MANIFEST_URL takes precedence."}
+                    ? "留空则使用官方默认源（Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert）。环境变量 OXENV_MANIFEST_URL 优先级更高。"
+                    : "Leave empty to use official defaults (Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert). OXENV_MANIFEST_URL takes precedence."}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input

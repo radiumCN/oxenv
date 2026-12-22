@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Least-privilege `oxenv-helper` crate exposing allowlisted `hosts-sync` and `cert-install-ca` actions.
 - Cross-platform desktop installer job (`build-desktop` via `tauri-apps/tauri-action`) in `.github/workflows/release.yml`.
 - Desktop UI `Settings` tab (mirror URL, cache cleanup), EN/中文 language switcher, `mkcert` release button, project `Up`/`Down`/`Remove`, `Clear Logs`, and tray `Sync Proxy Configs` action.
+- Built-in **Bun** (`oven-sh/bun`) and **Deno** (`denoland/deno`) official GitHub Releases manifests (bringing built-in upstream sources to 7: Node.js, Go, Bun, Deno, Caddy, Mailpit, mkcert).
+- Optional `GITHUB_TOKEN` / `GH_TOKEN` env var forwarding for GitHub API requests with actionable `403`/`429` rate-limit errors.
+- `oxenv init-db postgres` helper for initializing isolated UTF-8 PostgreSQL clusters under `OXENV_HOME/data/postgres/`.
+- `oxenv manifest sample` command to emit a ready-to-edit custom mirror manifest JSON template.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22
