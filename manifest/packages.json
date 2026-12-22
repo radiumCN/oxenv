@@ -341,6 +341,182 @@
       }
     },
     {
+      "service_id": "rust",
+      "version": "1.100.1",
+      "lts": false,
+      "released_at": "2026-11-27",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "2be1ade78ae86ea4903d6b1cc6171f093a62558092af2eff63391a15865e9928",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "3b08725e386dd0c62bf96292c9fe6c596a0d3deeee1f2b1674a32761e2fad6f8",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-apple-darwin.tar.gz",
+          "sha256": "260b1c6e421cfb932227fad97cf3a0556c8ab85517aa1ac574e7489487c238f9",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-apple-darwin.tar.gz",
+          "sha256": "ff43997697fd874b04bdf0fc07eeaeb849da8f311a09801a5e40a97080b1585b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "0b9af2dbe8d25733adcaac2da452fbe3e43cf4300255102d20d4d1c2e386935d",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-27/rust-1.100.1-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "f86f656ac30e656a306e3af48b8333fe9e9616454301714358c05a91dfd2754e",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "rust",
+      "version": "1.100.0",
+      "lts": false,
+      "released_at": "2026-11-12",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "69ec14d201fbbe8b120d98419b533576ba39cc1b827fbe26c06f401203e34397",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "64b34fa45fca055850a2f87928d1fecc44ea93e43395b1c83d776b841d1bcc2b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "bff12b7c3f257e2b0ed6f3f22b6345ef8462762680b26b5ae0cd8e1ed4c1c135",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "9ff5711ddd7df2e535094406c12e4244cb2aa90c65ddc260467d1d3c51b36e80",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "5fb0a7fff979867975f375e23687d265254ffc4129325351bb611c209519cd0b",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-11-12/rust-1.100.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "95dabd6b3a6c7114646e067a36f512cbbf03eb09bec8b0dbef454aa2c721c364",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "rust",
+      "version": "1.99.1",
+      "lts": false,
+      "released_at": "2026-10-16",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "538241bf547d40c072b859672ba7d70717365b25a111f680aeba3bbcfb6c8ee6",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "f3905ce702eff09b085fc537667d5c83f727c71d811fa8b1fe44ae2d32653f16",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-aarch64-apple-darwin.tar.gz",
+          "sha256": "b73b6a78c4e7171a8fe1b4bee5342273605c5c9a9a4997554c15bb3ce2753b6a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-x86_64-apple-darwin.tar.gz",
+          "sha256": "ca9900354aeaa5d31c47ce8e07ac90e9fb7377b39ca10e3981a85d6008679522",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "aded4e6c1d580415e7b594a3080d8e23e9cbe06f159f97e300aa6875211f71bf",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-15/rust-1.99.1-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "703b190f0d723ae68985797f3bb5f62f01b1723f138464c6f30f32b766eb0abf",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "rust",
+      "version": "1.99.0",
+      "lts": false,
+      "released_at": "2026-10-24",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-x86_64-pc-windows-msvc.tar.gz",
+          "sha256": "d8c21157e70d86c6e861d57d9c191a79f47b940b4fcd48c29440b2f4a3c8aa51",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-aarch64-pc-windows-msvc.tar.gz",
+          "sha256": "fe66ed39bcd10e368b4e8608e44d1a991547e741672138721f7745c45f60ae74",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-aarch64-apple-darwin.tar.gz",
+          "sha256": "f35e7c5b2cf63e67c075d323e4d6b87501219311f09744ab24caecb761c96643",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-x86_64-apple-darwin.tar.gz",
+          "sha256": "596756101bf43cd335fb247f5cc9ede0c157245523baff25a66694682495cfcb",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "de0581ca9d732295a6474cfbd02461db27d69acd5050a8206523a8d6fa1599db",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://static.rust-lang.org/dist/2026-10-01/rust-1.99.0-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "42214e693ec00733e2a591e67c13af98faf02a82934108a9f37afd247b376dd0",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
       "service_id": "python",
       "version": "3.12.16",
       "lts": false,
@@ -1231,6 +1407,78 @@
         "linux-aarch64": {
           "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/16.16.0/postgresql-16.16.0-aarch64-unknown-linux-gnu.tar.gz",
           "sha256": "05f13472e1da9df11e801fc7b1ad92408ba02fb6af7f7cbaffd346934a5e5b0a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "mysql",
+      "version": "9.7.4",
+      "lts": true,
+      "released_at": "2026-10-20",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-winx64.zip",
+          "sha256": "641bdaf01004927194c561b956f14f915a3166c9b0f9b1b5464ae63152bf4b96",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-macos15-arm64.tar.gz",
+          "sha256": "abf378ff27753325c908d687a3060f025c58b6530eda53ff4a0c6fc5ff3d7716",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4-macos15-x86_64.tar.gz",
+          "sha256": "4d5e110fe4e8fc87d6a4c30355096914be2606687cb5818a353190764302c26a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "mysql",
+      "version": "8.4.13",
+      "lts": true,
+      "released_at": "2026-09-30",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-winx64.zip",
+          "sha256": "e9cd98b1d23f122987b1afca26ad942efec5891481103d48ae3cde237fa3ea54",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-macos15-arm64.tar.gz",
+          "sha256": "f324f8950e24d4147470bbc6a6ef0b90ef93b91d3fc74154b3d2ba085b44912a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "mysql",
+      "version": "8.0.46",
+      "lts": true,
+      "released_at": "2026-04-07",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-winx64.zip",
+          "sha256": "28e9eda019d88eff4478d811ea2110b83f02a3966be157fe91cc55def3ab0d4d",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-macos15-arm64.tar.gz",
+          "sha256": "6ca4a361a45f5019fbf6d500997986b4aaf6f0e30ff9c41179d1e8ecd635f3db",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://cdn.mysql.com/Downloads/MySQL-8.0/mysql-8.0.46-macos15-x86_64.tar.gz",
+          "sha256": "8590bc6c3203fe17f51f757dc9132fb755d1b73cbdad9d12a67f85025a3c3b8f",
           "archive_type": "tar.gz",
           "strip_components": 1
         }

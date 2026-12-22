@@ -4,6 +4,7 @@
  * Uses Node 20+ built-in fetch with zero external dependencies.
  * Every asset written includes a verified SHA-256 checksum whenever upstream provides one.
  */
+import { createHash } from "node:crypto";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -611,6 +612,204 @@ async function fetchMariaDb() {
   return entries;
 }
 
+async function fetchRust() {
+  const xml = await getText("https://github.com/rust-lang/rust/releases.atom");
+  const releases = parseAtomEntries(xml)
+    .filter((e) => /^\d+\.\d+\.\d+$/.test(e.tag))
+    .slice(0, 4);
+
+  const targets = [
+    ["windows-x86_64", "x86_64-pc-windows-msvc"],
+    ["windows-aarch64", "aarch64-pc-windows-msvc"],
+    ["darwin-aarch64", "aarch64-apple-darwin"],
+    ["darwin-x86_64", "x86_64-apple-darwin"],
+    ["linux-x86_64", "x86_64-unknown-linux-gnu"],
+    ["linux-aarch64", "aarch64-unknown-linux-gnu"],
+  ];
+
+  const entries = [];
+  for (const { tag, date } of releases) {
+    let toml = "";
+    try {
+      toml = await getText(`https://static.rust-lang.org/dist/channel-rust-${tag}.toml`);
+    } catch {
+      continue;
+    }
+
+    // Extract `[pkg.rust.target.<triple>]` blocks strictly up to the next section header.
+    const sections = new Map();
+    const lines = toml.split(/\r?\n/);
+    let currentTarget = null;
+    for (const line of lines) {
+      const header = line.match(/^\[([^\]]+)\]$/);
+      if (header) {
+        const m = header[1].match(/^pkg\.rust\.target\.([^.]+)$/);
+        currentTarget = m ? m[1] : null;
+        if (currentTarget && !sections.has(currentTarget)) {
+          sections.set(currentTarget, {});
+        }
+        continue;
+      }
+      if (!currentTarget) continue;
+      const kv = line.match(/^([a-z_]+)\s*=\s*(.+)$/);
+      if (!kv) continue;
+      const rawVal = kv[2].trim();
+      const val = rawVal.startsWith('"') && rawVal.endsWith('"') ? rawVal.slice(1, -1) : rawVal;
+      sections.get(currentTarget)[kv[1]] = val;
+    }
+
+    const assets = {};
+    for (const [plat, triple] of targets) {
+      const info = sections.get(triple);
+      if (!info || info.available !== "true") continue;
+      const url = String(info.url || "");
+      const sha256 = String(info.hash || "").toLowerCase();
+      if (!url.startsWith("https://") || !url.endsWith(".tar.gz")) continue;
+      if (!/^[0-9a-f]{64}$/.test(sha256)) continue;
+      assets[plat] = {
+        url,
+        sha256,
+        archive_type: "tar.gz",
+        strip_components: 1,
+      };
+    }
+
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: "rust",
+        version: tag,
+        lts: false,
+        released_at: date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
+async function headOk(url) {
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      headers: HEADERS,
+      signal: AbortSignal.timeout(10000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function streamVerifyMd5AndComputeSha256(url, md5Url) {
+  const md5Text = await getText(md5Url);
+  const md5Match = md5Text.match(/\b([0-9a-fA-F]{32})\b/);
+  if (!md5Match) {
+    throw new Error(`No valid MD5 digest found at ${md5Url}`);
+  }
+  const expectedMd5 = md5Match[1].toLowerCase();
+
+  console.log(`  [mysql] streaming & verifying ${url} ...`);
+  const res = await fetch(url, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(300000),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status} for ${url}`);
+  }
+
+  const md5 = createHash("md5");
+  const sha256 = createHash("sha256");
+  const reader = res.body.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    md5.update(value);
+    sha256.update(value);
+  }
+
+  const actualMd5 = md5.digest("hex").toLowerCase();
+  if (actualMd5 !== expectedMd5) {
+    throw new Error(`MD5 mismatch for ${url}: expected ${expectedMd5}, got ${actualMd5}`);
+  }
+  return sha256.digest("hex").toLowerCase();
+}
+
+async function fetchMySql(prevPackages) {
+  const cached = new Map();
+  for (const pkg of prevPackages || []) {
+    if (pkg.service_id !== "mysql" || !pkg.assets) continue;
+    for (const [plat, asset] of Object.entries(pkg.assets)) {
+      if (asset?.url && /^[0-9a-f]{64}$/i.test(asset.sha256 || "")) {
+        cached.set(`${pkg.version}|${plat}|${asset.url}`, asset.sha256.toLowerCase());
+      }
+    }
+  }
+
+  const rows = await getJson("https://endoflife.date/api/mysql.json");
+  // Track the main LTS / widely deployed series: active LTS series plus 8.4 and 8.0.
+  const wantedCycles = new Set(["9.7", "8.4", "8.0"]);
+  const selected = rows
+    .filter((r) => wantedCycles.has(String(r.cycle)) || (r.lts && r.eol === false))
+    .slice(0, 3);
+
+  const entries = [];
+  for (const row of selected) {
+    const cycle = String(row.cycle);
+    const ver = String(row.latest || "").trim();
+    if (!/^\d+\.\d+\.\d+$/.test(ver)) continue;
+    const base = `https://cdn.mysql.com/Downloads/MySQL-${cycle}`;
+
+    const candidates = [
+      { plat: "windows-x86_64", urls: [`${base}/mysql-${ver}-winx64.zip`], ext: "zip" },
+      {
+        plat: "darwin-aarch64",
+        urls: [
+          `${base}/mysql-${ver}-macos15-arm64.tar.gz`,
+          `${base}/mysql-${ver}-macos14-arm64.tar.gz`,
+        ],
+        ext: "tar.gz",
+      },
+      {
+        plat: "darwin-x86_64",
+        urls: [
+          `${base}/mysql-${ver}-macos15-x86_64.tar.gz`,
+          `${base}/mysql-${ver}-macos14-x86_64.tar.gz`,
+        ],
+        ext: "tar.gz",
+      },
+    ];
+
+    const assets = {};
+    for (const { plat, urls, ext } of candidates) {
+      for (const url of urls) {
+        const cacheKey = `${ver}|${plat}|${url}`;
+        const hit = cached.get(cacheKey);
+        if (hit) {
+          assets[plat] = { url, sha256: hit, archive_type: ext, strip_components: 1 };
+          break;
+        }
+        const md5Url = `${url}.md5`;
+        if ((await headOk(url)) && (await headOk(md5Url))) {
+          const sha256 = await streamVerifyMd5AndComputeSha256(url, md5Url);
+          assets[plat] = { url, sha256, archive_type: ext, strip_components: 1 };
+          break;
+        }
+      }
+    }
+
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: "mysql",
+        version: ver,
+        lts: Boolean(row.lts) || cycle === "8.4",
+        released_at: row.latestReleaseDate || undefined,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
 async function runAdapter(name, fn) {
   try {
     const rows = await fn();
@@ -630,6 +829,7 @@ async function main() {
   const results = [
     ...(await runAdapter("node", fetchNode)),
     ...(await runAdapter("go", fetchGo)),
+    ...(await runAdapter("rust", fetchRust)),
     ...(await runAdapter("python", fetchPython)),
     ...(await runAdapter("java", fetchJava)),
     ...(await runAdapter("flutter", fetchFlutter)),
@@ -680,6 +880,7 @@ async function main() {
       )
     )),
     ...(await runAdapter("postgres", fetchPostgres)),
+    ...(await runAdapter("mysql", () => fetchMySql(prev.packages))),
     ...(await runAdapter("redis", fetchRedisWindows)),
     ...(await runAdapter("nginx", fetchNginx)),
     ...(await runAdapter("php", fetchPhpWindows)),

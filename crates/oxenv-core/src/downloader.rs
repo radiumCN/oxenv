@@ -221,6 +221,9 @@ where
             for _ in 0..asset.strip_components {
                 flatten_single_root(&staging_dir)?;
             }
+            if service_id == "rust" {
+                merge_rust_components(&staging_dir)?;
+            }
         }
         fs::rename(&staging_dir, &target_dir).map_err(|source| OxEnvError::Io {
             path: target_dir.display().to_string(),
@@ -379,6 +382,92 @@ fn flatten_single_root(dir: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Merge official standalone Rust tarball component subdirectories (`rustc/`, `cargo/`,
+/// `rust-std-<triple>/`, etc.) into a standard unified sysroot layout (`bin/`, `lib/`, `share/`).
+fn merge_rust_components(dir: &Path) -> Result<()> {
+    let components_file = dir.join("components");
+    let rustc_dir = dir.join("rustc");
+    if !components_file.is_file() || !rustc_dir.is_dir() {
+        return Ok(());
+    }
+
+    let raw = fs::read_to_string(&components_file).map_err(|source| OxEnvError::Io {
+        path: components_file.display().to_string(),
+        source,
+    })?;
+    let components: Vec<String> = raw
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .map(ToOwned::to_owned)
+        .collect();
+
+    for comp in components {
+        if comp == "."
+            || comp == ".."
+            || comp.contains('/')
+            || comp.contains('\\')
+            || comp.contains('\0')
+        {
+            return Err(OxEnvError::UnsafeArchivePath(comp));
+        }
+        let comp_dir = dir.join(&comp);
+        if !comp_dir.is_dir() {
+            continue;
+        }
+        merge_dir_contents(&comp_dir, dir, true)?;
+        let _ = fs::remove_dir_all(&comp_dir);
+    }
+
+    for meta in [
+        "components",
+        "install.sh",
+        "rust-installer-version",
+        "git-commit-hash",
+    ] {
+        let p = dir.join(meta);
+        if p.is_file() {
+            let _ = fs::remove_file(p);
+        }
+    }
+
+    Ok(())
+}
+
+fn merge_dir_contents(src: &Path, dst: &Path, is_component_root: bool) -> Result<()> {
+    fs::create_dir_all(dst).map_err(|source| OxEnvError::Io {
+        path: dst.display().to_string(),
+        source,
+    })?;
+    let entries = fs::read_dir(src).map_err(|source| OxEnvError::Io {
+        path: src.display().to_string(),
+        source,
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|source| OxEnvError::Io {
+            path: src.display().to_string(),
+            source,
+        })?;
+        let name = entry.file_name();
+        if is_component_root && name == "manifest.in" {
+            continue;
+        }
+        let src_path = entry.path();
+        let dst_path = dst.join(&name);
+        if src_path.is_dir() {
+            merge_dir_contents(&src_path, &dst_path, false)?;
+        } else if !dst_path.exists() {
+            fs::rename(&src_path, &dst_path).map_err(|source| OxEnvError::Io {
+                path: dst_path.display().to_string(),
+                source,
+            })?;
+        } else {
+            let _ = fs::remove_file(&src_path);
+        }
+    }
+    Ok(())
+}
+
 fn dir_size(dir: &Path) -> u64 {
     let Ok(entries) = fs::read_dir(dir) else {
         return 0;
@@ -470,6 +559,53 @@ mod tests {
         uninstall_version(&paths, &mut state, "node", "22.14.0").expect("uninstall");
         assert!(!installed.path.exists());
         assert!(!state.default_versions.contains_key("node"));
+
+        let _ = fs::remove_dir_all(&temp);
+    }
+
+    #[test]
+    fn merges_standalone_rust_components_into_sysroot() {
+        let temp = std::env::temp_dir().join(format!("oxenv-rust-layout-{}", Uuid::new_v4()));
+        fs::create_dir_all(temp.join("rustc/bin")).expect("mkdir rustc/bin");
+        fs::create_dir_all(temp.join("rustc/share/doc/rust")).expect("mkdir rustc doc");
+        fs::create_dir_all(temp.join("cargo/bin")).expect("mkdir cargo/bin");
+        fs::create_dir_all(temp.join("cargo/share/doc/rust")).expect("mkdir cargo doc");
+        fs::create_dir_all(temp.join("rust-std-x86_64/lib/rustlib/x86_64/lib"))
+            .expect("mkdir std lib");
+
+        fs::write(
+            temp.join("components"),
+            "rustc\nrust-std-x86_64\ncargo\n",
+        )
+        .expect("write components");
+        fs::write(temp.join("install.sh"), "#!/bin/sh\n").expect("write install.sh");
+        fs::write(temp.join("rustc/manifest.in"), "file:bin/rustc\n").expect("write manifest");
+        fs::write(temp.join("rustc/bin/rustc"), "rustc-bin").expect("write rustc");
+        fs::write(temp.join("rustc/share/doc/rust/README.md"), "first").expect("write doc1");
+        fs::write(temp.join("cargo/bin/cargo"), "cargo-bin").expect("write cargo");
+        fs::write(temp.join("cargo/share/doc/rust/README.md"), "dup").expect("write doc2");
+        fs::write(
+            temp.join("rust-std-x86_64/lib/rustlib/x86_64/lib/libcore.rlib"),
+            "core",
+        )
+        .expect("write libcore");
+
+        merge_rust_components(&temp).expect("merge rust components");
+
+        assert_eq!(detect_bin_dir(&temp), temp.join("bin"));
+        assert!(temp.join("bin/rustc").is_file());
+        assert!(temp.join("bin/cargo").is_file());
+        assert!(temp.join("lib/rustlib/x86_64/lib/libcore.rlib").is_file());
+        assert_eq!(
+            fs::read_to_string(temp.join("share/doc/rust/README.md")).expect("read doc"),
+            "first"
+        );
+        assert!(!temp.join("components").exists());
+        assert!(!temp.join("install.sh").exists());
+        assert!(!temp.join("manifest.in").exists());
+        assert!(!temp.join("rustc").exists());
+        assert!(!temp.join("cargo").exists());
+        assert!(!temp.join("rust-std-x86_64").exists());
 
         let _ = fs::remove_dir_all(&temp);
     }
