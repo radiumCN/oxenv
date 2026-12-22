@@ -93,7 +93,8 @@ export function Sidebar({
                   return (
                     <div
                       key={svc.id}
-                      className={`flex h-9 items-center justify-between gap-2 rounded-lg px-2.5 transition-colors ${
+                      onClick={() => onSelectService(svc.id)}
+                      className={`flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-colors ${
                         selected
                           ? "bg-orange-500/12 text-orange-100"
                           : "text-zinc-200 hover:bg-zinc-900"
@@ -101,8 +102,11 @@ export function Sidebar({
                     >
                       <button
                         type="button"
-                        onClick={() => onSelectService(svc.id)}
-                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-[13px] font-medium"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectService(svc.id);
+                        }}
+                        className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left text-[13px] font-medium"
                       >
                         <ServiceIcon id={svc.id} size="xs" />
                         <span className="truncate">{svc.name}</span>

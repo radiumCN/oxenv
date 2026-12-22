@@ -215,8 +215,6 @@ export function ServiceWorkspaceTab({
         </div>
 
         <div className="flex items-center gap-2">
-          <ServiceIcon id={service.id} size="sm" />
-          <span className="text-sm font-semibold">{service.name}</span>
           <OriginBadge origin={service.origin} locale={locale} />
           <StatusBadge status={service.status} locale={locale} />
         </div>
