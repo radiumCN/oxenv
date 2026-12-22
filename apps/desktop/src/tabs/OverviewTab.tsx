@@ -1,4 +1,10 @@
-import { ChevronRight } from "lucide-react";
+import {
+  Activity,
+  ChevronRight,
+  Cpu,
+  Layers,
+  PackageCheck,
+} from "lucide-react";
 import { OriginBadge, StatusBadge } from "../components/Badges";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
@@ -27,51 +33,76 @@ export function OverviewTab({
         (summary.used_memory_mb / Math.max(summary.total_memory_mb, 1)) * 100
       )
     : null;
+  const fmtGb = (mb: number) => `${(mb / 1024).toFixed(1)}`;
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="max-w-5xl space-y-5">
+      <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         {[
           {
             label: t.overview.installed,
             value: summary?.installed_count ?? 0,
             sub: t.overview.ofCatalog(services.length),
+            icon: <PackageCheck className="h-3.5 w-3.5 text-zinc-400" />,
+            bar: null as number | null,
           },
           {
             label: t.overview.running,
             value: summary?.running_count ?? 0,
             sub: t.overview.managedByOxenv(summary?.managed_running_count ?? 0),
+            icon: <Activity className="h-3.5 w-3.5 text-emerald-400" />,
+            bar: null as number | null,
           },
           {
             label: t.overview.localVersions,
             value: summary?.installed_version_count ?? 0,
             sub: t.overview.underOxenvApps,
+            icon: <Layers className="h-3.5 w-3.5 text-orange-400" />,
+            bar: null as number | null,
           },
           {
             label: t.overview.memory,
             value: memPct !== null ? `${memPct}%` : "-",
             sub: summary
-              ? `${summary.used_memory_mb} / ${summary.total_memory_mb} MB`
+              ? `${fmtGb(summary.used_memory_mb)} / ${fmtGb(summary.total_memory_mb)} GB`
               : "",
+            icon: <Cpu className="h-3.5 w-3.5 text-zinc-400" />,
+            bar: memPct,
           },
         ].map((card) => (
-          <div
-            key={card.label}
-            className="rounded-xl border border-zinc-800/70 bg-zinc-900/50 px-4 py-3.5"
-          >
-            <div className="text-[11px] font-medium text-zinc-400">
-              {card.label}
+          <div key={card.label} className="oxenv-card px-4 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-zinc-400">
+                {card.label}
+              </span>
+              {card.icon}
             </div>
             <div className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums text-zinc-100">
               {card.value}
             </div>
-            <div className="mt-0.5 text-[11px] text-zinc-500">{card.sub}</div>
+            <div className="mt-0.5 text-[11px] font-normal text-zinc-400/80">
+              {card.sub}
+            </div>
+            {card.bar !== null && (
+              <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-zinc-800/90">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    card.bar >= 85
+                      ? "bg-amber-400"
+                      : card.bar >= 65
+                        ? "bg-orange-400"
+                        : "bg-emerald-400"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(0, card.bar))}%` }}
+                />
+              </div>
+            )}
           </div>
         ))}
       </div>
 
       {currentEnv?.project_name && (
-        <section className="rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+        <section className="oxenv-card p-4">
           <div className="flex items-center justify-between">
             <div className="text-xs font-medium text-zinc-200">
               {t.overview.activeWorkspace(currentEnv.project_name)}
@@ -108,13 +139,13 @@ export function OverviewTab({
         </section>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800/70 bg-zinc-900/50">
-        <div className="border-b border-zinc-800/70 px-4 py-2.5 text-xs font-medium text-zinc-300">
+      <section className="oxenv-card overflow-hidden">
+        <div className="border-b border-white/[0.06] px-4 py-2.5 text-xs font-semibold tracking-tight text-zinc-300">
           {t.overview.detectedDaemons}
         </div>
-        <div className="divide-y divide-zinc-800/50">
+        <div className="divide-y divide-white/[0.04]">
           {daemonServices.length === 0 ? (
-            <div className="p-6 text-center text-xs text-zinc-500">
+            <div className="p-8 text-center text-xs text-zinc-400">
               {t.overview.noInstalledDaemons}
             </div>
           ) : (
@@ -123,7 +154,7 @@ export function OverviewTab({
                 type="button"
                 key={svc.id}
                 onClick={() => onOpenService?.(svc.id)}
-                className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-zinc-800/40"
+                className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition-colors hover:bg-white/[0.03]"
               >
                 <div className="flex items-center gap-3">
                   <ServiceIcon id={svc.id} size="sm" />

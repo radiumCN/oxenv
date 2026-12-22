@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Download, ExternalLink, FolderOpen } from "lucide-react";
 import { ServiceIcon } from "../components/ServiceIcon";
+import { Switch } from "../components/Switch";
 import { MESSAGES, type Locale } from "../i18n";
 import type {
   DetectedService,
@@ -137,15 +138,18 @@ export function SettingsTab({
         ))}
       </div>
 
-      <div key={subTab} className="oxenv-panel-enter">
+      <div
+        key={subTab}
+        className={`oxenv-panel-enter ${subTab === "modules" ? "max-w-5xl" : "max-w-3xl"}`}
+      >
       {subTab === "general" && (
-        <div className="space-y-4">
-          <section className="flex items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+        <div className="space-y-3.5">
+          <section className="oxenv-card flex items-center justify-between gap-4 p-4">
             <div>
-              <div className="text-sm font-medium">
+              <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
                 {t.settings.languageTitle}
               </div>
-              <div className="mt-1 text-xs text-zinc-500">
+              <div className="mt-1 text-xs text-zinc-400/90">
                 {t.settings.languageDesc}
               </div>
             </div>
@@ -154,10 +158,10 @@ export function SettingsTab({
                 <button
                   key={lang}
                   onClick={() => onSetLocale(lang)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`h-8 rounded-md border px-3 text-xs font-medium transition-all ${
                     locale === lang
                       ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                      : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      : "border-white/[0.08] bg-zinc-950/70 text-zinc-400 hover:text-zinc-100"
                   }`}
                 >
                   {lang === "zh" ? "简体中文" : "English"}
@@ -166,72 +170,69 @@ export function SettingsTab({
             </div>
           </section>
 
-          <section className="flex items-center justify-between gap-4 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+          <section className="oxenv-card flex items-center justify-between gap-4 p-4">
             <div>
-              <div className="text-sm font-medium">
+              <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
                 {t.settings.autostartTitle}
               </div>
-              <div className="mt-1 text-xs text-zinc-500">
+              <div className="mt-1 text-xs text-zinc-400/90">
                 {t.settings.autostartDesc}
               </div>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={autostartEnabled}
+            <Switch
+              checked={autostartEnabled}
               disabled={isBusy("settings:autostart")}
-              onClick={() => onToggleAutostart(!autostartEnabled)}
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-                autostartEnabled ? "bg-emerald-500" : "bg-zinc-700"
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${
-                  autostartEnabled ? "translate-x-[18px]" : "translate-x-0.5"
-                }`}
-              />
-            </button>
+              ariaLabel={t.settings.autostartTitle}
+              onChange={() => onToggleAutostart(!autostartEnabled)}
+            />
           </section>
 
-          <section className="rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
-            <div className="text-sm font-medium">{t.settings.dataDir}</div>
-            <div className="mt-2 font-mono text-xs text-zinc-400">
+          <section className="oxenv-card p-4">
+            <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
+              {t.settings.dataDir}
+            </div>
+            <div className="mt-2 font-mono text-xs text-zinc-300">
               {settings?.oxenv_home ?? summary?.oxenv_home ?? "-"}
             </div>
           </section>
 
-          <form
-            onSubmit={onSaveManifestUrl}
-            className="space-y-3 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4"
-          >
-            <div className="text-sm font-medium">{t.settings.mirrorTitle}</div>
-            <p className="text-xs text-zinc-500">{t.settings.mirrorDesc}</p>
+          <form onSubmit={onSaveManifestUrl} className="oxenv-card space-y-3 p-4">
+            <div>
+              <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
+                {t.settings.mirrorTitle}
+              </div>
+              <p className="mt-1 text-xs text-zinc-400/90">
+                {t.settings.mirrorDesc}
+              </p>
+            </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 value={manifestInput}
                 onChange={(e) => onManifestInputChange(e.target.value)}
                 placeholder={t.settings.mirrorPlaceholder}
-                className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                className="oxenv-input flex-1 font-mono"
               />
               <button
                 type="submit"
-                className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+                className="h-8 rounded-lg bg-orange-500 px-4 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400"
               >
                 {t.settings.save}
               </button>
             </div>
           </form>
 
-          <section className="flex items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+          <section className="oxenv-card flex items-center justify-between gap-4 p-4">
             <div>
-              <div className="text-sm font-medium">{t.settings.cacheTitle}</div>
-              <div className="mt-1 text-xs text-zinc-500">
+              <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
+                {t.settings.cacheTitle}
+              </div>
+              <div className="mt-1 text-xs text-zinc-400/90">
                 {t.settings.cacheDesc}
               </div>
             </div>
             <button
               onClick={onCleanCache}
-              className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+              className="h-8 rounded-md border border-white/[0.08] bg-zinc-800/90 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700"
             >
               {t.settings.cleanCache}
             </button>
@@ -248,25 +249,15 @@ export function SettingsTab({
             const allOn = items.every((s) => visibleModuleIds.has(s.id));
             return (
               <section key={cat} className="space-y-3">
-                <div className="flex items-center justify-between border-b border-zinc-800/60 pb-2">
-                  <span className="text-xs font-medium text-zinc-300">
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+                  <span className="text-xs font-semibold tracking-tight text-zinc-300">
                     {t.categories[cat]}
                   </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={allOn}
-                    onClick={() => onToggleCategoryVisible(cat, !allOn)}
-                    className={`relative inline-flex h-[18px] w-[32px] items-center rounded-full transition-colors ${
-                      allOn ? "bg-emerald-500" : "bg-zinc-700/80"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${
-                        allOn ? "translate-x-[16px]" : "translate-x-[2px]"
-                      }`}
-                    />
-                  </button>
+                  <Switch
+                    checked={allOn}
+                    ariaLabel={t.categories[cat]}
+                    onChange={() => onToggleCategoryVisible(cat, !allOn)}
+                  />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((svc) => {
@@ -274,12 +265,12 @@ export function SettingsTab({
                     return (
                       <div
                         key={svc.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800/70 bg-zinc-900/55 px-4 py-3.5 transition-colors hover:border-zinc-700"
+                        className="oxenv-card flex items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:border-white/[0.11]"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <ServiceIcon id={svc.id} size="sm" />
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-zinc-100">
+                            <div className="truncate text-[13px] font-medium text-zinc-100">
                               {svc.name}
                             </div>
                             {svc.installed && (
@@ -289,23 +280,11 @@ export function SettingsTab({
                             )}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={checked}
-                          onClick={() => onToggleModuleVisible(svc.id)}
-                          className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full transition-colors ${
-                            checked ? "bg-emerald-500" : "bg-zinc-700/80"
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${
-                              checked
-                                ? "translate-x-[16px]"
-                                : "translate-x-[2px]"
-                            }`}
-                          />
-                        </button>
+                        <Switch
+                          checked={checked}
+                          ariaLabel={svc.name}
+                          onChange={() => onToggleModuleVisible(svc.id)}
+                        />
                       </div>
                     );
                   })}
@@ -474,7 +453,8 @@ export function SettingsTab({
             : null;
         const fmtMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
         return (
-          <section className="space-y-4 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+          <div className="space-y-4">
+          <section className="oxenv-card space-y-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
@@ -597,16 +577,98 @@ export function SettingsTab({
             )}
 
             {updateInfo?.notes && (
-              <div className="space-y-1.5 border-t border-zinc-800/70 pt-3">
+              <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
                 <div className="text-[11px] font-medium text-zinc-400">
                   {t.settings.releaseNotesLabel}
                 </div>
-                <pre className="oxenv-scroll max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-3 font-sans text-xs leading-relaxed text-zinc-300">
+                <pre className="oxenv-scroll max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border border-white/[0.06] bg-zinc-950/70 p-3 font-sans text-xs leading-relaxed text-zinc-300">
                   {updateInfo.notes}
                 </pre>
               </div>
             )}
           </section>
+
+          <section className="oxenv-card space-y-4 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src="/oxenv-logo.svg"
+                  alt="OxEnv"
+                  className="h-12 w-12 shrink-0 drop-shadow-[0_6px_14px_rgba(249,115,22,0.28)]"
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-semibold tracking-tight text-zinc-100">
+                      OxEnv
+                    </span>
+                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                      v{appVersion}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {t.settings.aboutTagline}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 border-t border-white/[0.06] pt-3.5 sm:grid-cols-2">
+              <div>
+                <div className="text-[11px] text-zinc-500">
+                  {t.settings.aboutPlatform}
+                </div>
+                <div className="mt-0.5 text-xs font-medium text-zinc-200">
+                  {summary
+                    ? `${summary.os} · ${summary.arch} · ${summary.cpu_count} CPUs`
+                    : "-"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-zinc-500">
+                  {t.settings.aboutLicense}
+                </div>
+                <div className="mt-0.5 text-xs font-medium text-zinc-200">
+                  MIT OR Apache-2.0
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <div className="text-[11px] text-zinc-500">
+                  {t.settings.aboutHome}
+                </div>
+                <div className="mt-0.5 truncate font-mono text-[11px] text-zinc-300">
+                  {settings?.oxenv_home ?? summary?.oxenv_home ?? "-"}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3.5">
+              {[
+                {
+                  label: t.settings.aboutRepo,
+                  url: "https://github.com/radiumCN/oxenv",
+                },
+                {
+                  label: t.settings.aboutReleases,
+                  url: "https://github.com/radiumCN/oxenv/releases",
+                },
+                {
+                  label: t.settings.aboutIssues,
+                  url: "https://github.com/radiumCN/oxenv/issues",
+                },
+              ].map((link) => (
+                <button
+                  key={link.url}
+                  type="button"
+                  onClick={() => onOpenExternalUrl(link.url)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/[0.08] bg-zinc-950/60 px-3 text-xs font-medium text-zinc-300 transition-colors hover:border-white/[0.14] hover:text-zinc-100"
+                >
+                  <ExternalLink className="h-3 w-3 text-zinc-400" />
+                  {link.label}
+                </button>
+              ))}
+            </div>
+          </section>
+          </div>
         );
       })()}
       </div>

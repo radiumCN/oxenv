@@ -1,5 +1,6 @@
 import { Gauge, Settings, Terminal, Wrench } from "lucide-react";
 import { ServiceIcon } from "./ServiceIcon";
+import { Switch } from "./Switch";
 import { MESSAGES, type Locale } from "../i18n";
 import type { DetectedService, ServiceCategory } from "../types";
 
@@ -68,7 +69,7 @@ export function Sidebar({
       )}
 
       {/* FlyEnv-style clean grouped services list */}
-      <div className="oxenv-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
+      <div className="oxenv-scroll min-h-0 flex-1 space-y-5 overflow-y-auto pr-0.5">
         {shownServices.length === 0 ? (
           <div className="px-2 py-6 text-center text-[11px] text-zinc-500">
             {t.workspace.modulesHint}
@@ -80,10 +81,10 @@ export function Sidebar({
             return (
               <div key={cat} className="space-y-1">
                 <div className="flex items-center gap-2 px-2 pb-0.5">
-                  <span className="text-[11px] font-medium text-zinc-500">
+                  <span className="text-[11px] font-medium tracking-wide text-zinc-500">
                     {t.categories[cat]}
                   </span>
-                  <span className="h-px flex-1 bg-zinc-800/70" />
+                  <span className="h-px flex-1 bg-zinc-800/40" />
                 </div>
                 {items.map((svc) => {
                   const selected =
@@ -94,10 +95,10 @@ export function Sidebar({
                     <div
                       key={svc.id}
                       onClick={() => onSelectService(svc.id)}
-                      className={`flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-colors ${
+                      className={`relative flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-all ${
                         selected
-                          ? "bg-orange-500/12 text-orange-100"
-                          : "text-zinc-200 hover:bg-zinc-900"
+                          ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+                          : "text-zinc-300 hover:bg-zinc-900/90 hover:text-zinc-100"
                       }`}
                     >
                       <button
@@ -117,13 +118,11 @@ export function Sidebar({
                             title={t.services.externalTooltip}
                             className="inline-flex h-4 w-7 shrink-0 items-center justify-end pr-0.5"
                           >
-                            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
+                            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.65)]" />
                           </span>
                         ) : (
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={running}
+                          <Switch
+                            checked={running}
                             disabled={
                               !svc.installed || isBusy(`svc:${svc.id}:toggle`)
                             }
@@ -134,22 +133,9 @@ export function Sidebar({
                                   ? t.services.stop
                                   : t.services.start
                             }
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleService(svc);
-                            }}
-                            className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                              running ? "bg-emerald-500" : "bg-zinc-700/80"
-                            }`}
-                          >
-                            <span
-                              className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${
-                                running
-                                  ? "translate-x-[16px]"
-                                  : "translate-x-[2px]"
-                              }`}
-                            />
-                          </button>
+                            ariaLabel={svc.name}
+                            onChange={() => onToggleService(svc)}
+                          />
                         ))}
                     </div>
                   );

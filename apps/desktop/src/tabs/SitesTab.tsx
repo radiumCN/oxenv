@@ -1,4 +1,4 @@
-import { Copy, ExternalLink, ShieldCheck } from "lucide-react";
+import { Copy, ExternalLink, Globe, ShieldCheck } from "lucide-react";
 import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
@@ -61,22 +61,22 @@ export function SitesTab({
 }) {
   const t = MESSAGES[locale];
   return (
-    <div className="space-y-6">
+    <div className="max-w-5xl space-y-5">
       <form
         onSubmit={onAddSite}
-        className="flex flex-col gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:flex-row sm:items-center"
+        className="oxenv-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center"
       >
         <input
           value={siteDomain}
           onChange={(e) => onSiteDomainChange(e.target.value)}
           placeholder={t.sites.domainPlaceholder}
-          className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+          className="oxenv-input flex-1"
         />
         <input
           value={siteUpstream}
           onChange={(e) => onSiteUpstreamChange(e.target.value)}
           placeholder={t.sites.upstreamPlaceholder}
-          className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+          className="oxenv-input flex-1 font-mono"
         />
         <Select<ProxyEngine>
           value={siteEngine}
@@ -106,20 +106,22 @@ export function SitesTab({
         </label>
         <button
           type="submit"
-          className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+          className="h-8 rounded-lg bg-orange-500 px-4 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400"
         >
           {t.sites.addSite}
         </button>
       </form>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
-          <span className="text-sm font-medium">{t.sites.localSites}</span>
+      <section className="oxenv-card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+          <span className="text-[13px] font-semibold tracking-tight text-zinc-100">
+            {t.sites.localSites}
+          </span>
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onTrustCa}
               disabled={isBusy("sites:trust-ca")}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-white/[0.08] bg-zinc-800/90 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
             >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
               {t.sites.trustCa}
@@ -127,14 +129,14 @@ export function SitesTab({
             <button
               onClick={onWriteHosts}
               disabled={isBusy("sites:write-hosts")}
-              className="rounded-md border border-orange-500/40 bg-orange-500/15 px-3 py-1 text-xs font-medium text-orange-300 hover:bg-orange-500/25 disabled:cursor-wait disabled:opacity-60"
+              className="h-7 rounded-md border border-orange-500/40 bg-orange-500/15 px-3 text-xs font-medium text-orange-300 transition-colors hover:bg-orange-500/25 disabled:cursor-wait disabled:opacity-60"
             >
               {t.sites.writeHosts}
             </button>
             <button
               onClick={onSyncProxy}
               disabled={isBusy("sites:sync")}
-              className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
+              className="h-7 rounded-md border border-white/[0.08] bg-zinc-800/90 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
             >
               {t.sites.syncAndPreview}
             </button>
@@ -146,7 +148,7 @@ export function SitesTab({
             <button
               onClick={onInstallMkcertAndTrust}
               disabled={isBusy("sites:install-mkcert")}
-              className="rounded-md bg-orange-500 px-3 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
+              className="h-7 rounded-md bg-orange-500 px-3 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
             >
               {isBusy("sites:install-mkcert")
                 ? t.sites.installingMkcert
@@ -155,8 +157,11 @@ export function SitesTab({
           </div>
         )}
         {sites.length === 0 ? (
-          <div className="p-6 text-center text-xs text-zinc-500">
-            {t.sites.emptySites}
+          <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.06] bg-zinc-950/60 text-zinc-500">
+              <Globe className="h-5 w-5" />
+            </div>
+            <div className="text-xs text-zinc-400">{t.sites.emptySites}</div>
           </div>
         ) : (
           <div className="divide-y divide-zinc-800/60">
