@@ -60,7 +60,22 @@ export function RedisBrowserPanel({
       return String(defaultPort);
     }
   });
-  const [password, setPassword] = useState<string>("");
+  const [password, setPassword] = useState<string>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      return saved.rememberPassword ? saved.password || "" : "";
+    } catch {
+      return "";
+    }
+  });
+  const [rememberPassword, setRememberPassword] = useState<boolean>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      return saved.rememberPassword ?? true;
+    } catch {
+      return true;
+    }
+  });
   const [db, setDb] = useState<string>("0");
 
   const [info, setInfo] = useState<RedisServerInfo | null>(null);
@@ -90,7 +105,12 @@ export function RedisBrowserPanel({
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ host: host.trim(), port: parsedPort })
+        JSON.stringify({
+          host: host.trim(),
+          port: parsedPort,
+          rememberPassword,
+          password: rememberPassword ? password : "",
+        })
       );
     } catch {
       // ignore
@@ -242,9 +262,9 @@ export function RedisBrowserPanel({
       : { text: editValue, isJson: false };
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className={info ? "flex h-[calc(100vh-146px)] min-h-[480px] flex-col gap-2.5" : "max-w-2xl space-y-4"}>
       {/* Connection Bar */}
-      <section className="oxenv-card space-y-3 p-4">
+      <section className="oxenv-card shrink-0 space-y-3 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[13px] font-semibold text-zinc-100">
             {zh ? "Redis 数据浏览" : "Redis Data Browser"}
@@ -304,12 +324,34 @@ export function RedisBrowserPanel({
             {info ? (zh ? "刷新" : "Refresh") : zh ? "连接" : "Connect"}
           </button>
         </div>
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-zinc-400">
+          <input
+            type="checkbox"
+            checked={rememberPassword}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setRememberPassword(checked);
+              if (!checked) {
+                try {
+                  const prev = JSON.parse(localStorage.getItem(storageKey) || "{}");
+                  localStorage.setItem(
+                    storageKey,
+                    JSON.stringify({ ...prev, rememberPassword: false, password: "" })
+                  );
+                } catch {
+                  // ignore
+                }
+              }
+            }}
+          />
+          {zh ? "记住密码（仅存于本机）" : "Remember password locally"}
+        </label>
       </section>
 
       {info && (
         <>
           {/* Two-Column Key Explorer */}
-          <section className="oxenv-card grid min-h-[380px] grid-cols-1 overflow-hidden md:grid-cols-12">
+          <section className="oxenv-card grid min-h-0 flex-1 grid-cols-1 overflow-hidden md:grid-cols-12">
             {/* Key List */}
             <div className="flex flex-col border-b border-[var(--ox-divider)] md:col-span-5 md:border-b-0 md:border-r">
               <div className="space-y-2 border-b border-[var(--ox-divider)] p-2.5">
@@ -393,7 +435,7 @@ export function RedisBrowserPanel({
                 </form>
               )}
 
-              <div className="oxenv-scroll max-h-96 flex-1 divide-y divide-[var(--ox-divider)] overflow-y-auto">
+              <div className="oxenv-scroll min-h-0 flex-1 overflow-y-auto p-1.5">
                 {keys.length === 0 ? (
                   <div className="p-8 text-center text-xs text-zinc-500">
                     {zh ? "未扫描到匹配的 Key" : "No keys matched"}
@@ -404,15 +446,13 @@ export function RedisBrowserPanel({
                       key={k.key}
                       type="button"
                       onClick={() => void handleSelectKey(k.key)}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--ox-hover)] ${
+                      className={`flex h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-left text-xs transition-colors hover:bg-[var(--ox-hover)] ${
                         selected?.key === k.key
-                          ? "bg-[var(--ox-hover)] font-medium"
-                          : ""
+                          ? "bg-[var(--ox-hover)] font-medium text-zinc-100"
+                          : "text-zinc-400"
                       }`}
                     >
-                      <span className="truncate font-mono text-zinc-100">
-                        {k.key}
-                      </span>
+                      <span className="truncate font-mono">{k.key}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         <span className="rounded border border-[var(--ox-surface-border)] px-1 py-0.5 font-mono text-[9px] uppercase text-zinc-500">
                           {k.key_type}

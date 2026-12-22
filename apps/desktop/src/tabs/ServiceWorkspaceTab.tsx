@@ -269,9 +269,10 @@ export function ServiceWorkspaceTab({
   ];
 
   return (
-    <div className="space-y-5">
-      {/* Persistent Hero Service Header (always-accessible Start/Stop/Restart) */}
-      <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
+      {/* Hide hero card on `data` tab so the full-height SQL/Redis workbench gets maximum space */}
+      <div className={subTab === "data" ? "space-y-2" : "max-w-5xl space-y-4"}>
+        {subTab !== "data" && (
         <div className="oxenv-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
             <ServiceIcon id={service.id} size="md" />
@@ -334,6 +335,7 @@ export function ServiceWorkspaceTab({
             </div>
           )}
         </div>
+        )}
 
         {/* Crisp bottom-border underline tabs (distinct from Toolbox pill bar) */}
         <div className="flex items-center gap-5 border-b border-[var(--ox-divider)] px-1">

@@ -263,77 +263,79 @@ input[type="checkbox"] {
   accent-color: var(--ox-accent-solid);
 }
 
-/* Unified surface & control polish tokens */
-.oxenv-shell {
-  background-color: var(--ox-shell);
-  color: var(--ox-text);
-}
+/* Unified surface & control polish tokens (layered so Tailwind spacing utilities always win) */
+@layer components {
+  .oxenv-shell {
+    background-color: var(--ox-shell);
+    color: var(--ox-text);
+  }
 
-.oxenv-canvas {
-  background-color: var(--ox-canvas);
-  border-color: var(--ox-canvas-border);
-}
+  .oxenv-canvas {
+    background-color: var(--ox-canvas);
+    border-color: var(--ox-canvas-border);
+  }
 
-.oxenv-card {
-  border-radius: 0.75rem;
-  border: 1px solid var(--ox-surface-border);
-  background-color: var(--ox-surface);
-  box-shadow: var(--ox-surface-highlight);
-}
+  .oxenv-card {
+    border-radius: 0.75rem;
+    border: 1px solid var(--ox-surface-border);
+    background-color: var(--ox-surface);
+    box-shadow: var(--ox-surface-highlight);
+  }
 
-.oxenv-input {
-  height: 2rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--ox-input-border);
-  background-color: var(--ox-input-bg);
-  padding-inline: 0.75rem;
-  font-size: 0.75rem;
-  color: var(--ox-text);
-  outline: none;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
+  .oxenv-input {
+    height: 2rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--ox-input-border);
+    background-color: var(--ox-input-bg);
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+    color: var(--ox-text);
+    outline: none;
+    transition:
+      border-color 140ms ease,
+      box-shadow 140ms ease;
+  }
 
-.oxenv-input:focus {
-  border-color: var(--ox-active-bar);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ox-active-bar) 14%, transparent);
-}
+  .oxenv-input:focus {
+    border-color: var(--ox-active-bar);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ox-active-bar) 14%, transparent);
+  }
 
-/* Calm button for repeated table actions */
-.oxenv-btn-quiet {
-  display: inline-flex;
-  height: 1.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.375rem;
-  border: 1px solid var(--ox-input-border);
-  background-color: var(--ox-surface);
-  padding-inline: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--ox-text);
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-  cursor: pointer;
-}
-.oxenv-btn-quiet:hover:not(:disabled) {
-  background-color: var(--ox-accent-solid);
-  border-color: var(--ox-accent-solid);
-  color: var(--ox-accent-solid-fg);
-}
-.oxenv-btn-quiet:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
+  .oxenv-btn-quiet {
+    display: inline-flex;
+    height: 1.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    border: 1px solid var(--ox-input-border);
+    background-color: var(--ox-surface);
+    padding-inline: 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ox-text);
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease,
+      color 140ms ease;
+    cursor: pointer;
+  }
+  .oxenv-btn-quiet:hover:not(:disabled) {
+    background-color: var(--ox-accent-solid);
+    border-color: var(--ox-accent-solid);
+    color: var(--ox-accent-solid-fg);
+  }
+  .oxenv-btn-quiet:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
 
-/* Sidebar active item (elevated white card in Light, subtle frost in Dark) */
-.oxenv-nav-item-active {
-  background-color: var(--ox-active-bg);
-  color: var(--ox-active-fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), inset 0 0 0 1px var(--ox-surface-border);
+  .oxenv-nav-item-active {
+    background-color: var(--ox-active-bg);
+    color: var(--ox-active-fg);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.06),
+      inset 0 0 0 1px var(--ox-surface-border);
+  }
 }
 
 .oxenv-scroll {
