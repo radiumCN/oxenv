@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Added
+- **FlyEnv-style desktop workspace & redesign**: grouped module sidebar with inline daemon toggle switches, per-service workspace (`Service | Versions | Config File | Logs`), deduplicated `Toolbox` (`Sites | Projects | Ports | Packages`), Settings module visibility grid (`General | Modules | Environment | Backup | About`), global titlebar quick actions, unified custom dark `Select` with service icons, and smooth GPU-accelerated page/panel/dropdown transitions.
+- **Built-in config editor & DB templates**: allowlisted config editing (`nginx`, `caddy`, `redis`, `mysql`, `mariadb`, `mongodb`) with line numbers, `Tab` indentation, `Ctrl/Cmd+S` save, reload, and reset; launch templates for `mysql`, `mariadb`, `mongodb`, and `rabbitmq`, plus Postgres `Init DB` action.
+- **Unified manifest expanded to 18 services / 55 verified SHA-256 entries**: added `rust` (standalone `[pkg.rust]` 6-platform bundles merged into standard sysroot layout), `mysql` (`9.7.4` / `8.4.13` / `8.0.46` with incremental MD5→SHA-256 verification cache), `mkcert` (`v1.4.4`, 6 platforms with SHA-256), `nginx`, `php`, `ruby`, and `mariadb`; expanded `flutter` & `mariaDB` multi-platform assets; added cache-bypass `Refresh` button in Versions UI.
+- **One-click upgrade with database safety guard**: detects newer available releases with optional cleanup of older managed versions while always preserving `OXENV_HOME/data/` and `config/` and blocking auto-removal across stateful database major-version jumps.
+- **Desktop features & engineering**: modularized `App.tsx` into components & tabs, `tauri-plugin-autostart` launch-at-login toggle, portable JSON config backup/restore, localized tray actions, port search & inline kill, and service search filter.
+
+### Fixed
+- **Sites & `mkcert` reliability**: `oxenv-core`, `oxenv-helper`, and desktop `install_local_ca_elevated` now resolve OxEnv-managed `mkcert` before falling back to system `PATH`; added localized missing-`mkcert` banner with one-click **Install mkcert & Trust CA** action.
+- **Responsiveness & polish**: converted blocking Tauri commands to async `spawn_blocking`, propagated real env-write errors, fixed macOS `~/.zshrc` detection, shortened manifest cache TTL from 6h to 15m, prevented unsupported service refresh errors, removed duplicate sidebar headers/workspace titles, fixed sidebar row click targets, and disabled accidental UI text selection outside inputs/logs/mono values.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
