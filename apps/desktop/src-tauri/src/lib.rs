@@ -77,10 +77,16 @@ async fn install_version(
     app: AppHandle,
     service_id: String,
     version: String,
+    auto_env: Option<bool>,
 ) -> Result<InstalledVersion, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        open_engine()?
-            .install_version(&service_id, &version, true, |progress| {
+        let engine = open_engine()?;
+        let write_env = match auto_env {
+            Some(flag) => flag,
+            None => engine.get_settings().map_err(|e| e.to_string())?.auto_write_env,
+        };
+        engine
+            .install_version_with_options(&service_id, &version, true, write_env, |progress| {
                 let _ = app.emit("oxenv://install-progress", progress);
             })
             .map_err(|e| e.to_string())
@@ -303,6 +309,13 @@ fn set_manifest_url(url: Option<String>) -> Result<OxEnvSettings, String> {
 }
 
 #[tauri::command]
+fn set_auto_write_env(enabled: bool) -> Result<OxEnvSettings, String> {
+    open_engine()?
+        .set_auto_write_env(enabled)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn clean_cache() -> Result<u64, String> {
     open_engine()?.clean_cache().map_err(|e| e.to_string())
 }
@@ -447,6 +460,7 @@ pub fn run() {
             clear_service_logs,
             get_settings,
             set_manifest_url,
+            set_auto_write_env,
             clean_cache,
             remove_project,
             project_up,

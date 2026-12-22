@@ -394,11 +394,28 @@ export default function App() {
 
   const handleInstallRelease = async (rel: AvailableRelease) => {
     setError(null);
+    setNotice(null);
+    const autoEnv = settings?.auto_write_env ?? true;
     try {
-      await api.installVersion(rel.service_id, rel.version);
+      await api.installVersion(rel.service_id, rel.version, autoEnv);
+      setNotice(
+        autoEnv
+          ? t.versions.installedWithEnvNotice(rel.service_id, rel.version)
+          : t.versions.installedNotice(rel.service_id, rel.version)
+      );
       await refreshAll();
     } catch (err) {
       setInstallProgress(null);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleToggleAutoWriteEnv = async (enabled: boolean) => {
+    setError(null);
+    try {
+      const updated = await api.setAutoWriteEnv(enabled);
+      setSettings(updated);
+    } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
   };
@@ -1115,12 +1132,18 @@ export default function App() {
                                   {t.versions.setDefault}
                                 </button>
                               )}
-                              <button
-                                onClick={() => void handleAddUserPath(v.bin_dir)}
-                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
-                              >
-                                {t.settings.envAddPath}
-                              </button>
+                              {(userEnv?.managed_paths ?? []).includes(v.bin_dir) ? (
+                                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                                  {t.versions.inPathBadge}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => void handleAddUserPath(v.bin_dir)}
+                                  className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                                >
+                                  {t.settings.envAddPath}
+                                </button>
+                              )}
                               <button
                                 onClick={() => void handleUninstallVersion(v)}
                                 className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
@@ -1138,8 +1161,21 @@ export default function App() {
 
               <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
-                  <div className="text-sm font-medium">
-                    {t.versions.availableReleases}
+                  <div className="flex flex-wrap items-center gap-4">
+                    <div className="text-sm font-medium">
+                      {t.versions.availableReleases}
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={settings?.auto_write_env ?? true}
+                        onChange={(e) =>
+                          void handleToggleAutoWriteEnv(e.target.checked)
+                        }
+                        className="accent-orange-500"
+                      />
+                      {t.versions.autoEnvInstall}
+                    </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     {(
@@ -1657,6 +1693,18 @@ export default function App() {
                     {t.settings.envDesc}
                   </p>
                 </div>
+
+                <label className="inline-flex items-center gap-2 rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={settings?.auto_write_env ?? true}
+                    onChange={(e) =>
+                      void handleToggleAutoWriteEnv(e.target.checked)
+                    }
+                    className="accent-orange-500"
+                  />
+                  {t.settings.autoWriteLabel}
+                </label>
 
                 <form
                   onSubmit={handleSaveUserEnv}

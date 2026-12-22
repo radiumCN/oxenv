@@ -34,7 +34,7 @@ pub struct ManagedProcessRecord {
 }
 
 /// Local OxEnv state persisted as JSON under `OXENV_HOME/state.json`.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OxEnvState {
     #[serde(default)]
     pub managed_processes: HashMap<String, ManagedProcessRecord>,
@@ -58,6 +58,29 @@ pub struct OxEnvState {
     /// Extra bin directories added by OxEnv to user-level PATH.
     #[serde(default)]
     pub user_path_entries: Vec<PathBuf>,
+    /// Automatically write PATH and standard home env vars on install/use/uninstall.
+    #[serde(default = "default_auto_write_env")]
+    pub auto_write_env: bool,
+}
+
+impl Default for OxEnvState {
+    fn default() -> Self {
+        Self {
+            managed_processes: HashMap::new(),
+            projects: Vec::new(),
+            default_versions: BTreeMap::new(),
+            sites: Vec::new(),
+            manifest_url: None,
+            enabled_services: Vec::new(),
+            user_env: BTreeMap::new(),
+            user_path_entries: Vec::new(),
+            auto_write_env: true,
+        }
+    }
+}
+
+fn default_auto_write_env() -> bool {
+    true
 }
 
 impl OxEnvState {

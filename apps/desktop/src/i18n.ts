@@ -76,6 +76,12 @@ export const MESSAGES = {
       emptyLocal: "No side-by-side versions installed under",
       availableReleases: "Available Releases",
       ltsOnly: "LTS only",
+      autoEnvInstall: "Auto-write PATH & env on install",
+      inPathBadge: "In PATH",
+      installedWithEnvNotice: (svc: string, ver: string) =>
+        `Installed ${svc} ${ver} and updated user PATH / home env.`,
+      installedNotice: (svc: string, ver: string) =>
+        `Installed ${svc} ${ver}.`,
       colService: "Service",
       colVersion: "Version",
       colBinDir: "Bin Directory",
@@ -161,6 +167,7 @@ export const MESSAGES = {
       envTitle: "User Environment Variables & PATH",
       envDesc:
         "Writes to your current user environment (Windows HKCU / Unix shell profile). Restart open terminals to pick up changes.",
+      autoWriteLabel: "Auto-write PATH & *_HOME / GOROOT when installing or switching versions",
       envKeyPlaceholder: "KEY (e.g. JAVA_HOME)",
       envValPlaceholder: "Value",
       envSave: "Write",
@@ -252,6 +259,12 @@ export const MESSAGES = {
       emptyLocal: "当前尚未在以下目录安装多版本：",
       availableReleases: "可下载版本",
       ltsOnly: "仅 LTS",
+      autoEnvInstall: "安装时自动写入 PATH / 环境变量",
+      inPathBadge: "已在 PATH",
+      installedWithEnvNotice: (svc: string, ver: string) =>
+        `已安装 ${svc} ${ver} 并自动写入用户 PATH 与对应环境变量（重启终端生效）。`,
+      installedNotice: (svc: string, ver: string) =>
+        `已安装 ${svc} ${ver}。`,
       colService: "服务",
       colVersion: "版本",
       colBinDir: "可执行目录",
@@ -336,6 +349,7 @@ export const MESSAGES = {
       envTitle: "用户环境变量与 PATH",
       envDesc:
         "仅写入当前用户级环境（Windows HKCU / Unix Shell 配置，无需管理员权限）。重启终端后生效。",
+      autoWriteLabel: "安装或切换默认版本时，自动写入 PATH 与 GOROOT / JAVA_HOME / NODE_HOME 等变量",
       envKeyPlaceholder: "变量名（如 JAVA_HOME）",
       envValPlaceholder: "变量值",
       envSave: "写入",

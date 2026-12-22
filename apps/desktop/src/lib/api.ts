@@ -320,6 +320,7 @@ let previewSitesState: SiteRecord[] = [
 
 let previewVersionsState: InstalledVersion[] = [...previewVersions];
 let previewManifestUrl: string | null = null;
+let previewAutoWriteEnv = true;
 let previewUserEnvState: UserEnvSnapshot = {
   vars: {},
   managed_paths: [],
@@ -388,7 +389,8 @@ export const api = {
 
   async installVersion(
     serviceId: string,
-    version: string
+    version: string,
+    autoEnv?: boolean
   ): Promise<InstalledVersion> {
     if (!isTauriRuntime()) {
       const created: InstalledVersion = {
@@ -399,9 +401,21 @@ export const api = {
         is_default: !previewVersionsState.some((v) => v.service_id === serviceId),
       };
       previewVersionsState = [created, ...previewVersionsState];
+      if (autoEnv ?? previewAutoWriteEnv) {
+        if (!previewUserEnvState.managed_paths.includes(created.bin_dir)) {
+          previewUserEnvState = {
+            ...previewUserEnvState,
+            managed_paths: [created.bin_dir, ...previewUserEnvState.managed_paths],
+          };
+        }
+      }
       return created;
     }
-    return invoke<InstalledVersion>("install_version", { serviceId, version });
+    return invoke<InstalledVersion>("install_version", {
+      serviceId,
+      version,
+      autoEnv,
+    });
   },
 
   async uninstallVersion(serviceId: string, version: string): Promise<void> {
@@ -699,6 +713,7 @@ export const api = {
       return {
         oxenv_home: "~/.local/share/oxenv",
         manifest_url: previewManifestUrl,
+        auto_write_env: previewAutoWriteEnv,
       };
     }
     return invoke<OxEnvSettings>("get_settings");
@@ -710,9 +725,22 @@ export const api = {
       return {
         oxenv_home: "~/.local/share/oxenv",
         manifest_url: url,
+        auto_write_env: previewAutoWriteEnv,
       };
     }
     return invoke<OxEnvSettings>("set_manifest_url", { url });
+  },
+
+  async setAutoWriteEnv(enabled: boolean): Promise<OxEnvSettings> {
+    if (!isTauriRuntime()) {
+      previewAutoWriteEnv = enabled;
+      return {
+        oxenv_home: "~/.local/share/oxenv",
+        manifest_url: previewManifestUrl,
+        auto_write_env: enabled,
+      };
+    }
+    return invoke<OxEnvSettings>("set_auto_write_env", { enabled });
   },
 
   async cleanCache(): Promise<number> {

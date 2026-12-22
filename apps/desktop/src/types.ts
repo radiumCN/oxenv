@@ -144,6 +144,7 @@ export interface ProxySyncResult {
 export interface OxEnvSettings {
   oxenv_home: string;
   manifest_url: string | null;
+  auto_write_env: boolean;
 }
 
 export interface ProjectUpReport {

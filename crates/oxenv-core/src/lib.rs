@@ -66,8 +66,8 @@ pub use proxy::{
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
 pub use sysenv::{
     ENV_BEGIN_MARKER, ENV_END_MARKER, merge_unix_rc_content, read_user_path_entries,
-    render_unix_env_block, update_user_path, validate_env_key, validate_env_value,
-    write_user_env_var,
+    recommended_home_env, render_unix_env_block, update_user_path, validate_env_key,
+    validate_env_value, write_user_env_var,
 };
 pub use template::{
     ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch, render_base_nginx_conf,
@@ -99,6 +99,7 @@ pub struct HostSummary {
 pub struct OxEnvSettings {
     pub oxenv_home: String,
     pub manifest_url: Option<String>,
+    pub auto_write_env: bool,
 }
 
 /// Snapshot of user-level environment variables and PATH entries managed by OxEnv.
@@ -330,19 +331,79 @@ impl OxEnvEngine {
         }
 
         let mut state = self.load_state()?;
-        install_package_asset(
+        let installed = install_package_asset(
             &self.paths,
             &mut state,
             service_id,
             &matched.version,
             &asset,
             on_progress,
-        )
+        )?;
+        if state.auto_write_env {
+            let _ = self.apply_version_to_user_env(&installed);
+        }
+        Ok(installed)
+    }
+
+    pub fn install_version_with_options<F>(
+        &self,
+        service_id: &str,
+        requested_version: &str,
+        use_cache: bool,
+        auto_env: bool,
+        on_progress: F,
+    ) -> Result<InstalledVersion>
+    where
+        F: FnMut(InstallProgress),
+    {
+        let prev = self.get_settings()?.auto_write_env;
+        if prev != auto_env {
+            self.set_auto_write_env(auto_env)?;
+        }
+        let res = self.install_version(service_id, requested_version, use_cache, on_progress);
+        if prev != auto_env {
+            let _ = self.set_auto_write_env(prev);
+        }
+        res
+    }
+
+    /// Add an installed version's `bin_dir` to user PATH and write its standard home env var.
+    fn apply_version_to_user_env(&self, ver: &InstalledVersion) -> Result<()> {
+        let _ = self.add_user_path(&ver.bin_dir)?;
+        if let Some(home_key) = recommended_home_env(&ver.service_id) {
+            let _ = self.set_user_env_var(home_key, &ver.path.display().to_string())?;
+        }
+        Ok(())
     }
 
     pub fn uninstall_version(&self, service_id: &str, version: &str) -> Result<std::path::PathBuf> {
+        let old_dir = self.paths.service_version_dir(service_id, version);
+        let old_bin = detect_bin_dir(&old_dir);
         let mut state = self.load_state()?;
-        uninstall_version(&self.paths, &mut state, service_id, version)
+        let removed = uninstall_version(&self.paths, &mut state, service_id, version)?;
+
+        // Clean up the removed version's bin directory and home env var when present.
+        if state
+            .user_path_entries
+            .iter()
+            .any(|p| p == &old_bin || p == &old_dir)
+        {
+            let _ = self.remove_user_path(&old_bin);
+            let _ = self.remove_user_path(&old_dir);
+        }
+        if let Some(home_key) = recommended_home_env(service_id) {
+            let latest_state = self.load_state()?;
+            if let Some(next_ver) = latest_state.default_versions.get(service_id) {
+                let next_dir = self.paths.service_version_dir(service_id, next_ver);
+                if next_dir.exists() && latest_state.auto_write_env {
+                    let _ = self.set_user_env_var(home_key, &next_dir.display().to_string());
+                    let _ = self.add_user_path(&detect_bin_dir(&next_dir));
+                }
+            } else if latest_state.user_env.contains_key(home_key) {
+                let _ = self.remove_user_env_var(home_key);
+            }
+        }
+        Ok(removed)
     }
 
     pub fn clean_cache(&self) -> Result<u64> {
@@ -360,8 +421,21 @@ impl OxEnvEngine {
         })?;
 
         let mut state = self.load_state()?;
+        let prev_default = state.default_versions.get(service_id).cloned();
+        let auto_env = state.auto_write_env;
         state.set_default_version(service_id, &matched.version);
         state.save(&self.paths)?;
+
+        if auto_env {
+            if let Some(old_ver) = prev_default
+                && old_ver != matched.version
+            {
+                let old_dir = self.paths.service_version_dir(service_id, &old_ver);
+                let _ = self.remove_user_path(&detect_bin_dir(&old_dir));
+                let _ = self.remove_user_path(&old_dir);
+            }
+            let _ = self.apply_version_to_user_env(&matched);
+        }
 
         Ok(InstalledVersion {
             is_default: true,
@@ -509,6 +583,7 @@ impl OxEnvEngine {
         Ok(OxEnvSettings {
             oxenv_home: self.paths.root().display().to_string(),
             manifest_url: state.manifest_url,
+            auto_write_env: state.auto_write_env,
         })
     }
 
@@ -523,6 +598,18 @@ impl OxEnvEngine {
         Ok(OxEnvSettings {
             oxenv_home: self.paths.root().display().to_string(),
             manifest_url: normalized,
+            auto_write_env: state.auto_write_env,
+        })
+    }
+
+    pub fn set_auto_write_env(&self, enabled: bool) -> Result<OxEnvSettings> {
+        let mut state = self.load_state()?;
+        state.auto_write_env = enabled;
+        state.save(&self.paths)?;
+        Ok(OxEnvSettings {
+            oxenv_home: self.paths.root().display().to_string(),
+            manifest_url: state.manifest_url,
+            auto_write_env: enabled,
         })
     }
 

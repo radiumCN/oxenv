@@ -6,6 +6,20 @@ use crate::error::{OxEnvError, Result};
 pub const ENV_BEGIN_MARKER: &str = "# BEGIN OXENV ENV";
 pub const ENV_END_MARKER: &str = "# END OXENV ENV";
 
+/// Return the standard ecosystem home environment variable for a runtime service.
+pub fn recommended_home_env(service_id: &str) -> Option<&'static str> {
+    match service_id {
+        "go" => Some("GOROOT"),
+        "java" => Some("JAVA_HOME"),
+        "node" => Some("NODE_HOME"),
+        "bun" => Some("BUN_INSTALL"),
+        "deno" => Some("DENO_INSTALL"),
+        "flutter" => Some("FLUTTER_ROOT"),
+        "php" => Some("PHP_HOME"),
+        _ => None,
+    }
+}
+
 /// Validate an environment variable name to prevent shell/registry injection.
 pub fn validate_env_key(key: &str) -> Result<String> {
     let trimmed = key.trim();

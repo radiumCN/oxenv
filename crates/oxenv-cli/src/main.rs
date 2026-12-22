@@ -54,6 +54,9 @@ enum Commands {
         version: String,
         #[arg(long)]
         no_cache: bool,
+        /// Do not automatically add installed bin/ directory or home env var to user environment
+        #[arg(long)]
+        no_env: bool,
     },
     /// Remove a locally installed version under OXENV_HOME/apps
     Uninstall { service: String, version: String },
@@ -424,44 +427,51 @@ fn main() -> Result<()> {
             service,
             version,
             no_cache,
+            no_env,
         } => {
             let json_mode = cli.json;
             let mut last_phase: Option<InstallPhase> = None;
-            let installed = engine.install_version(&service, &version, !no_cache, |progress| {
-                if json_mode {
-                    return;
-                }
-                match progress.phase {
-                    InstallPhase::Downloading => {
-                        let mb = progress.downloaded_bytes as f64 / (1024.0 * 1024.0);
-                        if let Some(total) = progress.total_bytes {
-                            let total_mb = total as f64 / (1024.0 * 1024.0);
-                            eprint!(
-                                "\rDownloading {service} {version}: {mb:.1} / {total_mb:.1} MB"
-                            );
-                        } else {
-                            eprint!("\rDownloading {service} {version}: {mb:.1} MB");
-                        }
+            let installed = engine.install_version_with_options(
+                &service,
+                &version,
+                !no_cache,
+                !no_env,
+                |progress| {
+                    if json_mode {
+                        return;
                     }
-                    phase if last_phase != Some(phase) => {
-                        if last_phase == Some(InstallPhase::Downloading) {
-                            eprintln!();
+                    match progress.phase {
+                        InstallPhase::Downloading => {
+                            let mb = progress.downloaded_bytes as f64 / (1024.0 * 1024.0);
+                            if let Some(total) = progress.total_bytes {
+                                let total_mb = total as f64 / (1024.0 * 1024.0);
+                                eprint!(
+                                    "\rDownloading {service} {version}: {mb:.1} / {total_mb:.1} MB"
+                                );
+                            } else {
+                                eprint!("\rDownloading {service} {version}: {mb:.1} MB");
+                            }
                         }
-                        let label = match phase {
-                            InstallPhase::Verifying => "Verifying SHA-256...",
-                            InstallPhase::Extracting => "Extracting archive safely...",
-                            InstallPhase::Activating => "Activating...",
-                            InstallPhase::Done => "Done.",
-                            InstallPhase::Downloading => "",
-                        };
-                        if !label.is_empty() {
-                            eprintln!("{label}");
+                        phase if last_phase != Some(phase) => {
+                            if last_phase == Some(InstallPhase::Downloading) {
+                                eprintln!();
+                            }
+                            let label = match phase {
+                                InstallPhase::Verifying => "Verifying SHA-256...",
+                                InstallPhase::Extracting => "Extracting archive safely...",
+                                InstallPhase::Activating => "Activating...",
+                                InstallPhase::Done => "Done.",
+                                InstallPhase::Downloading => "",
+                            };
+                            if !label.is_empty() {
+                                eprintln!("{label}");
+                            }
                         }
+                        _ => {}
                     }
-                    _ => {}
-                }
-                last_phase = Some(progress.phase);
-            })?;
+                    last_phase = Some(progress.phase);
+                },
+            )?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&installed)?);
             } else {
