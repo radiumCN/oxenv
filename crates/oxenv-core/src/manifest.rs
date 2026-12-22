@@ -455,9 +455,16 @@ fn fetch_github_archive_releases(
 ) -> Result<Vec<ManifestEntry>> {
     let cache_path = paths.manifests_dir.join(format!("gh-{service_id}.json"));
     let url = format!("https://api.github.com/repos/{repo}/releases?per_page=12");
-    let body = fetch_cached_text(&cache_path, &url, use_cache)?;
-    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
-    Ok(parse_github_release_rows(service_id, rows, checksum_suffix))
+    if let Ok(body) = fetch_cached_text(&cache_path, &url, use_cache)
+        && let Ok(rows) = serde_json::from_str::<Vec<GitHubReleaseRow>>(&body)
+    {
+        return Ok(parse_github_release_rows(service_id, rows, checksum_suffix));
+    }
+    // Fallback to public GitHub Atom feed (no API rate limit).
+    let atom_url = format!("https://github.com/{repo}/releases.atom");
+    let atom = http_get_text(&atom_url)?;
+    let entries = parse_github_atom_for_service(service_id, repo, &atom);
+    Ok(entries)
 }
 
 fn parse_github_release_rows(
@@ -529,7 +536,17 @@ fn parse_github_release_rows(
 fn fetch_mkcert_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
     let cache_path = paths.manifests_dir.join("gh-mkcert.json");
     let url = "https://api.github.com/repos/FiloSottile/mkcert/releases?per_page=8";
-    let body = fetch_cached_text(&cache_path, url, use_cache)?;
+    let body = match fetch_cached_text(&cache_path, url, use_cache) {
+        Ok(b) => b,
+        Err(_) => {
+            let atom = http_get_text("https://github.com/FiloSottile/mkcert/releases.atom")?;
+            return Ok(parse_github_atom_for_service(
+                "mkcert",
+                "FiloSottile/mkcert",
+                &atom,
+            ));
+        }
+    };
     let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
     let mut entries = Vec::new();
     for row in rows {
@@ -598,9 +615,13 @@ fn fetch_mkcert_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<Mani
 fn fetch_bun_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
     let cache_path = paths.manifests_dir.join("gh-bun.json");
     let url = "https://api.github.com/repos/oven-sh/bun/releases?per_page=10";
-    let body = fetch_cached_text(&cache_path, url, use_cache)?;
-    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
-    Ok(parse_bun_release_rows(rows))
+    if let Ok(body) = fetch_cached_text(&cache_path, url, use_cache)
+        && let Ok(rows) = serde_json::from_str::<Vec<GitHubReleaseRow>>(&body)
+    {
+        return Ok(parse_bun_release_rows(rows));
+    }
+    let atom = http_get_text("https://github.com/oven-sh/bun/releases.atom")?;
+    Ok(parse_github_atom_for_service("bun", "oven-sh/bun", &atom))
 }
 
 fn parse_bun_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
@@ -658,9 +679,17 @@ fn parse_bun_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
 fn fetch_deno_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
     let cache_path = paths.manifests_dir.join("gh-deno.json");
     let url = "https://api.github.com/repos/denoland/deno/releases?per_page=10";
-    let body = fetch_cached_text(&cache_path, url, use_cache)?;
-    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
-    Ok(parse_deno_release_rows(rows))
+    if let Ok(body) = fetch_cached_text(&cache_path, url, use_cache)
+        && let Ok(rows) = serde_json::from_str::<Vec<GitHubReleaseRow>>(&body)
+    {
+        return Ok(parse_deno_release_rows(rows));
+    }
+    let atom = http_get_text("https://github.com/denoland/deno/releases.atom")?;
+    Ok(parse_github_atom_for_service(
+        "deno",
+        "denoland/deno",
+        &atom,
+    ))
 }
 
 fn parse_deno_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
@@ -704,6 +733,192 @@ fn parse_deno_release_rows(rows: Vec<GitHubReleaseRow>) -> Vec<ManifestEntry> {
                 released_at: row
                     .published_at
                     .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
+                assets,
+            });
+        }
+    }
+    entries
+}
+
+/// Extract `(tag_name, YYYY-MM-DD)` pairs from a GitHub `releases.atom` XML feed without external XML deps.
+pub fn parse_github_atom_entries(xml: &str) -> Vec<(String, Option<String>)> {
+    let mut out = Vec::new();
+    for entry in xml.split("<entry>").skip(1) {
+        let Some(id_start) = entry.find("<id>") else {
+            continue;
+        };
+        let after_id = &entry[id_start + 4..];
+        let Some(id_end) = after_id.find("</id>") else {
+            continue;
+        };
+        let id_text = after_id[..id_end].trim();
+        let Some(tag) = id_text.rsplit('/').next().filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let date = entry.find("<updated>").and_then(|u_start| {
+            let after_u = &entry[u_start + 9..];
+            let u_end = after_u.find("</updated>")?;
+            let raw = after_u[..u_end].trim();
+            raw.split('T').next().map(ToOwned::to_owned)
+        });
+        out.push((tag.to_string(), date));
+    }
+    out
+}
+
+fn parse_github_atom_for_service(
+    service_id: &str,
+    repo: &str,
+    atom_xml: &str,
+) -> Vec<ManifestEntry> {
+    let mut entries = Vec::new();
+    for (tag, released_at) in parse_github_atom_entries(atom_xml) {
+        let lower_tag = tag.to_ascii_lowercase();
+        if lower_tag.contains("alpha") || lower_tag.contains("beta") || lower_tag.contains("rc") {
+            continue;
+        }
+        let ver = tag
+            .trim_start_matches("bun-v")
+            .trim_start_matches('v')
+            .to_string();
+        let base = format!("https://github.com/{repo}/releases/download/{tag}");
+        let mut assets = BTreeMap::new();
+
+        match service_id {
+            "bun" => {
+                for (plat, file) in [
+                    ("windows-x86_64", "bun-windows-x64.zip"),
+                    ("darwin-aarch64", "bun-darwin-aarch64.zip"),
+                    ("darwin-x86_64", "bun-darwin-x64.zip"),
+                    ("linux-x86_64", "bun-linux-x64.zip"),
+                    ("linux-aarch64", "bun-linux-aarch64.zip"),
+                ] {
+                    assets.insert(
+                        plat.into(),
+                        PackageAsset {
+                            url: format!("{base}/{file}"),
+                            sha256: String::new(),
+                            archive_type: Some("zip".into()),
+                            strip_components: 1,
+                        },
+                    );
+                }
+            }
+            "deno" => {
+                for (plat, file) in [
+                    ("windows-x86_64", "deno-x86_64-pc-windows-msvc.zip"),
+                    ("darwin-aarch64", "deno-aarch64-apple-darwin.zip"),
+                    ("darwin-x86_64", "deno-x86_64-apple-darwin.zip"),
+                    ("linux-x86_64", "deno-x86_64-unknown-linux-gnu.zip"),
+                    ("linux-aarch64", "deno-aarch64-unknown-linux-gnu.zip"),
+                ] {
+                    assets.insert(
+                        plat.into(),
+                        PackageAsset {
+                            url: format!("{base}/{file}"),
+                            sha256: String::new(),
+                            archive_type: Some("zip".into()),
+                            strip_components: 0,
+                        },
+                    );
+                }
+            }
+            "caddy" => {
+                for (plat, file, ext) in [
+                    (
+                        "windows-x86_64",
+                        format!("caddy_{ver}_windows_amd64.zip"),
+                        "zip",
+                    ),
+                    (
+                        "windows-aarch64",
+                        format!("caddy_{ver}_windows_arm64.zip"),
+                        "zip",
+                    ),
+                    (
+                        "darwin-aarch64",
+                        format!("caddy_{ver}_mac_arm64.tar.gz"),
+                        "tar.gz",
+                    ),
+                    (
+                        "darwin-x86_64",
+                        format!("caddy_{ver}_mac_amd64.tar.gz"),
+                        "tar.gz",
+                    ),
+                    (
+                        "linux-x86_64",
+                        format!("caddy_{ver}_linux_amd64.tar.gz"),
+                        "tar.gz",
+                    ),
+                    (
+                        "linux-aarch64",
+                        format!("caddy_{ver}_linux_arm64.tar.gz"),
+                        "tar.gz",
+                    ),
+                ] {
+                    assets.insert(
+                        plat.into(),
+                        PackageAsset {
+                            url: format!("{base}/{file}"),
+                            sha256: String::new(),
+                            archive_type: Some(ext.into()),
+                            strip_components: 0,
+                        },
+                    );
+                }
+            }
+            "mailpit" => {
+                for (plat, file, ext) in [
+                    ("windows-x86_64", "mailpit-windows-amd64.zip", "zip"),
+                    ("windows-aarch64", "mailpit-windows-arm64.zip", "zip"),
+                    ("darwin-aarch64", "mailpit-darwin-arm64.tar.gz", "tar.gz"),
+                    ("darwin-x86_64", "mailpit-darwin-amd64.tar.gz", "tar.gz"),
+                    ("linux-x86_64", "mailpit-linux-amd64.tar.gz", "tar.gz"),
+                    ("linux-aarch64", "mailpit-linux-arm64.tar.gz", "tar.gz"),
+                ] {
+                    assets.insert(
+                        plat.into(),
+                        PackageAsset {
+                            url: format!("{base}/{file}"),
+                            sha256: String::new(),
+                            archive_type: Some(ext.into()),
+                            strip_components: 0,
+                        },
+                    );
+                }
+            }
+            "mkcert" => {
+                for (plat, file) in [
+                    ("windows-x86_64", format!("mkcert-v{ver}-windows-amd64.exe")),
+                    (
+                        "windows-aarch64",
+                        format!("mkcert-v{ver}-windows-arm64.exe"),
+                    ),
+                    ("darwin-aarch64", format!("mkcert-v{ver}-darwin-arm64")),
+                    ("darwin-x86_64", format!("mkcert-v{ver}-darwin-amd64")),
+                    ("linux-x86_64", format!("mkcert-v{ver}-linux-amd64")),
+                    ("linux-aarch64", format!("mkcert-v{ver}-linux-arm64")),
+                ] {
+                    assets.insert(
+                        plat.into(),
+                        PackageAsset {
+                            url: format!("{base}/{file}"),
+                            sha256: String::new(),
+                            archive_type: Some("raw".into()),
+                            strip_components: 0,
+                        },
+                    );
+                }
+            }
+            _ => continue,
+        }
+
+        if !assets.is_empty() {
+            entries.push(ManifestEntry {
+                service_id: service_id.into(),
+                version: ver,
+                lts: false,
+                released_at,
                 assets,
             });
         }
@@ -757,7 +972,31 @@ pub fn fetch_github_asset_sha256(
         }
     };
     let clean = version.trim_start_matches("bun-v").trim_start_matches('v');
-    let api_url = format!("https://api.github.com/repos/{repo}/releases/tags/{tag_prefix}{clean}");
+    let tag = format!("{tag_prefix}{clean}");
+
+    // Try direct release checksum file first to avoid api.github.com rate limits.
+    let direct_candidates: &[String] = match service_id {
+        "caddy" => &[format!(
+            "https://github.com/{repo}/releases/download/{tag}/caddy_{clean}_checksums.txt"
+        )],
+        "bun" => &[format!(
+            "https://github.com/{repo}/releases/download/{tag}/SHASUMS256.txt"
+        )],
+        "mailpit" => &[format!(
+            "https://github.com/{repo}/releases/download/{tag}/checksums.txt"
+        )],
+        "deno" => &[format!(
+            "https://github.com/{repo}/releases/download/{tag}/{filename}.sha256sum"
+        )],
+        _ => &[],
+    };
+    for checksum_url in direct_candidates {
+        if let Ok(hash) = fetch_checksum_from_url(checksum_url, service_id, clean, filename) {
+            return Ok(hash);
+        }
+    }
+
+    let api_url = format!("https://api.github.com/repos/{repo}/releases/tags/{tag}");
     let body = http_get_text(&api_url)?;
     let release: GitHubReleaseRow = serde_json::from_str(&body)?;
 
@@ -996,5 +1235,33 @@ bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *node-v22.14.0-
         assert_eq!(deno.len(), 1);
         assert_eq!(deno[0].version, "2.4.0");
         assert_eq!(deno[0].assets["windows-x86_64"].strip_components, 0);
+    }
+
+    #[test]
+    fn parses_github_atom_release_feed() {
+        let sample = r#"<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>tag:github.com,2008:Repository/1234/bun-v1.5.0</id>
+    <updated>2026-12-10T08:00:00Z</updated>
+  </entry>
+  <entry>
+    <id>tag:github.com,2008:Repository/1234/bun-v1.5.1-rc.1</id>
+    <updated>2026-12-12T08:00:00Z</updated>
+  </entry>
+</feed>"#;
+        let parsed = parse_github_atom_entries(sample);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].0, "bun-v1.5.0");
+        assert_eq!(parsed[0].1.as_deref(), Some("2026-12-10"));
+
+        let bun = parse_github_atom_for_service("bun", "oven-sh/bun", sample);
+        assert_eq!(bun.len(), 1);
+        assert_eq!(bun[0].version, "1.5.0");
+        assert!(
+            bun[0].assets["windows-x86_64"]
+                .url
+                .ends_with("/bun-v1.5.0/bun-windows-x64.zip")
+        );
     }
 }
