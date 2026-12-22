@@ -314,7 +314,7 @@ export function RedisBrowserPanel({
       className={
         info
           ? "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
-          : "max-w-2xl space-y-4"
+          : "max-w-3xl space-y-4"
       }
     >
       {/* Connection Bar */}
