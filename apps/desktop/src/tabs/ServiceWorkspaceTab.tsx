@@ -79,7 +79,7 @@ export function ServiceWorkspaceTab({
   onUninstallVersion: (v: InstalledVersion) => void;
   onToggleAutoWriteEnv: (enabled: boolean) => void;
   onInstallRelease: (rel: AvailableRelease) => void;
-  onRefreshManifest: () => Promise<void>;
+  onRefreshManifest: () => Promise<string[]>;
   onCopyText: (text: string) => void;
   onNotice: (msg: string | null) => void;
   onError: (msg: string | null) => void;
@@ -177,7 +177,11 @@ export function ServiceWorkspaceTab({
     setReleasesLoading(true);
     onError(null);
     try {
-      await onRefreshManifest();
+      const updated = await onRefreshManifest();
+      if (!updated.includes(service.id)) {
+        setReleases([]);
+        return;
+      }
       const rows = await api.listAvailableVersions(service.id, false, 12, false);
       setReleases(rows);
     } catch (err) {

@@ -288,7 +288,7 @@ export default function App() {
         .then(setAutostartEnabled)
         .catch(() => {});
     }
-  }, [tab]);
+  }, [tab, activeServiceId]);
 
   useEffect(() => {
     if (tab !== "versions" && tab !== "workspace") return;
@@ -1022,7 +1022,7 @@ export default function App() {
     [services]
   );
 
-  const handleRefreshManifest = useCallback(async () => {
+  const handleRefreshManifest = useCallback(async (): Promise<string[]> => {
     const list = await api.listSupportedReleaseServices(false);
     if (list.length > 0) {
       setSupportedReleaseServices(list);
@@ -1030,6 +1030,7 @@ export default function App() {
         setReleaseService(list[0]);
       }
     }
+    return list;
   }, [releaseService]);
 
   const handleRefreshVersionsTab = useCallback(async () => {
