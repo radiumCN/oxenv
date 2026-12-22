@@ -1,5 +1,7 @@
 import { useState } from "react";
 import {
+  Check,
+  Copy,
   Play,
   Plus,
   RefreshCw,
@@ -8,6 +10,7 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+import { Select } from "./Select";
 import { api } from "../lib/api";
 import type {
   RedisConnection,
@@ -16,6 +19,18 @@ import type {
   RedisServerInfo,
 } from "../types";
 import type { Locale } from "../i18n";
+
+const QUICK_PATTERNS = ["*", "user:*", "session:*", "cache:*"];
+
+function tryPrettyJson(raw: string): { text: string; isJson: boolean } {
+  const t = raw.trim();
+  if (!(t.startsWith("{") || t.startsWith("["))) return { text: raw, isJson: false };
+  try {
+    return { text: JSON.stringify(JSON.parse(t), null, 2), isJson: true };
+  } catch {
+    return { text: raw, isJson: false };
+  }
+}
 
 export function RedisBrowserPanel({
   defaultPort = 6379,
@@ -46,7 +61,7 @@ export function RedisBrowserPanel({
     }
   });
   const [password, setPassword] = useState<string>("");
-  const [db, setDb] = useState<number>(0);
+  const [db, setDb] = useState<string>("0");
 
   const [info, setInfo] = useState<RedisServerInfo | null>(null);
   const [pattern, setPattern] = useState<string>("*");
@@ -54,20 +69,24 @@ export function RedisBrowserPanel({
   const [selected, setSelected] = useState<RedisKeyDetail | null>(null);
   const [editValue, setEditValue] = useState<string>("");
   const [editTtl, setEditTtl] = useState<string>("");
+  const [prettyJson, setPrettyJson] = useState<boolean>(true);
+  const [copied, setCopied] = useState<boolean>(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
   const [newKey, setNewKey] = useState<string>("");
   const [newVal, setNewVal] = useState<string>("");
   const [newTtl, setNewTtl] = useState<string>("");
+  const [showAdd, setShowAdd] = useState<boolean>(false);
 
   const [cmdInput, setCmdInput] = useState<string>("PING");
   const [cmdOutput, setCmdOutput] = useState<string>("");
 
   const zh = locale === "zh";
 
-  const makeConn = (): RedisConnection => {
+  const makeConn = (overrideDb?: string): RedisConnection => {
     const parsedPort = Number(port) || defaultPort;
+    const targetDb = Number(overrideDb ?? db) || 0;
     try {
       localStorage.setItem(
         storageKey,
@@ -80,15 +99,18 @@ export function RedisBrowserPanel({
       host: host.trim() || "127.0.0.1",
       port: parsedPort,
       password,
-      db,
+      db: targetDb,
     };
   };
 
-  const handleConnectAndScan = async (nextPattern = pattern) => {
+  const handleConnectAndScan = async (
+    nextPattern = pattern,
+    overrideDb?: string
+  ) => {
     setLoading(true);
     onError(null);
     try {
-      const conn = makeConn();
+      const conn = makeConn(overrideDb);
       const [srv, list] = await Promise.all([
         api.redisInfo(conn),
         api.redisScan(conn, nextPattern, 100),
@@ -100,6 +122,14 @@ export function RedisBrowserPanel({
       onError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDbChange = (nextDb: string) => {
+    setDb(nextDb);
+    setSelected(null);
+    if (info) {
+      void handleConnectAndScan(pattern, nextDb);
     }
   };
 
@@ -139,6 +169,21 @@ export function RedisBrowserPanel({
     }
   };
 
+  const handleCopyValue = async () => {
+    if (!selected) return;
+    try {
+      await navigator.clipboard.writeText(
+        selected.key_type === "string"
+          ? editValue
+          : JSON.stringify(selected.value, null, 2)
+      );
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // ignore
+    }
+  };
+
   const handleDeleteKey = async (key: string) => {
     onError(null);
     onNotice(null);
@@ -170,6 +215,7 @@ export function RedisBrowserPanel({
       setNewKey("");
       setNewVal("");
       setNewTtl("");
+      setShowAdd(false);
       onNotice(zh ? `已新增 Key：${created}` : `Created key: ${created}`);
       await handleConnectAndScan();
       await handleSelectKey(created);
@@ -190,16 +236,21 @@ export function RedisBrowserPanel({
     }
   };
 
+  const prettyInfo =
+    selected?.key_type === "string"
+      ? tryPrettyJson(editValue)
+      : { text: editValue, isJson: false };
+
   return (
     <div className="max-w-5xl space-y-4">
       {/* Connection Bar */}
       <section className="oxenv-card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-[13px] font-semibold text-zinc-100">
-            {zh ? "Redis 直连浏览" : "Redis Data Browser"}
+            {zh ? "Redis 数据浏览" : "Redis Data Browser"}
           </div>
           {info && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
               <span className="oxenv-badge-running inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-sans font-medium">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--ox-running)]" />
                 {info.version ? `v${info.version}` : "OK"}
@@ -226,20 +277,23 @@ export function RedisBrowserPanel({
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void handleConnectAndScan();
+            }}
             placeholder={zh ? "密码（可选）" : "Password (optional)"}
             className="oxenv-input font-mono sm:col-span-3"
           />
-          <select
-            value={db}
-            onChange={(e) => setDb(Number(e.target.value))}
-            className="oxenv-input font-mono sm:col-span-2"
-          >
-            {Array.from({ length: 16 }, (_, i) => (
-              <option key={i} value={i}>
-                DB {i}
-              </option>
-            ))}
-          </select>
+          <div className="sm:col-span-2">
+            <Select<string>
+              value={db}
+              onChange={handleDbChange}
+              className="w-full"
+              options={Array.from({ length: 16 }, (_, i) => ({
+                value: String(i),
+                label: `DB ${i}`,
+              }))}
+            />
+          </div>
           <button
             type="button"
             onClick={() => void handleConnectAndScan()}
@@ -255,32 +309,93 @@ export function RedisBrowserPanel({
       {info && (
         <>
           {/* Two-Column Key Explorer */}
-          <section className="oxenv-card grid min-h-[340px] grid-cols-1 overflow-hidden md:grid-cols-12">
+          <section className="oxenv-card grid min-h-[380px] grid-cols-1 overflow-hidden md:grid-cols-12">
             {/* Key List */}
             <div className="flex flex-col border-b border-[var(--ox-divider)] md:col-span-5 md:border-b-0 md:border-r">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void handleConnectAndScan(pattern);
-                }}
-                className="flex items-center gap-1.5 border-b border-[var(--ox-divider)] p-2.5"
-              >
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-zinc-500" />
-                  <input
-                    value={pattern}
-                    onChange={(e) => setPattern(e.target.value)}
-                    placeholder="SCAN pattern (e.g. user:*)"
-                    className="oxenv-input h-7 w-full pl-7 font-mono"
-                  />
+              <div className="space-y-2 border-b border-[var(--ox-divider)] p-2.5">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleConnectAndScan(pattern);
+                  }}
+                  className="flex items-center gap-1.5"
+                >
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-zinc-500" />
+                    <input
+                      value={pattern}
+                      onChange={(e) => setPattern(e.target.value)}
+                      placeholder="user:*"
+                      className="oxenv-input h-7 w-full pl-7 font-mono"
+                    />
+                  </div>
+                  <button type="submit" className="oxenv-btn-quiet px-2.5">
+                    SCAN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdd((v) => !v)}
+                    className="oxenv-btn-quiet px-2"
+                    title={zh ? "新增 Key" : "Add Key"}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+                <div className="flex flex-wrap gap-1">
+                  {QUICK_PATTERNS.map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => {
+                        setPattern(p);
+                        void handleConnectAndScan(p);
+                      }}
+                      className={`cursor-pointer rounded border px-1.5 py-0.5 font-mono text-[10px] transition-colors ${
+                        pattern === p
+                          ? "border-[var(--ox-input-border)] bg-zinc-800 text-zinc-100"
+                          : "border-transparent text-zinc-500 hover:bg-[var(--ox-hover)] hover:text-zinc-200"
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
                 </div>
-                <button type="submit" className="oxenv-btn-quiet">
-                  SCAN
-                </button>
-              </form>
-              <div className="oxenv-scroll max-h-80 flex-1 divide-y divide-[var(--ox-divider)] overflow-y-auto">
+              </div>
+
+              {showAdd && (
+                <form
+                  onSubmit={(e) => void handleCreateKey(e)}
+                  className="space-y-1.5 border-b border-[var(--ox-divider)] bg-zinc-950/50 p-2.5"
+                >
+                  <input
+                    value={newKey}
+                    onChange={(e) => setNewKey(e.target.value)}
+                    placeholder={zh ? "Key 名称" : "Key name"}
+                    className="oxenv-input h-7 w-full font-mono"
+                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      value={newVal}
+                      onChange={(e) => setNewVal(e.target.value)}
+                      placeholder={zh ? "String 值" : "String value"}
+                      className="oxenv-input h-7 flex-1 font-mono"
+                    />
+                    <input
+                      value={newTtl}
+                      onChange={(e) => setNewTtl(e.target.value)}
+                      placeholder="TTL"
+                      className="oxenv-input h-7 w-16 font-mono"
+                    />
+                    <button type="submit" className="oxenv-btn-quiet px-2.5">
+                      {zh ? "创建" : "Add"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="oxenv-scroll max-h-96 flex-1 divide-y divide-[var(--ox-divider)] overflow-y-auto">
                 {keys.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-zinc-500">
+                  <div className="p-8 text-center text-xs text-zinc-500">
                     {zh ? "未扫描到匹配的 Key" : "No keys matched"}
                   </div>
                 ) : (
@@ -290,7 +405,9 @@ export function RedisBrowserPanel({
                       type="button"
                       onClick={() => void handleSelectKey(k.key)}
                       className={`flex w-full cursor-pointer items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--ox-hover)] ${
-                        selected?.key === k.key ? "bg-[var(--ox-hover)] font-medium" : ""
+                        selected?.key === k.key
+                          ? "bg-[var(--ox-hover)] font-medium"
+                          : ""
                       }`}
                     >
                       <span className="truncate font-mono text-zinc-100">
@@ -312,14 +429,14 @@ export function RedisBrowserPanel({
               </div>
             </div>
 
-            {/* Key Value Viewer / Editor */}
-            <div className="flex flex-col p-4 md:col-span-7">
+            {/* Structured Value Viewer / Editor */}
+            <div className="flex min-w-0 flex-col p-4 md:col-span-7">
               {!selected ? (
                 <div className="flex flex-1 items-center justify-center text-xs text-zinc-500">
                   {zh ? "点击左侧 Key 查看或编辑内容" : "Select a key to inspect"}
                 </div>
               ) : (
-                <div className="flex flex-1 flex-col gap-3">
+                <div className="flex min-h-0 flex-1 flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="truncate font-mono text-xs font-semibold text-zinc-100">
@@ -328,25 +445,48 @@ export function RedisBrowserPanel({
                       <div className="mt-0.5 text-[11px] text-zinc-500">
                         {selected.key_type.toUpperCase()} · TTL:{" "}
                         {selected.ttl === -1
-                          ? zh
-                            ? "永久"
-                            : "never"
+                          ? zh ? "永久" : "never"
                           : `${selected.ttl}s`}
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
+                      {prettyInfo.isJson && (
+                        <button
+                          type="button"
+                          onClick={() => setPrettyJson((v) => !v)}
+                          className="oxenv-btn-quiet h-7 px-2 text-[11px]"
+                        >
+                          {prettyJson ? "Raw" : "JSON"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleSelectKey(selected.key)}
+                        className="oxenv-btn-quiet h-7 px-2"
+                        title={zh ? "重新读取" : "Reload"}
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyValue()}
+                        className="oxenv-btn-quiet h-7 px-2"
+                        title={zh ? "复制值" : "Copy value"}
+                      >
+                        {copied ? <Check className="h-3 w-3 text-[var(--ox-running)]" /> : <Copy className="h-3 w-3" />}
+                      </button>
                       {selected.key_type === "string" && (
                         <>
                           <input
                             value={editTtl}
                             onChange={(e) => setEditTtl(e.target.value)}
                             placeholder="TTL(s)"
-                            className="oxenv-input h-7 w-20 font-mono"
+                            className="oxenv-input h-7 w-16 font-mono"
                           />
                           <button
                             type="button"
                             onClick={() => void handleSaveString()}
-                            className="oxenv-btn-quiet gap-1"
+                            className="oxenv-btn-quiet h-7 gap-1 px-2.5"
                           >
                             <Save className="h-3 w-3" />
                             {zh ? "保存" : "Save"}
@@ -360,14 +500,14 @@ export function RedisBrowserPanel({
                             onClick={() => void handleDeleteKey(selected.key)}
                             className="h-7 rounded bg-red-600 px-2 text-[11px] font-medium text-white"
                           >
-                            {zh ? "确认" : "Confirm"}
+                            {zh ? "确认" : "OK"}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDel(null)}
                             className="h-7 rounded border border-[var(--ox-input-border)] px-2 text-[11px] text-zinc-400"
                           >
-                            {zh ? "取消" : "Cancel"}
+                            {zh ? "取消" : "No"}
                           </button>
                         </div>
                       ) : (
@@ -381,52 +521,116 @@ export function RedisBrowserPanel({
                       )}
                     </div>
                   </div>
-                  <textarea
-                    value={editValue}
-                    readOnly={selected.key_type !== "string"}
-                    onChange={(e) => setEditValue(e.target.value)}
-                    rows={10}
-                    className="oxenv-scroll flex-1 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-input-bg)] p-3 font-mono text-xs text-zinc-100 outline-none focus:border-[var(--ox-active-bar)]"
-                  />
+
+                  {/* Structured views by Redis type */}
+                  {selected.key_type === "hash" &&
+                  selected.value &&
+                  typeof selected.value === "object" ? (
+                    <div className="oxenv-scroll max-h-80 flex-1 overflow-auto rounded-lg border border-[var(--ox-surface-border)] bg-zinc-950/35">
+                      <table className="w-full text-left font-mono text-[11px]">
+                        <thead className="sticky top-0 border-b border-[var(--ox-divider)] bg-[var(--ox-surface)] text-zinc-400">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">Field</th>
+                            <th className="px-3 py-2 font-semibold">Value</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--ox-divider)] text-zinc-200">
+                          {Object.entries(
+                            selected.value as Record<string, unknown>
+                          ).map(([f, v]) => (
+                            <tr key={f} className="hover:bg-[var(--ox-hover)]">
+                              <td className="whitespace-nowrap px-3 py-1.5 font-medium text-zinc-300">
+                                {f}
+                              </td>
+                              <td className="break-all px-3 py-1.5">
+                                {String(v ?? "")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : selected.key_type === "zset" &&
+                    Array.isArray(selected.value) ? (
+                    <div className="oxenv-scroll max-h-80 flex-1 overflow-auto rounded-lg border border-[var(--ox-surface-border)] bg-zinc-950/35">
+                      <table className="w-full text-left font-mono text-[11px]">
+                        <thead className="sticky top-0 border-b border-[var(--ox-divider)] bg-[var(--ox-surface)] text-zinc-400">
+                          <tr>
+                            <th className="px-3 py-2 font-semibold">Member</th>
+                            <th className="px-3 py-2 text-right font-semibold">
+                              Score
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--ox-divider)] text-zinc-200">
+                          {(
+                            selected.value as {
+                              member: string;
+                              score: string;
+                            }[]
+                          ).map((item, i) => (
+                            <tr key={i} className="hover:bg-[var(--ox-hover)]">
+                              <td className="break-all px-3 py-1.5">
+                                {item.member}
+                              </td>
+                              <td className="px-3 py-1.5 text-right tabular-nums text-zinc-400">
+                                {item.score}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (selected.key_type === "list" ||
+                      selected.key_type === "set") &&
+                    Array.isArray(selected.value) ? (
+                    <div className="oxenv-scroll max-h-80 flex-1 overflow-auto rounded-lg border border-[var(--ox-surface-border)] bg-zinc-950/35">
+                      <table className="w-full text-left font-mono text-[11px]">
+                        <thead className="sticky top-0 border-b border-[var(--ox-divider)] bg-[var(--ox-surface)] text-zinc-400">
+                          <tr>
+                            <th className="w-12 px-3 py-2 text-right font-normal">
+                              #
+                            </th>
+                            <th className="px-3 py-2 font-semibold">Value</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--ox-divider)] text-zinc-200">
+                          {(selected.value as unknown[]).map((item, i) => (
+                            <tr key={i} className="hover:bg-[var(--ox-hover)]">
+                              <td className="px-3 py-1.5 text-right tabular-nums text-zinc-500">
+                                {i}
+                              </td>
+                              <td className="break-all px-3 py-1.5">
+                                {String(item ?? "")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <textarea
+                      value={
+                        selected.key_type === "string" && prettyJson && prettyInfo.isJson
+                          ? prettyInfo.text
+                          : editValue
+                      }
+                      readOnly={selected.key_type !== "string" || (prettyJson && prettyInfo.isJson)}
+                      onChange={(e) => setEditValue(e.target.value)}
+                      rows={10}
+                      className="oxenv-scroll flex-1 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-input-bg)] p-3 font-mono text-xs leading-relaxed text-zinc-100 outline-none focus:border-[var(--ox-active-bar)]"
+                    />
+                  )}
                 </div>
               )}
             </div>
           </section>
 
-          {/* Add String Key */}
-          <form
-            onSubmit={(e) => void handleCreateKey(e)}
-            className="oxenv-card flex flex-wrap items-center gap-2 p-3.5"
-          >
-            <input
-              value={newKey}
-              onChange={(e) => setNewKey(e.target.value)}
-              placeholder={zh ? "新 Key 名称" : "New key"}
-              className="oxenv-input w-48 font-mono"
-            />
-            <input
-              value={newVal}
-              onChange={(e) => setNewVal(e.target.value)}
-              placeholder={zh ? "值 (String)" : "Value"}
-              className="oxenv-input min-w-[180px] flex-1 font-mono"
-            />
-            <input
-              value={newTtl}
-              onChange={(e) => setNewTtl(e.target.value)}
-              placeholder="TTL(s)"
-              className="oxenv-input w-24 font-mono"
-            />
-            <button type="submit" className="oxenv-btn-quiet gap-1">
-              <Plus className="h-3 w-3" />
-              {zh ? "新增 Key" : "Add Key"}
-            </button>
-          </form>
-
-          {/* Raw Redis CLI */}
-          <section className="oxenv-card space-y-2.5 p-4">
-            <div className="flex items-center gap-2 text-[13px] font-semibold text-zinc-100">
+          {/* Compact Command Console */}
+          <section className="oxenv-card space-y-2.5 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
               <Terminal className="h-3.5 w-3.5 text-zinc-400" />
-              {zh ? "命令执行" : "Command Console"}
+              {zh ? "命令控制台" : "Command Console"}
             </div>
             <form
               onSubmit={(e) => void handleExecCmd(e)}
