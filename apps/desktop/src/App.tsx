@@ -17,6 +17,12 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+import {
+  loadInitialLocale,
+  MESSAGES,
+  SERVICE_DESCRIPTIONS_ZH,
+  type Locale,
+} from "./i18n";
 import { api } from "./lib/api";
 import type {
   AvailableRelease,
@@ -46,52 +52,18 @@ type Tab =
   | "logs"
   | "settings";
 
-type Locale = "en" | "zh";
-
-const NAV_LABELS: Record<Locale, Record<Tab, string>> = {
-  en: {
-    overview: "Overview",
-    services: "Services",
-    versions: "Versions",
-    sites: "Sites",
-    projects: "Projects",
-    ports: "Ports",
-    logs: "Logs",
-    settings: "Settings",
-  },
-  zh: {
-    overview: "概览",
-    services: "服务",
-    versions: "版本",
-    sites: "站点",
-    projects: "项目",
-    ports: "端口",
-    logs: "日志",
-    settings: "设置",
-  },
-};
-
-const CATEGORY_LABELS: Record<ServiceCategory | "all", string> = {
-  all: "All",
-  runtime: "Runtimes",
-  web_server: "Web Servers",
-  database: "Databases",
-  cache: "Cache",
-  tool: "Tools",
-};
-
-function StatusBadge({ status }: { status: ServiceStatus }) {
+function StatusBadge({
+  status,
+  locale,
+}: {
+  status: ServiceStatus;
+  locale: Locale;
+}) {
   const styles: Record<ServiceStatus, string> = {
     running: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
     stopped: "bg-zinc-800 text-zinc-300 border-zinc-700",
     installed: "bg-sky-500/15 text-sky-300 border-sky-500/30",
     not_installed: "bg-zinc-900 text-zinc-500 border-zinc-800",
-  };
-  const labels: Record<ServiceStatus, string> = {
-    running: "Running",
-    stopped: "Stopped",
-    installed: "Installed",
-    not_installed: "Missing",
   };
   return (
     <span
@@ -106,27 +78,35 @@ function StatusBadge({ status }: { status: ServiceStatus }) {
               : "bg-zinc-500"
         }`}
       />
-      {labels[status]}
+      {MESSAGES[locale].status[status]}
     </span>
   );
 }
 
-function OriginBadge({ origin }: { origin: ProcessOrigin }) {
+function OriginBadge({
+  origin,
+  locale,
+}: {
+  origin: ProcessOrigin;
+  locale: Locale;
+}) {
   if (origin === "none") return null;
   const cls =
     origin === "managed"
       ? "border-orange-500/30 bg-orange-500/10 text-orange-300"
       : "border-zinc-700 bg-zinc-800/80 text-zinc-300";
   return (
-    <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${cls}`}>
-      {origin}
+    <span
+      className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${cls}`}
+    >
+      {MESSAGES[locale].origin[origin]}
     </span>
   );
 }
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [locale, setLocale] = useState<Locale>("en");
+  const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
@@ -137,7 +117,8 @@ export default function App() {
   >("node");
   const [ltsOnly, setLtsOnly] = useState<boolean>(true);
   const [liveLogs, setLiveLogs] = useState<boolean>(false);
-  const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
+  const [installProgress, setInstallProgress] =
+    useState<InstallProgress | null>(null);
   const [settings, setSettings] = useState<OxEnvSettings | null>(null);
   const [manifestInput, setManifestInput] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -145,7 +126,9 @@ export default function App() {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [sites, setSites] = useState<SiteRecord[]>([]);
   const [siteDomain, setSiteDomain] = useState<string>("");
-  const [siteUpstream, setSiteUpstream] = useState<string>("http://127.0.0.1:3000");
+  const [siteUpstream, setSiteUpstream] = useState<string>(
+    "http://127.0.0.1:3000"
+  );
   const [siteEngine, setSiteEngine] = useState<ProxyEngine>("caddy");
   const [siteTls, setSiteTls] = useState<boolean>(true);
   const [syncResult, setSyncResult] = useState<ProxySyncResult | null>(null);
@@ -158,20 +141,36 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
+  const t = MESSAGES[locale];
+
+  useEffect(() => {
+    window.localStorage.setItem("oxenv.locale", locale);
+    document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
+  }, [locale]);
+
+  const serviceDesc = useCallback(
+    (svc: DetectedService) =>
+      locale === "zh"
+        ? (SERVICE_DESCRIPTIONS_ZH[svc.id] ?? svc.description)
+        : svc.description,
+    [locale]
+  );
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, vers, prts, projs, env, stList, cfg] = await Promise.all([
-        api.getHostSummary(),
-        api.listServices(),
-        api.listVersions(),
-        api.listPorts(),
-        api.listProjects(),
-        api.resolveCurrentEnv(),
-        api.listSites(),
-        api.getSettings(),
-      ]);
+      const [sum, svcs, vers, prts, projs, env, stList, cfg] =
+        await Promise.all([
+          api.getHostSummary(),
+          api.listServices(),
+          api.listVersions(),
+          api.listPorts(),
+          api.listProjects(),
+          api.resolveCurrentEnv(),
+          api.listSites(),
+          api.getSettings(),
+        ]);
       setSummary(sum);
       setServices(svcs);
       setVersions(vers);
@@ -211,7 +210,11 @@ export default function App() {
     if (tab !== "versions") return;
     let active = true;
     api
-      .listAvailableVersions(releaseService, releaseService === "node" && ltsOnly, 12)
+      .listAvailableVersions(
+        releaseService,
+        releaseService === "node" && ltsOnly,
+        12
+      )
       .then((rows) => {
         if (active) setAvailable(rows);
       })
@@ -336,7 +339,10 @@ export default function App() {
     if (!projectPath.trim()) return;
     setError(null);
     try {
-      await api.initProject(projectPath.trim(), projectName.trim() || undefined);
+      await api.initProject(
+        projectPath.trim(),
+        projectName.trim() || undefined
+      );
       setProjectPath("");
       setProjectName("");
       await refreshAll();
@@ -350,7 +356,12 @@ export default function App() {
     if (!siteDomain.trim() || !siteUpstream.trim()) return;
     setError(null);
     try {
-      await api.addSite(siteDomain.trim(), siteUpstream.trim(), siteEngine, siteTls);
+      await api.addSite(
+        siteDomain.trim(),
+        siteUpstream.trim(),
+        siteEngine,
+        siteTls
+      );
       setSiteDomain("");
       await refreshAll();
     } catch (err) {
@@ -409,7 +420,7 @@ export default function App() {
     try {
       const updated = await api.setManifestUrl(manifestInput.trim() || null);
       setSettings(updated);
-      setNotice(locale === "zh" ? "镜像清单设置已保存。" : "Manifest URL saved.");
+      setNotice(t.settings.manifestSaved);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -421,11 +432,7 @@ export default function App() {
     try {
       const freed = await api.cleanCache();
       const mb = (freed / (1024 * 1024)).toFixed(2);
-      setNotice(
-        locale === "zh"
-          ? `缓存已清理（释放 ${mb} MB）。`
-          : `Cache cleaned (freed ${mb} MB).`
-      );
+      setNotice(t.settings.cacheCleaned(mb));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -437,7 +444,11 @@ export default function App() {
     try {
       const rep = await api.projectUp(p.path);
       setNotice(
-        `Project ${rep.project_name}: started ${rep.started_services.length}, running ${rep.already_running.length}`
+        t.projects.upNotice(
+          rep.project_name,
+          rep.started_services.length,
+          rep.already_running.length
+        )
       );
       await refreshAll();
     } catch (err) {
@@ -450,7 +461,7 @@ export default function App() {
     setNotice(null);
     try {
       const rep = await api.projectDown(p.path);
-      setNotice(`Project ${rep.project_name}: stopped ${rep.stopped_services.length}`);
+      setNotice(t.projects.downNotice(rep.project_name, rep.stopped_services.length));
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -497,7 +508,7 @@ export default function App() {
           </div>
           <div>
             <div className="text-sm font-semibold tracking-tight">OxEnv</div>
-            <div className="text-[11px] text-zinc-500">Rust Local Env</div>
+            <div className="text-[11px] text-zinc-500">{t.brandSubtitle}</div>
           </div>
         </div>
 
@@ -515,7 +526,7 @@ export default function App() {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                {NAV_LABELS[locale][id]}
+                {t.nav[id]}
               </button>
             );
           })}
@@ -524,10 +535,10 @@ export default function App() {
         <div className="mt-auto rounded-lg border border-zinc-800/80 bg-zinc-900/50 p-3 text-xs text-zinc-400">
           <div className="flex items-center gap-1.5 font-medium text-zinc-200">
             <Activity className="h-3.5 w-3.5 text-orange-400" />
-            {api.isDesktop() ? "Native Engine" : "Browser Preview"}
+            {api.isDesktop() ? t.nativeEngine : t.browserPreview}
           </div>
           <div className="mt-1 truncate text-[11px] text-zinc-500">
-            {summary?.oxenv_home ?? "Loading..."}
+            {summary?.oxenv_home ?? t.loading}
           </div>
         </div>
       </aside>
@@ -536,12 +547,12 @@ export default function App() {
         <header className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
           <div>
             <h1 className="text-lg font-semibold tracking-tight">
-              {NAV_LABELS[locale][tab]}
+              {t.nav[tab]}
             </h1>
             <p className="text-xs text-zinc-400">
               {summary
                 ? `${summary.os} · ${summary.arch} · ${summary.cpu_count} CPUs`
-                : "Inspecting local host..."}
+                : t.inspectingHost}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -556,8 +567,10 @@ export default function App() {
               disabled={loading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              {locale === "zh" ? "刷新" : "Refresh"}
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              {t.refresh}
             </button>
           </div>
         </header>
@@ -579,24 +592,30 @@ export default function App() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                   {
-                    label: "Installed",
+                    label: t.overview.installed,
                     value: summary?.installed_count ?? 0,
-                    sub: `of ${services.length} catalog items`,
+                    sub: t.overview.ofCatalog(services.length),
                   },
                   {
-                    label: "Running",
+                    label: t.overview.running,
                     value: summary?.running_count ?? 0,
-                    sub: `${summary?.managed_running_count ?? 0} managed by OxEnv`,
+                    sub: t.overview.managedByOxenv(
+                      summary?.managed_running_count ?? 0
+                    ),
                   },
                   {
-                    label: "Local Versions",
+                    label: t.overview.localVersions,
                     value: summary?.installed_version_count ?? 0,
-                    sub: "under OXENV_HOME/apps",
+                    sub: t.overview.underOxenvApps,
                   },
                   {
-                    label: "Memory",
+                    label: t.overview.memory,
                     value: summary
-                      ? `${Math.round((summary.used_memory_mb / Math.max(summary.total_memory_mb, 1)) * 100)}%`
+                      ? `${Math.round(
+                          (summary.used_memory_mb /
+                            Math.max(summary.total_memory_mb, 1)) *
+                            100
+                        )}%`
                       : "-",
                     sub: summary
                       ? `${summary.used_memory_mb} / ${summary.total_memory_mb} MB`
@@ -622,7 +641,7 @@ export default function App() {
                 <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
                   <div className="flex items-center justify-between">
                     <div className="text-sm font-medium">
-                      Active Workspace: {currentEnv.project_name}
+                      {t.overview.activeWorkspace(currentEnv.project_name)}
                     </div>
                     <span className="font-mono text-[11px] text-zinc-500">
                       {currentEnv.config_path}
@@ -635,24 +654,32 @@ export default function App() {
                         className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-xs text-zinc-200"
                       >
                         {r.service_id} {r.resolved_version}{" "}
-                        <span className="text-zinc-500">({r.source})</span>
+                        <span className="text-zinc-500">
+                          (
+                          {r.source === "project"
+                            ? t.overview.sourceProject
+                            : t.overview.sourceDefault}
+                          )
+                        </span>
                       </span>
                     ))}
-                    {Object.entries(currentEnv.missing_runtimes).map(([id, ver]) => (
-                      <span
-                        key={id}
-                        className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-300"
-                      >
-                        {id} {ver} (missing)
-                      </span>
-                    ))}
+                    {Object.entries(currentEnv.missing_runtimes).map(
+                      ([id, ver]) => (
+                        <span
+                          key={id}
+                          className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-300"
+                        >
+                          {id} {ver} ({t.overview.missingTag})
+                        </span>
+                      )
+                    )}
                   </div>
                 </section>
               )}
 
               <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
-                  Detected Daemons
+                  {t.overview.detectedDaemons}
                 </div>
                 <div className="divide-y divide-zinc-800/60">
                   {daemonServices.map((svc) => (
@@ -662,13 +689,19 @@ export default function App() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">{svc.name}</span>
-                          <OriginBadge origin={svc.origin} />
+                          <span className="text-sm font-medium">
+                            {svc.name}
+                          </span>
+                          <OriginBadge origin={svc.origin} locale={locale} />
                         </div>
                         <div className="text-xs text-zinc-500">
                           {svc.owner_pid
-                            ? `PID ${svc.owner_pid}${svc.owner_process ? ` · ${svc.owner_process}` : ""}`
-                            : svc.version ?? svc.description}
+                            ? `PID ${svc.owner_pid}${
+                                svc.owner_process
+                                  ? ` · ${svc.owner_process}`
+                                  : ""
+                              }`
+                            : (svc.version ?? serviceDesc(svc))}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
@@ -677,7 +710,7 @@ export default function App() {
                             :{svc.port}
                           </span>
                         )}
-                        <StatusBadge status={svc.status} />
+                        <StatusBadge status={svc.status} locale={locale} />
                       </div>
                     </div>
                   ))}
@@ -689,21 +722,21 @@ export default function App() {
           {tab === "services" && (
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
-                {(Object.keys(CATEGORY_LABELS) as (ServiceCategory | "all")[]).map(
-                  (cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setCategory(cat)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                        category === cat
-                          ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                          : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      {CATEGORY_LABELS[cat]}
-                    </button>
-                  )
-                )}
+                {(
+                  Object.keys(t.categories) as (ServiceCategory | "all")[]
+                ).map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setCategory(cat)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      category === cat
+                        ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                        : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
+                    }`}
+                  >
+                    {t.categories[cat]}
+                  </button>
+                ))}
               </div>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -718,23 +751,23 @@ export default function App() {
                           <span className="text-sm font-semibold">
                             {svc.name}
                           </span>
-                          <OriginBadge origin={svc.origin} />
+                          <OriginBadge origin={svc.origin} locale={locale} />
                           <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                            {CATEGORY_LABELS[svc.category]}
+                            {t.categories[svc.category]}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-zinc-400">
-                          {svc.description}
+                          {serviceDesc(svc)}
                         </p>
                       </div>
-                      <StatusBadge status={svc.status} />
+                      <StatusBadge status={svc.status} locale={locale} />
                     </div>
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
                       <span className="truncate font-mono text-zinc-500">
                         {svc.default_version
-                          ? `default: ${svc.default_version}`
-                          : svc.version ?? "Not detected on PATH"}
+                          ? t.services.defaultPrefix(svc.default_version)
+                          : (svc.version ?? t.services.notDetected)}
                       </span>
                       {svc.is_daemon && svc.installed && (
                         <div className="flex shrink-0 items-center gap-1.5">
@@ -743,7 +776,8 @@ export default function App() {
                               onClick={() => void handleRestartService(svc)}
                               className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
                             >
-                              <RotateCw className="h-3 w-3" /> Restart
+                              <RotateCw className="h-3 w-3" />{" "}
+                              {t.services.restart}
                             </button>
                           )}
                           <button
@@ -751,18 +785,18 @@ export default function App() {
                             disabled={svc.origin === "external"}
                             title={
                               svc.origin === "external"
-                                ? "Running externally outside OxEnv"
+                                ? t.services.externalTooltip
                                 : undefined
                             }
                             className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             {svc.managed_pid ? (
                               <>
-                                <Square className="h-3 w-3" /> Stop
+                                <Square className="h-3 w-3" /> {t.services.stop}
                               </>
                             ) : (
                               <>
-                                <Play className="h-3 w-3" /> Start
+                                <Play className="h-3 w-3" /> {t.services.start}
                               </>
                             )}
                           </button>
@@ -781,8 +815,8 @@ export default function App() {
                 <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 text-xs text-orange-200">
                   <div className="flex items-center justify-between font-medium">
                     <span>
-                      {installProgress.phase}: {installProgress.service_id}{" "}
-                      {installProgress.version}
+                      {t.versions.phaseLabels[installProgress.phase]}:{" "}
+                      {installProgress.service_id} {installProgress.version}
                     </span>
                     {installProgress.phase === "downloading" &&
                       installProgress.total_bytes && (
@@ -819,21 +853,29 @@ export default function App() {
 
               <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
-                  Installed Local Versions
+                  {t.versions.installedLocal}
                 </div>
                 {versions.length === 0 ? (
                   <div className="p-6 text-center text-xs text-zinc-500">
-                    No side-by-side versions installed under{" "}
-                    <code className="text-zinc-300">OXENV_HOME/apps</code> yet.
+                    {t.versions.emptyLocal}{" "}
+                    <code className="text-zinc-300">OXENV_HOME/apps</code>
                   </div>
                 ) : (
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-zinc-800/80 text-zinc-400">
                       <tr>
-                        <th className="px-4 py-3 font-medium">Service</th>
-                        <th className="px-4 py-3 font-medium">Version</th>
-                        <th className="px-4 py-3 font-medium">Bin Directory</th>
-                        <th className="px-4 py-3 text-right font-medium">Action</th>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colService}
+                        </th>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colVersion}
+                        </th>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colBinDir}
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          {t.versions.colAction}
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-800/60">
@@ -852,21 +894,21 @@ export default function App() {
                             <div className="inline-flex items-center gap-2">
                               {v.is_default ? (
                                 <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
-                                  Default
+                                  {t.versions.defaultBadge}
                                 </span>
                               ) : (
                                 <button
                                   onClick={() => void handleUseVersion(v)}
                                   className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
                                 >
-                                  Set Default
+                                  {t.versions.setDefault}
                                 </button>
                               )}
                               <button
                                 onClick={() => void handleUninstallVersion(v)}
                                 className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
                               >
-                                Uninstall
+                                {t.versions.uninstall}
                               </button>
                             </div>
                           </td>
@@ -879,10 +921,20 @@ export default function App() {
 
               <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
-                  <div className="text-sm font-medium">Available Releases</div>
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="text-sm font-medium">
+                    {t.versions.availableReleases}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     {(
-                      ["node", "go", "bun", "deno", "caddy", "mailpit", "mkcert"] as const
+                      [
+                        "node",
+                        "go",
+                        "bun",
+                        "deno",
+                        "caddy",
+                        "mailpit",
+                        "mkcert",
+                      ] as const
                     ).map((svc) => (
                       <button
                         key={svc}
@@ -916,7 +968,7 @@ export default function App() {
                           onChange={(e) => setLtsOnly(e.target.checked)}
                           className="accent-orange-500"
                         />
-                        LTS only
+                        {t.versions.ltsOnly}
                       </label>
                     )}
                   </div>
@@ -924,10 +976,18 @@ export default function App() {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-zinc-800/80 text-zinc-400">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Version</th>
-                      <th className="px-4 py-3 font-medium">Channel</th>
-                      <th className="px-4 py-3 font-medium">Released</th>
-                      <th className="px-4 py-3 text-right font-medium">Action</th>
+                      <th className="px-4 py-3 font-medium">
+                        {t.versions.colVersion}
+                      </th>
+                      <th className="px-4 py-3 font-medium">
+                        {t.versions.colChannel}
+                      </th>
+                      <th className="px-4 py-3 font-medium">
+                        {t.versions.colReleased}
+                      </th>
+                      <th className="px-4 py-3 text-right font-medium">
+                        {t.versions.colAction}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60">
@@ -937,7 +997,9 @@ export default function App() {
                           {rel.version}
                         </td>
                         <td className="px-4 py-3 text-zinc-400">
-                          {rel.lts ? "LTS" : "Stable"}
+                          {rel.lts
+                            ? t.versions.channelLts
+                            : t.versions.channelStable}
                         </td>
                         <td className="px-4 py-3 text-zinc-500">
                           {rel.released_at ?? "-"}
@@ -945,7 +1007,7 @@ export default function App() {
                         <td className="px-4 py-3 text-right">
                           {rel.installed ? (
                             <span className="text-[11px] text-emerald-400">
-                              Installed
+                              {t.versions.installedBadge}
                             </span>
                           ) : (
                             <button
@@ -953,7 +1015,7 @@ export default function App() {
                               disabled={installProgress !== null}
                               className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
                             >
-                              Install
+                              {t.versions.install}
                             </button>
                           )}
                         </td>
@@ -974,13 +1036,13 @@ export default function App() {
                 <input
                   value={siteDomain}
                   onChange={(e) => setSiteDomain(e.target.value)}
-                  placeholder="api.test"
+                  placeholder={t.sites.domainPlaceholder}
                   className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
                 />
                 <input
                   value={siteUpstream}
                   onChange={(e) => setSiteUpstream(e.target.value)}
-                  placeholder="http://127.0.0.1:3000"
+                  placeholder={t.sites.upstreamPlaceholder}
                   className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
                 />
                 <select
@@ -998,29 +1060,31 @@ export default function App() {
                     onChange={(e) => setSiteTls(e.target.checked)}
                     className="accent-orange-500"
                   />
-                  TLS
+                  {t.sites.tlsLabel}
                 </label>
                 <button
                   type="submit"
                   className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
                 >
-                  Add Site
+                  {t.sites.addSite}
                 </button>
               </form>
 
               <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
-                  <span className="text-sm font-medium">Local Sites</span>
+                  <span className="text-sm font-medium">
+                    {t.sites.localSites}
+                  </span>
                   <button
                     onClick={() => void handleSyncProxy()}
                     className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
                   >
-                    Sync Proxy & Preview Hosts
+                    {t.sites.syncAndPreview}
                   </button>
                 </div>
                 {sites.length === 0 ? (
                   <div className="p-6 text-center text-xs text-zinc-500">
-                    No local sites configured yet. Add a `.test` domain above.
+                    {t.sites.emptySites}
                   </div>
                 ) : (
                   <div className="divide-y divide-zinc-800/60">
@@ -1053,19 +1117,19 @@ export default function App() {
                             onClick={() => void handleIssueCert(site)}
                             className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
                           >
-                            Issue Cert
+                            {t.sites.issueCert}
                           </button>
                           <button
                             onClick={() => void handleToggleSite(site)}
                             className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
                           >
-                            {site.enabled ? "Disable" : "Enable"}
+                            {site.enabled ? t.sites.disable : t.sites.enable}
                           </button>
                           <button
                             onClick={() => void handleRemoveSite(site)}
                             className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
                           >
-                            Remove
+                            {t.sites.remove}
                           </button>
                         </div>
                       </div>
@@ -1078,7 +1142,7 @@ export default function App() {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
                     <div className="mb-2 text-xs font-medium text-zinc-300">
-                      Caddyfile ({syncResult.caddy_site_count} sites)
+                      {t.sites.caddyfileTitle(syncResult.caddy_site_count)}
                     </div>
                     <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
                       {syncResult.caddyfile_preview}
@@ -1086,7 +1150,7 @@ export default function App() {
                   </div>
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
                     <div className="mb-2 text-xs font-medium text-zinc-300">
-                      Managed Hosts Preview
+                      {t.sites.hostsPreviewTitle}
                     </div>
                     <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
                       {hostsPreview}
@@ -1106,27 +1170,27 @@ export default function App() {
                 <input
                   value={projectPath}
                   onChange={(e) => setProjectPath(e.target.value)}
-                  placeholder="/path/to/project"
+                  placeholder={t.projects.pathPlaceholder}
                   className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
                 />
                 <input
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="Optional name"
+                  placeholder={t.projects.namePlaceholder}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50 sm:w-48"
                 />
                 <button
                   type="submit"
                   className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
                 >
-                  Init .oxenv.toml
+                  {t.projects.initButton}
                 </button>
               </form>
 
               <div className="divide-y divide-zinc-800/60 rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 {projects.length === 0 ? (
                   <div className="p-6 text-center text-xs text-zinc-500">
-                    No projects registered yet. Initialize one above or run{" "}
+                    {t.projects.emptyProjects}{" "}
                     <code className="text-zinc-300">oxenv project init</code>.
                   </div>
                 ) : (
@@ -1147,7 +1211,7 @@ export default function App() {
                             {p.domain ?? "-"}
                           </div>
                           <div className="text-[11px] text-zinc-500">
-                            TLS: {p.tls ? "enabled" : "off"}
+                            TLS: {p.tls ? t.projects.tlsOn : t.projects.tlsOff}
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -1155,17 +1219,17 @@ export default function App() {
                             onClick={() => void handleProjectUp(p)}
                             className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-100 hover:bg-zinc-700"
                           >
-                            Up
+                            {t.projects.up}
                           </button>
                           <button
                             onClick={() => void handleProjectDown(p)}
                             className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-100 hover:bg-zinc-700"
                           >
-                            Down
+                            {t.projects.down}
                           </button>
                           <button
                             onClick={() => void handleRemoveProject(p)}
-                            title="Unregister project"
+                            title={t.projects.unregisterTitle}
                             className="rounded-md border border-zinc-800 p-1.5 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1184,11 +1248,21 @@ export default function App() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-zinc-800/80 text-zinc-400">
                   <tr>
-                    <th className="px-4 py-3 font-medium">Port</th>
-                    <th className="px-4 py-3 font-medium">Service</th>
-                    <th className="px-4 py-3 font-medium">Origin</th>
-                    <th className="px-4 py-3 font-medium">PID / Process</th>
-                    <th className="px-4 py-3 font-medium">State</th>
+                    <th className="px-4 py-3 font-medium">
+                      {t.ports.colPort}
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      {t.ports.colService}
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      {t.ports.colOrigin}
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      {t.ports.colPidProcess}
+                    </th>
+                    <th className="px-4 py-3 font-medium">
+                      {t.ports.colState}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/60">
@@ -1201,11 +1275,13 @@ export default function App() {
                         {p.service_name ?? "-"}
                       </td>
                       <td className="px-4 py-3">
-                        <OriginBadge origin={p.origin} />
+                        <OriginBadge origin={p.origin} locale={locale} />
                       </td>
                       <td className="px-4 py-3 font-mono text-zinc-400">
                         {p.pid
-                          ? `${p.pid}${p.process_name ? ` (${p.process_name})` : ""}`
+                          ? `${p.pid}${
+                              p.process_name ? ` (${p.process_name})` : ""
+                            }`
                           : "-"}
                       </td>
                       <td className="px-4 py-3">
@@ -1214,7 +1290,7 @@ export default function App() {
                             p.listening ? "text-emerald-400" : "text-zinc-500"
                           }
                         >
-                          {p.listening ? "Listening" : "Free"}
+                          {p.listening ? t.ports.listening : t.ports.free}
                         </span>
                       </td>
                     </tr>
@@ -1245,29 +1321,53 @@ export default function App() {
                     onChange={(e) => setLiveLogs(e.target.checked)}
                     className="accent-orange-500"
                   />
-                  Live stream
+                  {t.logs.liveStream}
                 </label>
                 <button
                   onClick={() => void handleClearLogs()}
                   className="ml-auto rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
                 >
-                  Clear Logs
+                  {t.logs.clearLogs}
                 </button>
               </div>
               <pre className="min-h-64 overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
                 {logs.length > 0
                   ? logs.join("\n")
-                  : `No logs recorded for '${selectedLogSvc}'.`}
+                  : t.logs.emptyLogs(selectedLogSvc)}
               </pre>
             </div>
           )}
 
           {tab === "settings" && (
             <div className="space-y-6">
-              <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
-                <div className="text-sm font-medium">
-                  {locale === "zh" ? "数据目录" : "Data Directory"}
+              <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div>
+                  <div className="text-sm font-medium">
+                    {t.settings.languageTitle}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500">
+                    {t.settings.languageDesc}
+                  </div>
                 </div>
+                <div className="flex gap-2">
+                  {(["zh", "en"] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      onClick={() => setLocale(lang)}
+                      className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        locale === lang
+                          ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {lang === "zh" ? "简体中文" : "English"}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div className="text-sm font-medium">{t.settings.dataDir}</div>
                 <div className="mt-2 font-mono text-xs text-zinc-400">
                   {settings?.oxenv_home ?? summary?.oxenv_home ?? "-"}
                 </div>
@@ -1278,27 +1378,23 @@ export default function App() {
                 className="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
               >
                 <div className="text-sm font-medium">
-                  {locale === "zh"
-                    ? "自定义 / 镜像清单 URL"
-                    : "Custom / Mirror Manifest URL"}
+                  {t.settings.mirrorTitle}
                 </div>
                 <p className="text-xs text-zinc-500">
-                  {locale === "zh"
-                    ? "留空则使用官方默认源（Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert）。环境变量 OXENV_MANIFEST_URL 优先级更高。"
-                    : "Leave empty to use official defaults (Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert). OXENV_MANIFEST_URL takes precedence."}
+                  {t.settings.mirrorDesc}
                 </p>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     value={manifestInput}
                     onChange={(e) => setManifestInput(e.target.value)}
-                    placeholder="https://mirror.example.com/oxenv-manifest.json"
+                    placeholder={t.settings.mirrorPlaceholder}
                     className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
                   />
                   <button
                     type="submit"
                     className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
                   >
-                    {locale === "zh" ? "保存" : "Save"}
+                    {t.settings.save}
                   </button>
                 </div>
               </form>
@@ -1306,19 +1402,17 @@ export default function App() {
               <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
                 <div>
                   <div className="text-sm font-medium">
-                    {locale === "zh" ? "缓存管理" : "Cache Management"}
+                    {t.settings.cacheTitle}
                   </div>
                   <div className="mt-1 text-xs text-zinc-500">
-                    {locale === "zh"
-                      ? "清理已缓存的远程清单与临时下载文件。"
-                      : "Remove cached release manifests and temporary download archives."}
+                    {t.settings.cacheDesc}
                   </div>
                 </div>
                 <button
                   onClick={() => void handleCleanCache()}
                   className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
                 >
-                  {locale === "zh" ? "清理缓存" : "Clean Cache"}
+                  {t.settings.cleanCache}
                 </button>
               </section>
             </div>
