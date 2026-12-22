@@ -810,6 +810,81 @@ async function fetchMySql(prevPackages) {
   return entries;
 }
 
+async function streamComputeSha256(url) {
+  console.log(`  [hash] streaming ${url} ...`);
+  const res = await fetch(url, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`HTTP ${res.status} for ${url}`);
+  }
+  const sha256 = createHash("sha256");
+  const reader = res.body.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    sha256.update(value);
+  }
+  return sha256.digest("hex").toLowerCase();
+}
+
+async function fetchMkcert(prevPackages) {
+  const cached = new Map();
+  for (const pkg of prevPackages || []) {
+    if (pkg.service_id !== "mkcert" || !pkg.assets) continue;
+    for (const [plat, asset] of Object.entries(pkg.assets)) {
+      if (asset?.url && /^[0-9a-f]{64}$/i.test(asset.sha256 || "")) {
+        cached.set(`${pkg.version}|${plat}|${asset.url}`, asset.sha256.toLowerCase());
+      }
+    }
+  }
+
+  const xml = await getText("https://github.com/FiloSottile/mkcert/releases.atom");
+  const rel = parseAtomEntries(xml).find((e) => /^v?\d+\.\d+\.\d+$/.test(e.tag));
+  if (!rel) return [];
+  const tag = rel.tag;
+  const ver = tag.replace(/^v/, "");
+  const digests = await fetchExpandedAssetDigests("FiloSottile/mkcert", tag);
+
+  const specs = [
+    ["windows-x86_64", `mkcert-${tag}-windows-amd64.exe`],
+    ["windows-aarch64", `mkcert-${tag}-windows-arm64.exe`],
+    ["darwin-aarch64", `mkcert-${tag}-darwin-arm64`],
+    ["darwin-x86_64", `mkcert-${tag}-darwin-amd64`],
+    ["linux-x86_64", `mkcert-${tag}-linux-amd64`],
+    ["linux-aarch64", `mkcert-${tag}-linux-arm64`],
+  ];
+
+  const assets = {};
+  for (const [plat, filename] of specs) {
+    const url = `https://github.com/FiloSottile/mkcert/releases/download/${tag}/${filename}`;
+    const cacheKey = `${ver}|${plat}|${url}`;
+    const sha256 =
+      digests.get(filename) ||
+      cached.get(cacheKey) ||
+      ((await headOk(url)) ? await streamComputeSha256(url) : "");
+    if (!/^[0-9a-f]{64}$/.test(sha256)) continue;
+    assets[plat] = {
+      url,
+      sha256,
+      archive_type: "raw",
+      strip_components: 0,
+    };
+  }
+
+  if (Object.keys(assets).length === 0) return [];
+  return [
+    {
+      service_id: "mkcert",
+      version: ver,
+      lts: false,
+      released_at: rel.date,
+      assets,
+    },
+  ];
+}
+
 async function runAdapter(name, fn) {
   try {
     const rows = await fn();
@@ -886,6 +961,7 @@ async function main() {
     ...(await runAdapter("php", fetchPhpWindows)),
     ...(await runAdapter("ruby", fetchRuby)),
     ...(await runAdapter("mariadb", fetchMariaDb)),
+    ...(await runAdapter("mkcert", () => fetchMkcert(prev.packages))),
     ...(await runAdapter("mailpit", () =>
       fetchFromExpandedAssets(
         "mailpit",

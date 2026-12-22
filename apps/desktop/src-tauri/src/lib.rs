@@ -677,9 +677,13 @@ async fn sync_system_hosts_elevated() -> Result<HostsWriteResult, String> {
 #[tauri::command]
 async fn install_local_ca_elevated() -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        let mkcert = oxenv_core::detector::find_binary(&["mkcert"]).ok_or_else(|| {
-            "mkcert binary not found on PATH; install mkcert first from Versions".to_string()
-        })?;
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get("mkcert").cloned());
+        let mkcert = oxenv_core::resolve_mkcert_binary(&engine.paths, default_ver.as_deref())
+            .ok_or_else(|| "MKCERT_NOT_INSTALLED".to_string())?;
         // Try running `mkcert -install` directly first (uses native trust prompt on Windows/macOS).
         let output = std::process::Command::new(&mkcert)
             .args(["-install"])

@@ -263,11 +263,44 @@ pub fn sync_proxy_configs(paths: &OxEnvPaths, sites: &[SiteRecord]) -> Result<Pr
     })
 }
 
+/// Locate `mkcert` by checking OxEnv-managed installs first, then system `PATH`.
+pub fn resolve_mkcert_binary(paths: &OxEnvPaths, default_version: Option<&str>) -> Option<PathBuf> {
+    let exe = if cfg!(windows) { "mkcert.exe" } else { "mkcert" };
+    if let Ok(installed) = crate::version::list_installed_versions(paths, "mkcert", default_version)
+    {
+        let ordered = default_version
+            .and_then(|d| installed.iter().find(|v| v.version == d))
+            .into_iter()
+            .chain(
+                installed
+                    .iter()
+                    .filter(|v| Some(v.version.as_str()) != default_version),
+            );
+        for ver in ordered {
+            for candidate in [ver.bin_dir.join(exe), ver.path.join(exe)] {
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+        }
+    }
+    find_binary(&["mkcert"])
+}
+
 /// Issue a locally trusted TLS certificate for `domain` using `mkcert` into `OXENV_HOME/config/certs`.
 pub fn generate_mkcert_cert(paths: &OxEnvPaths, domain: &str) -> Result<(PathBuf, PathBuf)> {
+    generate_mkcert_cert_with_default(paths, domain, None)
+}
+
+/// Same as `generate_mkcert_cert`, preferring the configured managed `default_version`.
+pub fn generate_mkcert_cert_with_default(
+    paths: &OxEnvPaths,
+    domain: &str,
+    default_version: Option<&str>,
+) -> Result<(PathBuf, PathBuf)> {
     let domain = normalize_domain(domain)?;
-    let mkcert =
-        find_binary(&["mkcert"]).ok_or_else(|| OxEnvError::ServiceNotInstalled("mkcert".into()))?;
+    let mkcert = resolve_mkcert_binary(paths, default_version)
+        .ok_or_else(|| OxEnvError::ServiceNotInstalled("mkcert".into()))?;
 
     paths.ensure_dirs()?;
     let cert_path = paths.certs_dir.join(format!("{domain}.pem"));
@@ -355,5 +388,28 @@ mod tests {
         assert!(nginx.contains("server_name web.test;"));
         assert!(nginx.contains("proxy_pass http://127.0.0.1:5173;"));
         assert!(!nginx.contains("api.test"));
+    }
+
+    #[test]
+    fn resolves_managed_mkcert_binary() {
+        let temp =
+            std::env::temp_dir().join(format!("oxenv-mkcert-res-{}", uuid::Uuid::new_v4()));
+        let paths = OxEnvPaths::from_root(temp.clone());
+        let exe = if cfg!(windows) {
+            "mkcert.exe"
+        } else {
+            "mkcert"
+        };
+        let v1 = paths.service_version_dir("mkcert", "1.4.4").join(exe);
+        let v2 = paths.service_version_dir("mkcert", "1.5.0").join(exe);
+        std::fs::create_dir_all(v1.parent().unwrap()).expect("mkdir v1");
+        std::fs::create_dir_all(v2.parent().unwrap()).expect("mkdir v2");
+        std::fs::write(&v1, b"fake").expect("write v1");
+        std::fs::write(&v2, b"fake").expect("write v2");
+
+        assert_eq!(resolve_mkcert_binary(&paths, Some("1.4.4")), Some(v1));
+        assert_eq!(resolve_mkcert_binary(&paths, None), Some(v2));
+
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }

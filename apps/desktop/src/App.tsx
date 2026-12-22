@@ -721,7 +721,13 @@ export default function App() {
         await api.issueSiteCert(site.id);
         await refreshAll();
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(
+          msg.includes("MKCERT_NOT_INSTALLED") ||
+            msg.toLowerCase().includes("mkcert is not installed")
+            ? t.sites.mkcertMissing
+            : msg
+        );
       }
     });
   };
@@ -768,7 +774,39 @@ export default function App() {
         await api.installLocalCaElevated();
         setNotice(t.sites.caInstalledNotice);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(
+          msg.includes("MKCERT_NOT_INSTALLED") ? t.sites.mkcertMissing : msg
+        );
+      }
+    });
+  };
+
+  const handleInstallMkcertAndTrust = async () => {
+    if (isBusy("sites:install-mkcert")) return;
+    setError(null);
+    setNotice(null);
+    await runBusy("sites:install-mkcert", async () => {
+      try {
+        let list = await api.listAvailableVersions("mkcert", true);
+        if (list.length === 0) {
+          list = await api.listAvailableVersions("mkcert", false);
+        }
+        const latest = list[0];
+        if (!latest) {
+          throw new Error("No downloadable mkcert release found.");
+        }
+        if (!latest.installed) {
+          await api.installVersion("mkcert", latest.version, false);
+        }
+        await refreshAll();
+        await api.installLocalCaElevated();
+        setNotice(t.sites.caInstalledNotice);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        setError(
+          msg.includes("MKCERT_NOT_INSTALLED") ? t.sites.mkcertMissing : msg
+        );
       }
     });
   };
@@ -1312,6 +1350,10 @@ export default function App() {
               <SitesTab
                 locale={locale}
                 sites={sites}
+                mkcertInstalled={
+                  services.some((s) => s.id === "mkcert" && s.installed) ||
+                  versions.some((v) => v.service_id === "mkcert")
+                }
                 siteDomain={siteDomain}
                 siteUpstream={siteUpstream}
                 siteEngine={siteEngine}
@@ -1327,6 +1369,9 @@ export default function App() {
                 onProxyPreviewTabChange={setProxyPreviewTab}
                 onAddSite={(e) => void handleAddSite(e)}
                 onTrustCa={() => void handleTrustCa()}
+                onInstallMkcertAndTrust={() =>
+                  void handleInstallMkcertAndTrust()
+                }
                 onWriteHosts={() => void handleWriteHosts()}
                 onSyncProxy={() => void handleSyncProxy()}
                 onOpenExternalUrl={(url) => void api.openExternalUrl(url)}

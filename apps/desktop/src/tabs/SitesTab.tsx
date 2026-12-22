@@ -7,6 +7,7 @@ import type { ProxyEngine, ProxySyncResult, SiteRecord } from "../types";
 export function SitesTab({
   locale,
   sites,
+  mkcertInstalled,
   siteDomain,
   siteUpstream,
   siteEngine,
@@ -22,6 +23,7 @@ export function SitesTab({
   onProxyPreviewTabChange,
   onAddSite,
   onTrustCa,
+  onInstallMkcertAndTrust,
   onWriteHosts,
   onSyncProxy,
   onOpenExternalUrl,
@@ -32,6 +34,7 @@ export function SitesTab({
 }: {
   locale: Locale;
   sites: SiteRecord[];
+  mkcertInstalled: boolean;
   siteDomain: string;
   siteUpstream: string;
   siteEngine: ProxyEngine;
@@ -47,6 +50,7 @@ export function SitesTab({
   onProxyPreviewTabChange: (tab: "caddy" | "nginx") => void;
   onAddSite: (e: React.FormEvent) => void;
   onTrustCa: () => void;
+  onInstallMkcertAndTrust: () => void;
   onWriteHosts: () => void;
   onSyncProxy: () => void;
   onOpenExternalUrl: (url: string) => void;
@@ -136,6 +140,20 @@ export function SitesTab({
             </button>
           </div>
         </div>
+        {!mkcertInstalled && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 bg-amber-500/5 px-4 py-2.5 text-xs">
+            <span className="text-amber-200/90">{t.sites.mkcertMissing}</span>
+            <button
+              onClick={onInstallMkcertAndTrust}
+              disabled={isBusy("sites:install-mkcert")}
+              className="rounded-md bg-orange-500 px-3 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
+            >
+              {isBusy("sites:install-mkcert")
+                ? t.sites.installingMkcert
+                : t.sites.installMkcertAndTrust}
+            </button>
+          </div>
+        )}
         {sites.length === 0 ? (
           <div className="p-6 text-center text-xs text-zinc-500">
             {t.sites.emptySites}

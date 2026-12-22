@@ -62,8 +62,9 @@ pub use project::{
     sanitize_domain_label,
 };
 pub use proxy::{
-    ProxyEngine, ProxySyncResult, SiteRecord, generate_mkcert_cert, normalize_domain,
-    render_caddyfile, render_nginx_conf, sync_proxy_configs, validate_upstream,
+    ProxyEngine, ProxySyncResult, SiteRecord, generate_mkcert_cert,
+    generate_mkcert_cert_with_default, normalize_domain, render_caddyfile, render_nginx_conf,
+    resolve_mkcert_binary, sync_proxy_configs, validate_upstream,
 };
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
 pub use sysenv::{
@@ -864,7 +865,9 @@ impl OxEnvEngine {
     pub fn issue_site_cert(&self, id_or_domain: &str) -> Result<SiteRecord> {
         let mut state = self.load_state()?;
         let domain = state.find_site_mut(id_or_domain)?.domain.clone();
-        let (cert_path, key_path) = generate_mkcert_cert(&self.paths, &domain)?;
+        let default_mkcert = state.default_versions.get("mkcert").map(String::as_str);
+        let (cert_path, key_path) =
+            generate_mkcert_cert_with_default(&self.paths, &domain, default_mkcert)?;
         let site = state.find_site_mut(id_or_domain)?;
         site.cert_path = Some(cert_path);
         site.key_path = Some(key_path);

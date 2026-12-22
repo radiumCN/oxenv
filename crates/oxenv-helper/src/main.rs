@@ -71,5 +71,15 @@ fn main() -> Result<()> {
 }
 
 fn which_mkcert() -> Option<String> {
+    if let Ok(paths) = oxenv_core::OxEnvPaths::resolve() {
+        let state = oxenv_core::OxEnvState::load(&paths).ok();
+        let default_ver = state
+            .as_ref()
+            .and_then(|s| s.default_versions.get("mkcert"))
+            .map(String::as_str);
+        if let Some(found) = oxenv_core::resolve_mkcert_binary(&paths, default_ver) {
+            return Some(found.display().to_string());
+        }
+    }
     oxenv_core::detector::find_binary(&["mkcert"]).map(|p| p.display().to_string())
 }

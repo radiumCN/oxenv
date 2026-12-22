@@ -139,6 +139,10 @@ export const MESSAGES = {
       hostsWrittenNotice: (count: number, path: string) =>
         `Updated system hosts (${count} domains) at ${path}.`,
       caInstalledNotice: "Local mkcert root CA is installed and trusted.",
+      mkcertMissing:
+        "mkcert is not installed yet. Click to download it (SHA-256 verified) and trust the local CA.",
+      installMkcertAndTrust: "Install mkcert & Trust CA",
+      installingMkcert: "Installing mkcert...",
       emptySites: "No local sites configured yet. Add a `.test` domain above.",
       issueCert: "Issue Cert",
       enable: "Enable",
@@ -432,6 +436,10 @@ export const MESSAGES = {
       hostsWrittenNotice: (count: number, path: string) =>
         `已写入系统 Hosts（${count} 个域名）：${path}`,
       caInstalledNotice: "本地 mkcert 根 CA 已安装并受系统信任。",
+      mkcertMissing:
+        "尚未安装 mkcert，点击右侧按钮自动下载安装（SHA-256 校验）并信任本地 CA。",
+      installMkcertAndTrust: "安装 mkcert 并信任 CA",
+      installingMkcert: "正在安装 mkcert...",
       emptySites: "暂未配置本地站点，请在上方添加一个 `.test` 域名。",
       issueCert: "签发证书",
       enable: "启用",
