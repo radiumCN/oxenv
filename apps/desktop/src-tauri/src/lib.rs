@@ -83,7 +83,12 @@ async fn install_version(
         let engine = open_engine()?;
         let write_env = match auto_env {
             Some(flag) => flag,
-            None => engine.get_settings().map_err(|e| e.to_string())?.auto_write_env,
+            None => {
+                engine
+                    .get_settings()
+                    .map_err(|e| e.to_string())?
+                    .auto_write_env
+            }
         };
         engine
             .install_version_with_options(&service_id, &version, true, write_env, |progress| {
@@ -116,7 +121,9 @@ fn resolve_current_env(path: Option<String>) -> Result<ResolvedEnv, String> {
         Some(p) => PathBuf::from(p),
         None => std::env::current_dir().map_err(|e| e.to_string())?,
     };
-    open_engine()?.resolve_env(&target).map_err(|e| e.to_string())
+    open_engine()?
+        .resolve_env(&target)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -171,9 +178,7 @@ fn start_enabled_services() -> Result<BatchServiceReport, String> {
 
 #[tauri::command]
 fn stop_all_managed() -> Result<BatchServiceReport, String> {
-    open_engine()?
-        .stop_all_managed()
-        .map_err(|e| e.to_string())
+    open_engine()?.stop_all_managed().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -374,6 +379,90 @@ fn remove_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn open_logs_dir() -> Result<(), String> {
+    let dir = open_engine()?.paths.logs_dir;
+    open_in_os(&dir.display().to_string())
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    if !(lower.starts_with("http://") || lower.starts_with("https://")) {
+        return Err("only http:// and https:// URLs are allowed".to_string());
+    }
+    open_in_os(&url)
+}
+
+#[tauri::command]
+async fn pick_directory() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let script = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $d.SelectedPath }";
+            let output = std::process::Command::new("powershell")
+                .creation_flags(CREATE_NO_WINDOW)
+                .args(["-NoProfile", "-STA", "-Command", script])
+                .output()
+                .map_err(|e| e.to_string())?;
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            Ok((!path.is_empty()).then_some(path))
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let output = std::process::Command::new("osascript")
+                .args(["-e", "POSIX path of (choose folder)"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            Ok((output.status.success() && !path.is_empty()).then_some(path))
+        }
+        #[cfg(all(unix, not(target_os = "macos")))]
+        {
+            let output = std::process::Command::new("zenity")
+                .args(["--file-selection", "--directory"])
+                .output()
+                .map_err(|e| e.to_string())?;
+            let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            Ok((output.status.success() && !path.is_empty()).then_some(path))
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn open_in_os(target: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("cmd")
+            .creation_flags(CREATE_NO_WINDOW)
+            .args(["/C", "start", "", target])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(target)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(target)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
+
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Open OxEnv", true, None::<&str>)?;
     let sync_item = MenuItem::with_id(app, "sync_proxy", "Sync Proxy Configs", true, None::<&str>)?;
@@ -425,6 +514,15 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 pub fn run() {
     tauri::Builder::default()
         .manage(LogStreamControl::default())
+        .on_window_event(|window, event| {
+            // Minimize to system tray when clicking the window close button.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .setup(|app| {
             setup_tray(app)?;
             Ok(())
@@ -470,6 +568,9 @@ pub fn run() {
             remove_user_env_var,
             add_user_path,
             remove_user_path,
+            open_logs_dir,
+            open_external_url,
+            pick_directory,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");

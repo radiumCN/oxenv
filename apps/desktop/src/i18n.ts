@@ -116,10 +116,15 @@ export const MESSAGES = {
       disable: "Disable",
       remove: "Remove",
       caddyfileTitle: (n: number) => `Caddyfile (${n} sites)`,
+      nginxTitle: (n: number) => `Nginx (${n} sites)`,
       hostsPreviewTitle: "Managed Hosts Preview",
+      openSite: "Open",
+      copyConfig: "Copy",
+      copiedNotice: "Copied to clipboard.",
     },
     projects: {
       pathPlaceholder: "/path/to/project",
+      browseBtn: "Browse",
       namePlaceholder: "Optional name",
       initButton: "Init .oxenv.toml",
       emptyProjects: "No projects registered yet. Initialize one above or run",
@@ -145,6 +150,9 @@ export const MESSAGES = {
     logs: {
       liveStream: "Live stream",
       clearLogs: "Clear Logs",
+      confirmClear: "Confirm clear?",
+      copyLogs: "Copy",
+      openFolder: "Open Logs Folder",
       emptyLogs: (svc: string) => `No logs recorded for '${svc}'.`,
       previewLine: (svc: string) =>
         `[preview] Logs for ${svc} will appear here in desktop mode.`,
@@ -299,10 +307,15 @@ export const MESSAGES = {
       disable: "禁用",
       remove: "移除",
       caddyfileTitle: (n: number) => `Caddyfile（${n} 个站点）`,
+      nginxTitle: (n: number) => `Nginx（${n} 个站点）`,
       hostsPreviewTitle: "受控 Hosts 预览",
+      openSite: "打开",
+      copyConfig: "复制",
+      copiedNotice: "已复制到剪贴板。",
     },
     projects: {
       pathPlaceholder: "项目目录路径",
+      browseBtn: "选择目录",
       namePlaceholder: "可选项目名",
       initButton: "初始化 .oxenv.toml",
       emptyProjects: "暂未注册项目，可在上方初始化或执行",
@@ -328,6 +341,9 @@ export const MESSAGES = {
     logs: {
       liveStream: "实时日志流",
       clearLogs: "清空日志",
+      confirmClear: "确认清空？",
+      copyLogs: "复制",
+      openFolder: "打开日志目录",
       emptyLogs: (svc: string) => `未找到 '${svc}' 的日志记录。`,
       previewLine: (svc: string) =>
         `[预览] 桌面端模式下将在此处显示 ${svc} 的实时日志。`,

@@ -834,4 +834,22 @@ export const api = {
     }
     return invoke<UserEnvSnapshot>("remove_user_path", { dir });
   },
+
+  async openLogsDir(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("open_logs_dir");
+  },
+
+  async openExternalUrl(url: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    await invoke("open_external_url", { url });
+  },
+
+  async pickDirectory(): Promise<string | null> {
+    if (!isTauriRuntime()) return null;
+    return invoke<string | null>("pick_directory");
+  },
 };

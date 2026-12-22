@@ -4,7 +4,9 @@ import {
   Activity,
   Box,
   Copy,
+  ExternalLink,
   FolderKanban,
+  FolderOpen,
   Gauge,
   Globe,
   Layers,
@@ -144,7 +146,11 @@ export default function App() {
   const [siteEngine, setSiteEngine] = useState<ProxyEngine>("caddy");
   const [siteTls, setSiteTls] = useState<boolean>(true);
   const [syncResult, setSyncResult] = useState<ProxySyncResult | null>(null);
+  const [proxyPreviewTab, setProxyPreviewTab] = useState<"caddy" | "nginx">(
+    "caddy"
+  );
   const [hostsPreview, setHostsPreview] = useState<string>("");
+  const [confirmClearLogs, setConfirmClearLogs] = useState<boolean>(false);
   const [currentEnv, setCurrentEnv] = useState<ResolvedEnv | null>(null);
   const [selectedLogSvc, setSelectedLogSvc] = useState<string>("caddy");
   const [logs, setLogs] = useState<string[]>([]);
@@ -702,10 +708,37 @@ export default function App() {
   };
 
   const handleClearLogs = async () => {
+    if (!confirmClearLogs) {
+      setConfirmClearLogs(true);
+      window.setTimeout(() => setConfirmClearLogs(false), 3000);
+      return;
+    }
+    setConfirmClearLogs(false);
     setError(null);
     try {
       await api.clearServiceLogs(selectedLogSvc);
       setLogs([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCopyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(t.sites.copiedNotice);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handlePickProjectDir = async () => {
+    setError(null);
+    try {
+      const picked = await api.pickDirectory();
+      if (picked) {
+        setProjectPath(picked);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -727,19 +760,24 @@ export default function App() {
       {api.isDesktop() && (
         <div
           data-tauri-drag-region
-          onDoubleClick={() => {
+          onMouseDown={(e) => {
+            if (e.button !== 0 || e.detail !== 1) return;
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("button")) return;
+            void getCurrentWindow().startDragging();
+          }}
+          onDoubleClick={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest("button")) return;
             void getCurrentWindow().toggleMaximize();
           }}
-          className="flex h-9 shrink-0 select-none items-center justify-between border-b border-zinc-800/80 bg-zinc-950 pl-3"
+          className="flex h-9 shrink-0 cursor-default select-none items-center justify-between border-b border-zinc-800/80 bg-zinc-950 pl-3"
         >
-          <div
-            data-tauri-drag-region
-            className="flex items-center gap-2 text-xs font-medium text-zinc-300"
-          >
+          <div className="pointer-events-none flex items-center gap-2 text-xs font-medium text-zinc-300">
             <div className="flex h-5 w-5 items-center justify-center rounded bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
               <Terminal className="h-3 w-3" />
             </div>
-            <span data-tauri-drag-region>OxEnv</span>
+            <span>OxEnv</span>
           </div>
           <div className="flex h-full items-center">
             <button
@@ -1520,6 +1558,17 @@ export default function App() {
                         </div>
                         <div className="flex items-center gap-2">
                           <button
+                            onClick={() =>
+                              void api.openExternalUrl(
+                                `${site.tls ? "https" : "http"}://${site.domain}`
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            {t.sites.openSite}
+                          </button>
+                          <button
                             onClick={() => void handleIssueCert(site)}
                             className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
                           >
@@ -1547,18 +1596,63 @@ export default function App() {
               {syncResult && (
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
-                    <div className="mb-2 text-xs font-medium text-zinc-300">
-                      {t.sites.caddyfileTitle(syncResult.caddy_site_count)}
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => setProxyPreviewTab("caddy")}
+                          className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                            proxyPreviewTab === "caddy"
+                              ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                              : "border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {t.sites.caddyfileTitle(syncResult.caddy_site_count)}
+                        </button>
+                        <button
+                          onClick={() => setProxyPreviewTab("nginx")}
+                          className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
+                            proxyPreviewTab === "nginx"
+                              ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                              : "border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {t.sites.nginxTitle(syncResult.nginx_site_count)}
+                        </button>
+                      </div>
+                      <button
+                        onClick={() =>
+                          void handleCopyText(
+                            proxyPreviewTab === "caddy"
+                              ? syncResult.caddyfile_preview
+                              : syncResult.nginx_preview
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {t.sites.copyConfig}
+                      </button>
                     </div>
-                    <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
-                      {syncResult.caddyfile_preview}
+                    <pre className="oxenv-scroll max-h-64 overflow-auto font-mono text-[11px] text-zinc-400">
+                      {proxyPreviewTab === "caddy"
+                        ? syncResult.caddyfile_preview
+                        : syncResult.nginx_preview}
                     </pre>
                   </div>
                   <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
-                    <div className="mb-2 text-xs font-medium text-zinc-300">
-                      {t.sites.hostsPreviewTitle}
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-zinc-300">
+                        {t.sites.hostsPreviewTitle}
+                      </span>
+                      <button
+                        onClick={() => void handleCopyText(hostsPreview)}
+                        className="inline-flex items-center gap-1 rounded border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {t.sites.copyConfig}
+                      </button>
                     </div>
-                    <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
+                    <pre className="oxenv-scroll max-h-64 overflow-auto font-mono text-[11px] text-zinc-400">
                       {hostsPreview}
                     </pre>
                   </div>
@@ -1573,12 +1667,22 @@ export default function App() {
                 onSubmit={handleInitProject}
                 className="flex flex-col gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:flex-row"
               >
-                <input
-                  value={projectPath}
-                  onChange={(e) => setProjectPath(e.target.value)}
-                  placeholder={t.projects.pathPlaceholder}
-                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
-                />
+                <div className="flex flex-1 gap-2">
+                  <input
+                    value={projectPath}
+                    onChange={(e) => setProjectPath(e.target.value)}
+                    placeholder={t.projects.pathPlaceholder}
+                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handlePickProjectDir()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    {t.projects.browseBtn}
+                  </button>
+                </div>
                 <input
                   value={projectName}
                   onChange={(e) => setProjectName(e.target.value)}
@@ -1729,12 +1833,35 @@ export default function App() {
                   />
                   {t.logs.liveStream}
                 </label>
-                <button
-                  onClick={() => void handleClearLogs()}
-                  className="ml-auto rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
-                >
-                  {t.logs.clearLogs}
-                </button>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    onClick={() => void handleCopyText(logs.join("\n"))}
+                    disabled={logs.length === 0}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {t.logs.copyLogs}
+                  </button>
+                  <button
+                    onClick={() => void api.openLogsDir()}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <FolderOpen className="h-3 w-3" />
+                    {t.logs.openFolder}
+                  </button>
+                  <button
+                    onClick={() => void handleClearLogs()}
+                    className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                      confirmClearLogs
+                        ? "border-red-500/60 bg-red-500/20 text-red-200"
+                        : "border-zinc-800 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                    }`}
+                  >
+                    {confirmClearLogs
+                      ? t.logs.confirmClear
+                      : t.logs.clearLogs}
+                  </button>
+                </div>
               </div>
               <pre className="min-h-64 overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
                 {logs.length > 0
