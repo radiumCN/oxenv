@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-22
+
+### Fixed
+- **Surface detected external/system versions in Version Management & Packages**: added `extractSemver` / version comparison helpers (`apps/desktop/src/lib/version.ts`) handling formats like `go version go1.26.12 windows/amd64`, `rustc`, `openjdk`, `nginx`, and `Redis`; `Service Workspace → Versions` now displays active external/system installations (version, `External` + `Current` badges, path, and `Open Folder`), marks matching releases as `Current (External)` with an optional `Install Managed` action, and highlights newer releases relative to the detected external version without modifying or deleting existing files. `Toolbox → Packages` now also shows the currently installed version, origin, and path for the selected service.
+
 ## [0.1.4] - 2026-12-22
 
 ### Added
