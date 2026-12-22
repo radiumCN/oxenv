@@ -1144,6 +1144,10 @@ export default function App() {
               </div>
             )}
 
+            <div
+              key={`${tab}:${activeServiceId ?? ""}`}
+              className="oxenv-page-enter"
+            >
             {tab === "overview" && (
               <OverviewTab
                 locale={locale}
@@ -1354,6 +1358,7 @@ export default function App() {
                 isBusy={isBusy}
               />
             )}
+            </div>
           </div>
         </main>
       </div>

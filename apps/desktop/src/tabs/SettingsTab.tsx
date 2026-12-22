@@ -128,6 +128,7 @@ export function SettingsTab({
         ))}
       </div>
 
+      <div key={subTab} className="oxenv-panel-enter">
       {subTab === "general" && (
         <div className="space-y-4">
           <section className="flex items-center justify-between rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
@@ -483,6 +484,7 @@ export function SettingsTab({
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }

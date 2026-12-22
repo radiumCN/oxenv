@@ -222,6 +222,7 @@ export function ServiceWorkspaceTab({
         </div>
       </div>
 
+      <div key={`${service.id}:${subTab}`} className="oxenv-panel-enter">
       {subTab === "service" && (
         <div className="space-y-4">
           <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5">
@@ -621,6 +622,7 @@ export function ServiceWorkspaceTab({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

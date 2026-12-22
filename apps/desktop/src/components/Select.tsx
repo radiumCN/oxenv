@@ -84,7 +84,7 @@ export function Select<T extends string = string>({
       {open && (
         <ul
           role="listbox"
-          className="oxenv-scroll absolute left-0 z-50 mt-1.5 max-h-60 min-w-full overflow-y-auto rounded-lg border border-zinc-700/90 bg-zinc-900 p-1 shadow-xl shadow-black/50"
+          className="oxenv-scroll oxenv-panel-enter absolute left-0 z-50 mt-1.5 max-h-60 min-w-full overflow-y-auto rounded-lg border border-zinc-700/90 bg-zinc-900 p-1 shadow-xl shadow-black/50"
         >
           {options.length === 0 ? (
             <li className="px-2.5 py-2 text-xs text-zinc-500">-</li>
