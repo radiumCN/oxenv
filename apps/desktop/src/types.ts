@@ -200,3 +200,49 @@ export interface UpgradeReport {
   skipped_major_db: boolean;
   data_preserved: boolean;
 }
+
+export interface SqlConnection {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+}
+
+export interface DatabaseEntry {
+  name: string;
+  size: string | null;
+  is_system: boolean;
+}
+
+export interface QueryResult {
+  columns: string[];
+  rows: string[][];
+  raw: string;
+}
+
+export interface RedisConnection {
+  host: string;
+  port: number;
+  password: string;
+  db: number;
+}
+
+export interface RedisServerInfo {
+  version: string | null;
+  used_memory_human: string | null;
+  connected_clients: string | null;
+  db_size: number;
+}
+
+export interface RedisKeySummary {
+  key: string;
+  key_type: string;
+  ttl: number;
+}
+
+export interface RedisKeyDetail {
+  key: string;
+  key_type: string;
+  ttl: number;
+  value: unknown;
+}

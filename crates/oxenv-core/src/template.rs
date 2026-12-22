@@ -325,23 +325,46 @@ http {{\n\
 
 /// Initialize an isolated UTF-8 PostgreSQL cluster under `OXENV_HOME/data/postgres/<instance>`.
 pub fn init_postgres_data_dir(paths: &OxEnvPaths, instance: &str) -> Result<PathBuf> {
+    init_postgres_data_dir_with_auth(paths, instance, "postgres", "")
+}
+
+/// Initialize an isolated UTF-8 PostgreSQL cluster with a custom superuser and optional password
+/// (passed via a temporary `--pwfile` that is removed immediately after `initdb` returns).
+pub fn init_postgres_data_dir_with_auth(
+    paths: &OxEnvPaths,
+    instance: &str,
+    username: &str,
+    password: &str,
+) -> Result<PathBuf> {
+    let user = crate::db::validate_sql_identifier(username)?;
     let data_dir = paths.service_data_dir("postgres", instance);
     if data_dir.join("PG_VERSION").is_file() {
         return Ok(data_dir);
     }
-    let initdb =
-        find_binary(&["initdb"]).ok_or_else(|| OxEnvError::ServiceNotInstalled("initdb".into()))?;
+    let initdb = crate::db::resolve_service_tool(paths, "postgres", None, &["initdb"])
+        .or_else(|| find_binary(&["initdb"]))
+        .ok_or_else(|| OxEnvError::ServiceNotInstalled("initdb".into()))?;
     ensure_dir(&data_dir)?;
 
+    let mut pw_file: Option<PathBuf> = None;
     let mut cmd = Command::new(initdb);
     cmd.args([
         "-D",
         &data_dir.display().to_string(),
         "-U",
-        "postgres",
+        &user,
         "--encoding=UTF8",
         "--locale=C",
     ]);
+    if !password.is_empty() {
+        let tmp_dir = paths.cache_dir.join("tmp");
+        ensure_dir(&tmp_dir)?;
+        let tmp = tmp_dir.join(format!("oxenv-pg-pw-{}.txt", uuid::Uuid::new_v4()));
+        write_file(&tmp, password)?;
+        cmd.args(["--auth=scram-sha-256", "--pwfile"]);
+        cmd.arg(&tmp);
+        pw_file = Some(tmp);
+    }
 
     #[cfg(windows)]
     {
@@ -352,8 +375,13 @@ pub fn init_postgres_data_dir(paths: &OxEnvPaths, instance: &str) -> Result<Path
 
     let output = cmd
         .output()
-        .map_err(|e| OxEnvError::Process(format!("failed to execute initdb: {e}")))?;
+        .map_err(|e| OxEnvError::Process(format!("failed to execute initdb: {e}")));
 
+    if let Some(tmp) = pw_file {
+        let _ = std::fs::remove_file(tmp);
+    }
+
+    let output = output?;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
         return Err(OxEnvError::Process(format!(

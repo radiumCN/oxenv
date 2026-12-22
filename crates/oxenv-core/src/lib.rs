@@ -1,6 +1,7 @@
 pub mod archive;
 pub mod catalog;
 pub mod config;
+pub mod db;
 pub mod detector;
 pub mod downloader;
 pub mod env;
@@ -30,6 +31,13 @@ pub use archive::{
 };
 pub use catalog::{ServiceCategory, ServiceSpec, builtin_catalog, find_spec};
 pub use config::OxEnvPaths;
+pub use db::{
+    DatabaseEntry, QueryResult, RedisConnection, RedisKeyDetail, RedisKeySummary, RedisServerInfo,
+    SqlConnection, change_sql_password, create_database, drop_database, init_mysql_data_dir,
+    list_databases, query_database, redis_delete_key, redis_exec_command, redis_get_key,
+    redis_scan_keys, redis_server_info, redis_set_string, resolve_service_tool,
+    validate_sql_identifier,
+};
 pub use detector::{DetectedService, ProcessOrigin, ServiceStatus, detect_all, detect_spec};
 pub use downloader::{
     InstallPhase, InstallProgress, clean_cache, download_to_file, install_package_asset,
@@ -73,9 +81,9 @@ pub use sysenv::{
     validate_env_value, write_user_env_var,
 };
 pub use template::{
-    ServiceConfigFile, ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch,
-    primary_config_path, read_service_config, render_base_nginx_conf, reset_service_config,
-    save_service_config,
+    ServiceConfigFile, ServiceLaunchPlan, init_postgres_data_dir, init_postgres_data_dir_with_auth,
+    prepare_service_launch, primary_config_path, read_service_config, render_base_nginx_conf,
+    reset_service_config, save_service_config,
 };
 pub use updater::{
     CURRENT_VERSION, OXENV_REPO, UpdateAsset, UpdateInfo, check_for_update,

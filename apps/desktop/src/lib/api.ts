@@ -8,6 +8,7 @@ import {
 import type {
   AvailableRelease,
   BatchServiceReport,
+  DatabaseEntry,
   DetectedService,
   HostSummary,
   InstalledVersion,
@@ -19,9 +20,15 @@ import type {
   ProjectUpReport,
   ProxyEngine,
   ProxySyncResult,
+  QueryResult,
+  RedisConnection,
+  RedisKeyDetail,
+  RedisKeySummary,
+  RedisServerInfo,
   ResolvedEnv,
   ServiceConfigFile,
   SiteRecord,
+  SqlConnection,
   UpdateAsset,
   UpdateInfo,
   UpgradeReport,
@@ -1030,9 +1037,116 @@ export const api = {
     return invoke<string>("open_service_dir", { serviceId, kind });
   },
 
-  async initPostgresDb(): Promise<string> {
+  async initPostgresDb(username?: string, password?: string): Promise<string> {
     if (!isTauriRuntime()) return "~/.oxenv/data/postgres/default";
-    return invoke<string>("init_postgres_db");
+    return invoke<string>("init_postgres_db", {
+      username: username ?? null,
+      password: password ?? null,
+    });
+  },
+
+  async initMysqlDb(serviceId: string, rootPassword: string): Promise<string> {
+    if (!isTauriRuntime()) return `~/.oxenv/data/${serviceId}/default`;
+    return invoke<string>("init_mysql_db", { serviceId, rootPassword });
+  },
+
+  async dbListDatabases(
+    serviceId: string,
+    conn: SqlConnection
+  ): Promise<DatabaseEntry[]> {
+    if (!isTauriRuntime()) return [];
+    return invoke<DatabaseEntry[]>("db_list_databases", { serviceId, conn });
+  },
+
+  async dbCreateDatabase(
+    serviceId: string,
+    conn: SqlConnection,
+    dbName: string
+  ): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("db_create_database", { serviceId, conn, dbName });
+  },
+
+  async dbDropDatabase(
+    serviceId: string,
+    conn: SqlConnection,
+    dbName: string
+  ): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("db_drop_database", { serviceId, conn, dbName });
+  },
+
+  async dbQuery(
+    serviceId: string,
+    conn: SqlConnection,
+    database: string | null,
+    sql: string
+  ): Promise<QueryResult> {
+    if (!isTauriRuntime()) return { columns: [], rows: [], raw: "" };
+    return invoke<QueryResult>("db_query", { serviceId, conn, database, sql });
+  },
+
+  async dbChangePassword(
+    serviceId: string,
+    conn: SqlConnection,
+    targetUser: string,
+    newPassword: string
+  ): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("db_change_password", {
+      serviceId,
+      conn,
+      targetUser,
+      newPassword,
+    });
+  },
+
+  async redisInfo(conn: RedisConnection): Promise<RedisServerInfo> {
+    if (!isTauriRuntime()) {
+      return {
+        version: "preview",
+        used_memory_human: "0B",
+        connected_clients: "0",
+        db_size: 0,
+      };
+    }
+    return invoke<RedisServerInfo>("redis_info", { conn });
+  },
+
+  async redisScan(
+    conn: RedisConnection,
+    pattern: string,
+    limit = 100
+  ): Promise<RedisKeySummary[]> {
+    if (!isTauriRuntime()) return [];
+    return invoke<RedisKeySummary[]>("redis_scan", { conn, pattern, limit });
+  },
+
+  async redisGet(conn: RedisConnection, key: string): Promise<RedisKeyDetail> {
+    if (!isTauriRuntime()) {
+      return { key, key_type: "string", ttl: -1, value: "" };
+    }
+    return invoke<RedisKeyDetail>("redis_get", { conn, key });
+  },
+
+  async redisSet(
+    conn: RedisConnection,
+    key: string,
+    value: string,
+    ttlSeconds: number | null
+  ): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("redis_set", { conn, key, value, ttlSeconds });
+  },
+
+  async redisDel(conn: RedisConnection, key: string): Promise<boolean> {
+    if (!isTauriRuntime()) return true;
+    return invoke<boolean>("redis_del", { conn, key });
+  },
+
+  async redisExec(conn: RedisConnection, command: string): Promise<string> {
+    if (!isTauriRuntime()) return "";
+    return invoke<string>("redis_exec", { conn, command });
   },
 
   async killPortProcess(pid: number): Promise<void> {

@@ -6,10 +6,11 @@ use std::sync::{
 use std::time::Duration;
 
 use oxenv_core::{
-    AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
-    OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord,
-    ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, ServiceConfigFile, SiteRecord,
-    UpdateAsset, UpdateInfo, UpgradeReport, UserEnvSnapshot,
+    AvailableRelease, BatchServiceReport, DatabaseEntry, DetectedService, HostSummary,
+    InstalledVersion, OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport,
+    ProjectRecord, ProjectUpReport, ProxyEngine, ProxySyncResult, QueryResult, RedisConnection,
+    RedisKeyDetail, RedisKeySummary, RedisServerInfo, ResolvedEnv, ServiceConfigFile, SiteRecord,
+    SqlConnection, UpdateAsset, UpdateInfo, UpgradeReport, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -1135,12 +1136,224 @@ fn set_tray_locale(items: State<'_, TrayItems>, locale: String) -> Result<(), St
 }
 
 #[tauri::command]
-async fn init_postgres_db() -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+async fn init_postgres_db(username: Option<String>, password: Option<String>) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
         let engine = open_engine()?;
-        oxenv_core::init_postgres_data_dir(&engine.paths, "default")
+        let user = username
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("postgres");
+        let pw = password.as_deref().unwrap_or("");
+        oxenv_core::init_postgres_data_dir_with_auth(&engine.paths, "default", user, pw)
             .map(|p| p.display().to_string())
             .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn init_mysql_db(service_id: String, root_password: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::init_mysql_data_dir(
+            &engine.paths,
+            &service_id,
+            default_ver.as_deref(),
+            &root_password,
+        )
+        .map(|p| p.display().to_string())
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn db_list_databases(
+    service_id: String,
+    conn: SqlConnection,
+) -> Result<Vec<DatabaseEntry>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::list_databases(&engine.paths, &service_id, default_ver.as_deref(), &conn)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn db_create_database(
+    service_id: String,
+    conn: SqlConnection,
+    db_name: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::create_database(
+            &engine.paths,
+            &service_id,
+            default_ver.as_deref(),
+            &conn,
+            &db_name,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn db_drop_database(
+    service_id: String,
+    conn: SqlConnection,
+    db_name: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::drop_database(
+            &engine.paths,
+            &service_id,
+            default_ver.as_deref(),
+            &conn,
+            &db_name,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn db_query(
+    service_id: String,
+    conn: SqlConnection,
+    database: Option<String>,
+    sql: String,
+) -> Result<QueryResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::query_database(
+            &engine.paths,
+            &service_id,
+            default_ver.as_deref(),
+            &conn,
+            database.as_deref(),
+            &sql,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn db_change_password(
+    service_id: String,
+    conn: SqlConnection,
+    target_user: String,
+    new_password: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let default_ver = engine
+            .load_state()
+            .ok()
+            .and_then(|s| s.default_versions.get(&service_id).cloned());
+        oxenv_core::change_sql_password(
+            &engine.paths,
+            &service_id,
+            default_ver.as_deref(),
+            &conn,
+            &target_user,
+            &new_password,
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_info(conn: RedisConnection) -> Result<RedisServerInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_server_info(&conn).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_scan(
+    conn: RedisConnection,
+    pattern: String,
+    limit: usize,
+) -> Result<Vec<RedisKeySummary>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_scan_keys(&conn, &pattern, limit).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_get(conn: RedisConnection, key: String) -> Result<RedisKeyDetail, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_get_key(&conn, &key).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_set(
+    conn: RedisConnection,
+    key: String,
+    value: String,
+    ttl_seconds: Option<u64>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_set_string(&conn, &key, &value, ttl_seconds).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_del(conn: RedisConnection, key: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_delete_key(&conn, &key).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn redis_exec(conn: RedisConnection, command: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        oxenv_core::redis_exec_command(&conn, &command).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -1392,6 +1605,18 @@ pub fn run() {
             save_service_config,
             reset_service_config,
             init_postgres_db,
+            init_mysql_db,
+            db_list_databases,
+            db_create_database,
+            db_drop_database,
+            db_query,
+            db_change_password,
+            redis_info,
+            redis_scan,
+            redis_get,
+            redis_set,
+            redis_del,
+            redis_exec,
             kill_port_process,
             set_tray_locale,
             reveal_path,

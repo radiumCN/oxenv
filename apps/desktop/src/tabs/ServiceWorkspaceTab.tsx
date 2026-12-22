@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { OriginBadge, StatusBadge } from "../components/Badges";
 import { ConfigEditor } from "../components/ConfigEditor";
+import { DatabaseManagerPanel } from "../components/DatabaseManagerPanel";
+import { RedisBrowserPanel } from "../components/RedisBrowserPanel";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import { api } from "../lib/api";
@@ -23,7 +25,12 @@ import type {
   UserEnvSnapshot,
 } from "../types";
 
-export type WorkspaceSubTab = "service" | "versions" | "config" | "logs";
+export type WorkspaceSubTab =
+  | "service"
+  | "versions"
+  | "config"
+  | "data"
+  | "logs";
 
 export function ServiceWorkspaceTab({
   service,
@@ -243,8 +250,19 @@ export function ServiceWorkspaceTab({
     }
   };
 
+  const isSqlDb =
+    service.id === "mysql" ||
+    service.id === "mariadb" ||
+    service.id === "postgres";
+  const isRedis = service.id === "redis";
+
   const tabs: { id: WorkspaceSubTab; label: string; show: boolean }[] = [
     { id: "service", label: tw.tabService, show: true },
+    {
+      id: "data",
+      label: isRedis ? tw.tabDataRedis : tw.tabData,
+      show: isSqlDb || isRedis,
+    },
     { id: "versions", label: tw.tabVersions, show: true },
     { id: "config", label: tw.tabConfig, show: hasConfig },
     { id: "logs", label: tw.tabLogs, show: service.is_daemon },
@@ -726,6 +744,25 @@ export function ServiceWorkspaceTab({
           onNotice={onNotice}
           onError={onError}
           onOpenConfigDir={onOpenConfigDir}
+        />
+      )}
+
+      {subTab === "data" && isSqlDb && (
+        <DatabaseManagerPanel
+          serviceId={service.id as "mysql" | "mariadb" | "postgres"}
+          defaultPort={service.port ?? (service.id === "postgres" ? 5432 : 3306)}
+          locale={locale}
+          onNotice={onNotice}
+          onError={onError}
+        />
+      )}
+
+      {subTab === "data" && isRedis && (
+        <RedisBrowserPanel
+          defaultPort={service.port ?? 6379}
+          locale={locale}
+          onNotice={onNotice}
+          onError={onError}
         />
       )}
 
