@@ -98,8 +98,8 @@ export function VersionsTab({
         </div>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-        <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
+      <section className="overflow-hidden oxenv-card">
+        <div className="border-b border-[var(--ox-divider)] px-4 py-3 text-sm font-medium">
           {t.versions.installedLocal}
         </div>
         {versions.length === 0 ? (
@@ -109,7 +109,7 @@ export function VersionsTab({
           </div>
         ) : (
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-800/80 text-zinc-400">
+            <thead className="border-b border-[var(--ox-divider)] text-zinc-400">
               <tr>
                 <th className="px-4 py-3 font-medium">
                   {t.versions.colService}
@@ -125,7 +125,7 @@ export function VersionsTab({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-[var(--ox-divider)]">
               {versions.map((v) => (
                 <tr key={`${v.service_id}-${v.version}`}>
                   <td className="px-4 py-3 font-medium text-zinc-200">
@@ -149,7 +149,7 @@ export function VersionsTab({
                       ) : (
                         <button
                           onClick={() => onUseVersion(v)}
-                          className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                          className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                         >
                           {t.versions.setDefault}
                         </button>
@@ -161,7 +161,7 @@ export function VersionsTab({
                       ) : (
                         <button
                           onClick={() => onAddUserPath(v.bin_dir)}
-                          className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                          className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                         >
                           {t.settings.envAddPath}
                         </button>
@@ -203,8 +203,8 @@ export function VersionsTab({
         )}
       </section>
 
-      <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
+      <section className="overflow-hidden oxenv-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ox-divider)] px-4 py-3">
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-sm font-medium">
               {t.versions.availableReleases}
@@ -258,7 +258,7 @@ export function VersionsTab({
               type="button"
               onClick={onRefreshManifest}
               disabled={availableLoading}
-              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3 w-3 ${availableLoading ? "animate-spin" : ""}`}
@@ -269,7 +269,7 @@ export function VersionsTab({
         </div>
         <div className="oxenv-scroll min-h-[320px] overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-zinc-800/80 text-zinc-400">
+            <thead className="border-b border-[var(--ox-divider)] text-zinc-400">
               <tr>
                 <th className="px-4 py-3 font-medium">
                   {t.versions.colVersion}
@@ -286,7 +286,7 @@ export function VersionsTab({
               </tr>
             </thead>
             <tbody
-              className={`divide-y divide-zinc-800/60 transition-opacity duration-150 ${
+              className={`divide-y divide-[var(--ox-divider)] transition-opacity duration-150 ${
                 availableLoading && available.length > 0
                   ? "opacity-50"
                   : "opacity-100"

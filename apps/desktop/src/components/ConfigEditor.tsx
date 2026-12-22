@@ -86,7 +86,7 @@ export function ConfigEditor({
 
   if (!supported && !loading) {
     return (
-      <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-8 text-center text-xs text-zinc-400">
+      <div className="oxenv-card p-8 text-center text-xs text-zinc-400">
         {t.configUnsupported(serviceName)}
       </div>
     );
@@ -164,7 +164,7 @@ export function ConfigEditor({
           type="button"
           onClick={() => void loadConfig()}
           disabled={loading || saving}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-50"
         >
           <RotateCw className="h-3.5 w-3.5" />
           {t.configReload}
@@ -173,7 +173,7 @@ export function ConfigEditor({
           type="button"
           onClick={() => void handleReset()}
           disabled={saving || loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-50"
         >
           <RotateCcw className="h-3.5 w-3.5" />
           {t.configReset}

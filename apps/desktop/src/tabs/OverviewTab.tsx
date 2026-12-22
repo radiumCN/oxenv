@@ -25,7 +25,7 @@ export function OverviewTab({
   daemonServices: DetectedService[];
   currentEnv: ResolvedEnv | null;
   serviceDesc: (svc: DetectedService) => string;
-  onOpenService?: (serviceId: string) => void;
+  onOpenService?: (serviceId: string, subTab?: "service" | "data") => void;
 }) {
   const t = MESSAGES[locale];
   const memPct = summary
@@ -175,6 +175,31 @@ export function OverviewTab({
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
+                  {svc.status === "running" &&
+                    (svc.id === "mysql" ||
+                      svc.id === "mariadb" ||
+                      svc.id === "postgres" ||
+                      svc.id === "redis") && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenService?.(svc.id, "data");
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.stopPropagation();
+                            onOpenService?.(svc.id, "data");
+                          }
+                        }}
+                        className="oxenv-btn-quiet h-6 px-2 text-[11px]"
+                      >
+                        {svc.id === "redis"
+                          ? locale === "zh" ? "查数据" : "Browse"
+                          : locale === "zh" ? "数据库" : "DBs"}
+                      </span>
+                    )}
                   {svc.port && (
                     <span className="font-mono text-xs text-zinc-400">
                       :{svc.port}

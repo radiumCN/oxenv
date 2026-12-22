@@ -44,9 +44,9 @@ export function PortsTab({
           className="w-full max-w-sm rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-1.5 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
         />
       </div>
-      <div className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+      <div className="overflow-hidden oxenv-card">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-zinc-800/80 text-zinc-400">
+          <thead className="border-b border-[var(--ox-divider)] text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">{t.ports.colPort}</th>
               <th className="px-4 py-3 font-medium">{t.ports.colService}</th>
@@ -58,7 +58,7 @@ export function PortsTab({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60">
+          <tbody className="divide-y divide-[var(--ox-divider)]">
             {filtered.map((p) => (
               <tr key={p.port}>
                 <td className="px-4 py-3 font-mono text-zinc-200">{p.port}</td>

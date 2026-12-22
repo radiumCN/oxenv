@@ -269,9 +269,19 @@ export function ServiceWorkspaceTab({
   ];
 
   return (
-    <div className="space-y-4">
+    <div
+      className={
+        subTab === "data"
+          ? "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+          : "space-y-4"
+      }
+    >
       {/* Hide hero card on `data` tab so the full-height SQL/Redis workbench gets maximum space */}
-      <div className={subTab === "data" ? "space-y-2" : "max-w-5xl space-y-4"}>
+      <div
+        className={
+          subTab === "data" ? "shrink-0 space-y-2" : "max-w-5xl space-y-4"
+        }
+      >
         {subTab !== "data" && (
         <div className="oxenv-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -357,7 +367,12 @@ export function ServiceWorkspaceTab({
         </div>
       </div>
 
-      <div key={`${service.id}:${subTab}`} className="oxenv-panel-enter">
+      <div
+        key={`${service.id}:${subTab}`}
+        className={`oxenv-panel-enter ${
+          subTab === "data" ? "flex min-h-0 flex-1 flex-col overflow-hidden" : ""
+        }`}
+      >
       {subTab === "service" && (
         <div className="max-w-5xl space-y-4">
           <section className="oxenv-card p-5">
@@ -397,6 +412,15 @@ export function ServiceWorkspaceTab({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {(isSqlDb || isRedis) && service.status === "running" && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectSubTab("data")}
+                    className="oxenv-btn-quiet"
+                  >
+                    {isRedis ? tw.tabDataRedis : tw.tabData} →
+                  </button>
+                )}
                 {service.is_daemon && (
                   <>
                     <button
@@ -414,7 +438,7 @@ export function ServiceWorkspaceTab({
                       <button
                         onClick={() => onRestartService(service)}
                         disabled={isBusy(`svc:${service.id}:restart`)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-60"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-[var(--ox-hover)] disabled:opacity-60"
                       >
                         <RotateCw className="h-3.5 w-3.5" />
                         {t.services.restart}
@@ -450,7 +474,7 @@ export function ServiceWorkspaceTab({
                     {service.installed && (
                       <button
                         onClick={() => onOpenConfigDir(service.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
                         {t.services.openConfig}
@@ -460,7 +484,7 @@ export function ServiceWorkspaceTab({
                       <button
                         onClick={onInitPostgres}
                         disabled={isBusy("svc:postgres:initdb")}
-                        className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-60"
+                        className="rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-60"
                       >
                         {t.services.initDb}
                       </button>
@@ -575,8 +599,8 @@ export function ServiceWorkspaceTab({
             </section>
           )}
 
-          <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-            <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
+          <section className="overflow-hidden oxenv-card">
+            <div className="border-b border-[var(--ox-divider)] px-4 py-3 text-sm font-medium">
               {t.versions.installedLocal}
             </div>
             {serviceVersions.length === 0 ? (
@@ -588,7 +612,7 @@ export function ServiceWorkspaceTab({
               </div>
             ) : (
               <table className="w-full text-left text-xs">
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y divide-[var(--ox-divider)]">
                   {serviceVersions.map((v) => {
                     const key = `${v.service_id}-${v.version}`;
                     return (
@@ -662,8 +686,8 @@ export function ServiceWorkspaceTab({
             )}
           </section>
 
-          <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
+          <section className="overflow-hidden oxenv-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ox-divider)] px-4 py-3">
               <span className="text-sm font-medium">
                 {t.versions.availableReleases}
               </span>
@@ -681,7 +705,7 @@ export function ServiceWorkspaceTab({
                   type="button"
                   onClick={() => void handleRefreshVersions()}
                   disabled={releasesLoading}
-                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-50"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${releasesLoading ? "animate-spin" : ""}`}
@@ -700,7 +724,7 @@ export function ServiceWorkspaceTab({
               </div>
             ) : (
               <table className="w-full text-left text-xs">
-                <tbody className="divide-y divide-zinc-800/60">
+                <tbody className="divide-y divide-[var(--ox-divider)]">
                   {releases.map((rel) => (
                     <tr key={`${rel.service_id}-${rel.version}`}>
                       <td className="px-4 py-3 font-mono text-zinc-200">
@@ -771,7 +795,7 @@ export function ServiceWorkspaceTab({
       {subTab === "logs" && (
         <div className="space-y-3">
           {!service.is_daemon ? (
-            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-8 text-center text-xs text-zinc-400">
+            <div className="oxenv-card p-8 text-center text-xs text-zinc-400">
               {tw.noLogsForService(service.name)}
             </div>
           ) : (
@@ -790,14 +814,14 @@ export function ServiceWorkspaceTab({
                   <button
                     onClick={() => onCopyText(logs.join("\n"))}
                     disabled={logs.length === 0}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-40"
                   >
                     <Copy className="h-3 w-3" />
                     {t.logs.copyLogs}
                   </button>
                   <button
                     onClick={() => void api.openLogsDir()}
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                   >
                     <FolderOpen className="h-3 w-3" />
                     {t.logs.openFolder}
@@ -814,7 +838,7 @@ export function ServiceWorkspaceTab({
                   </button>
                 </div>
               </div>
-              <pre className="oxenv-scroll min-h-[340px] overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
+              <pre className="oxenv-scroll min-h-[340px] overflow-x-auto rounded-xl border border-[var(--ox-surface-border)] bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
                 {logs.length > 0
                   ? logs.join("\n")
                   : t.logs.emptyLogs(service.id)}

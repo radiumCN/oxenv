@@ -1082,9 +1082,9 @@ export default function App() {
   };
 
   const handleOpenWorkspace = useCallback(
-    (serviceId: string) => {
+    (serviceId: string, initialSubTab: WorkspaceSubTab = "service") => {
       setActiveServiceId(serviceId);
-      setWorkspaceSubTab("service");
+      setWorkspaceSubTab(initialSubTab);
       setTab("workspace");
     },
     []
@@ -1176,6 +1176,13 @@ export default function App() {
     return () => mq?.removeEventListener?.("change", listener);
   }, [themeMode]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const isDataIdeView = tab === "workspace" && workspaceSubTab === "data";
   const TOOLBOX_TABS: Tab[] = ["sites", "projects", "ports", "versions"];
   const isToolboxTab = TOOLBOX_TABS.includes(tab);
 
@@ -1272,35 +1279,16 @@ export default function App() {
             )}
           </header>
 
-          <div className="oxenv-scroll flex-1 overflow-y-auto px-6 py-5">
-            {error && (
-              <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
-                <span className="break-words">{error}</span>
-                <button
-                  onClick={() => setError(null)}
-                  aria-label={t.dismissError}
-                  className="shrink-0 rounded p-0.5 text-red-300 hover:bg-red-500/20"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-            {notice && (
-              <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-                <span className="break-words">{notice}</span>
-                <button
-                  onClick={() => setNotice(null)}
-                  aria-label={t.dismissNotice}
-                  className="shrink-0 rounded p-0.5 text-emerald-300 hover:bg-emerald-500/20"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
-
+          <div
+            className={
+              isDataIdeView
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden px-5 py-3.5"
+                : "oxenv-scroll flex-1 overflow-y-auto px-6 py-5"
+            }
+          >
             <div
               key={`${tab}:${activeServiceId ?? ""}`}
-              className="oxenv-page-enter"
+              className={`oxenv-page-enter ${isDataIdeView ? "flex min-h-0 flex-1 flex-col overflow-hidden" : ""}`}
             >
             {tab === "overview" && (
               <OverviewTab
@@ -1532,6 +1520,36 @@ export default function App() {
             )}
             </div>
           </div>
+
+          {/* Non-blocking bottom-right floating Toast notifications (zero layout shift) */}
+          {(error || notice) && (
+            <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex max-w-md flex-col gap-2">
+              {error && (
+                <div className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-red-500/35 bg-[var(--ox-surface)] px-3.5 py-2.5 text-xs text-red-300 shadow-xl ring-1 ring-red-500/15 backdrop-blur">
+                  <span className="break-words">{error}</span>
+                  <button
+                    onClick={() => setError(null)}
+                    aria-label={t.dismissError}
+                    className="shrink-0 rounded p-0.5 text-red-300 hover:bg-red-500/15"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+              {notice && (
+                <div className="pointer-events-auto flex items-start justify-between gap-3 rounded-lg border border-emerald-500/35 bg-[var(--ox-surface)] px-3.5 py-2.5 text-xs text-emerald-300 shadow-xl ring-1 ring-emerald-500/15 backdrop-blur">
+                  <span className="break-words">{notice}</span>
+                  <button
+                    onClick={() => setNotice(null)}
+                    aria-label={t.dismissNotice}
+                    className="shrink-0 rounded p-0.5 text-emerald-300 hover:bg-emerald-500/15"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </main>
       </div>
     </div>

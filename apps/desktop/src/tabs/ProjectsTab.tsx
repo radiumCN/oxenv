@@ -32,7 +32,7 @@ export function ProjectsTab({
     <div className="space-y-6">
       <form
         onSubmit={onInitProject}
-        className="flex flex-col gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:flex-row"
+        className="flex flex-col gap-3 oxenv-card p-4 sm:flex-row"
       >
         <div className="flex flex-1 gap-2">
           <input
@@ -64,7 +64,7 @@ export function ProjectsTab({
         </button>
       </form>
 
-      <div className="divide-y divide-zinc-800/60 rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+      <div className="divide-y divide-[var(--ox-divider)] oxenv-card">
         {projects.length === 0 ? (
           <div className="p-6 text-center text-xs text-zinc-500">
             {t.projects.emptyProjects}{" "}

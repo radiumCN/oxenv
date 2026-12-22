@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Copy,
@@ -88,6 +88,7 @@ export function RedisBrowserPanel({
   const [copied, setCopied] = useState<boolean>(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [saving, setSaving] = useState<boolean>(false);
 
   const [newKey, setNewKey] = useState<string>("");
   const [newVal, setNewVal] = useState<string>("");
@@ -99,10 +100,11 @@ export function RedisBrowserPanel({
 
   const zh = locale === "zh";
 
-  const makeConn = (overrideDb?: string): RedisConnection => {
+  const makeConn = (overrideDb?: string, markAutoConnect?: boolean): RedisConnection => {
     const parsedPort = Number(port) || defaultPort;
     const targetDb = Number(overrideDb ?? db) || 0;
     try {
+      const prev = JSON.parse(localStorage.getItem(storageKey) || "{}");
       localStorage.setItem(
         storageKey,
         JSON.stringify({
@@ -110,6 +112,9 @@ export function RedisBrowserPanel({
           port: parsedPort,
           rememberPassword,
           password: rememberPassword ? password : "",
+          autoConnect: rememberPassword
+            ? (markAutoConnect ?? prev.autoConnect ?? false)
+            : false,
         })
       );
     } catch {
@@ -123,6 +128,46 @@ export function RedisBrowserPanel({
     };
   };
 
+  useEffect(() => {
+    if (!confirmDel) return;
+    const timer = window.setTimeout(() => setConfirmDel(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDel]);
+
+  // Silently reconnect on mount if previously connected with Remember Password.
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      if (!saved.autoConnect || !saved.rememberPassword) return;
+      const conn: RedisConnection = {
+        host: saved.host || "127.0.0.1",
+        port: Number(saved.port) || defaultPort,
+        password: saved.password || "",
+        db: 0,
+      };
+      setLoading(true);
+      Promise.all([api.redisInfo(conn), api.redisScan(conn, "*", 100)])
+        .then(([srv, list]) => {
+          if (cancelled) return;
+          setInfo(srv);
+          setKeys(list);
+        })
+        .catch(() => {
+          // Stay quietly on the connection card if Redis isn't running.
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    } catch {
+      // ignore
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleConnectAndScan = async (
     nextPattern = pattern,
     overrideDb?: string
@@ -130,7 +175,7 @@ export function RedisBrowserPanel({
     setLoading(true);
     onError(null);
     try {
-      const conn = makeConn(overrideDb);
+      const conn = makeConn(overrideDb, true);
       const [srv, list] = await Promise.all([
         api.redisInfo(conn),
         api.redisScan(conn, nextPattern, 100),
@@ -171,7 +216,8 @@ export function RedisBrowserPanel({
   };
 
   const handleSaveString = async () => {
-    if (!selected || selected.key_type !== "string") return;
+    if (!selected || selected.key_type !== "string" || saving) return;
+    setSaving(true);
     onError(null);
     onNotice(null);
     try {
@@ -186,6 +232,8 @@ export function RedisBrowserPanel({
       await handleSelectKey(selected.key);
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -262,7 +310,13 @@ export function RedisBrowserPanel({
       : { text: editValue, isJson: false };
 
   return (
-    <div className={info ? "flex h-[calc(100vh-146px)] min-h-[480px] flex-col gap-2.5" : "max-w-2xl space-y-4"}>
+    <div
+      className={
+        info
+          ? "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+          : "max-w-2xl space-y-4"
+      }
+    >
       {/* Connection Bar */}
       <section className="oxenv-card shrink-0 space-y-3 p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -526,10 +580,11 @@ export function RedisBrowserPanel({
                           <button
                             type="button"
                             onClick={() => void handleSaveString()}
+                            disabled={saving}
                             className="oxenv-btn-quiet h-7 gap-1 px-2.5"
                           >
                             <Save className="h-3 w-3" />
-                            {zh ? "保存" : "Save"}
+                            {saving ? (zh ? "保存中" : "Saving") : zh ? "保存" : "Save"}
                           </button>
                         </>
                       )}

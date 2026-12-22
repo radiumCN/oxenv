@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Check,
   Clock,
@@ -15,6 +15,7 @@ import {
   Settings2,
   Table2,
   Trash2,
+  X,
 } from "lucide-react";
 import { Select } from "./Select";
 import { api } from "../lib/api";
@@ -126,13 +127,20 @@ export function DatabaseManagerPanel({
     }
   });
   const [newPassInput, setNewPassInput] = useState<string>("");
+  const [mutating, setMutating] = useState<boolean>(false);
+  const [cellPreview, setCellPreview] = useState<{
+    column: string;
+    value: string;
+  } | null>(null);
+  const [copiedCell, setCopiedCell] = useState<boolean>(false);
 
   const zh = locale === "zh";
 
-  const makeConn = (overridePw?: string): SqlConnection => {
+  const makeConn = (overridePw?: string, markAutoConnect?: boolean): SqlConnection => {
     const parsedPort = Number(port) || defaultPort;
     const pw = overridePw ?? password;
     try {
+      const prev = JSON.parse(localStorage.getItem(storageKey) || "{}");
       localStorage.setItem(
         storageKey,
         JSON.stringify({
@@ -141,6 +149,9 @@ export function DatabaseManagerPanel({
           user: user.trim(),
           rememberPassword,
           password: rememberPassword ? pw : "",
+          autoConnect: rememberPassword
+            ? (markAutoConnect ?? prev.autoConnect ?? false)
+            : false,
         })
       );
     } catch {
@@ -153,6 +164,52 @@ export function DatabaseManagerPanel({
       password: pw,
     };
   };
+
+  useEffect(() => {
+    if (!confirmDrop) return;
+    const timer = window.setTimeout(() => setConfirmDrop(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmDrop]);
+
+  // Silently reconnect on mount when the user previously connected with Remember Password.
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+      if (!saved.autoConnect || !saved.rememberPassword) return;
+      const conn: SqlConnection = {
+        host: saved.host || "127.0.0.1",
+        port: Number(saved.port) || defaultPort,
+        user: saved.user || defaultUser,
+        password: saved.password || "",
+      };
+      setLoading(true);
+      api
+        .dbListDatabases(serviceId, conn)
+        .then(async (list) => {
+          if (cancelled) return;
+          setDatabases(list);
+          setConnected(true);
+          const nextDb =
+            list.find((d) => !d.is_system)?.name ?? list[0]?.name;
+          if (nextDb) {
+            await loadTables(nextDb, conn);
+          }
+        })
+        .catch(() => {
+          // Stay quietly on the connection card if the server is stopped.
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    } catch {
+      // ignore
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serviceId]);
 
   const pushHistory = (stmt: string) => {
     const clean = stmt.trim();
@@ -257,7 +314,7 @@ export function DatabaseManagerPanel({
     setLoading(true);
     onError(null);
     try {
-      const conn = makeConn();
+      const conn = makeConn(undefined, true);
       const list = await api.dbListDatabases(serviceId, conn);
       setDatabases(list);
       setConnected(true);
@@ -280,7 +337,8 @@ export function DatabaseManagerPanel({
   const handleCreateDb = async (e: React.FormEvent) => {
     e.preventDefault();
     const name = newDbName.trim();
-    if (!name) return;
+    if (!name || mutating) return;
+    setMutating(true);
     onError(null);
     onNotice(null);
     try {
@@ -292,11 +350,14 @@ export function DatabaseManagerPanel({
       await handleConnect();
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMutating(false);
     }
   };
 
   const handleDropCurrentDb = async () => {
-    if (!selectedDb) return;
+    if (!selectedDb || mutating) return;
+    setMutating(true);
     onError(null);
     onNotice(null);
     try {
@@ -306,12 +367,15 @@ export function DatabaseManagerPanel({
       await handleConnect();
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMutating(false);
     }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPassInput) return;
+    if (!newPassInput || mutating) return;
+    setMutating(true);
     onError(null);
     onNotice(null);
     try {
@@ -322,7 +386,7 @@ export function DatabaseManagerPanel({
         newPassInput
       );
       setPassword(newPassInput);
-      makeConn(newPassInput);
+      makeConn(newPassInput, true);
       setNewPassInput("");
       setShowPassForm(false);
       onNotice(
@@ -332,6 +396,8 @@ export function DatabaseManagerPanel({
       );
     } catch (err) {
       onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setMutating(false);
     }
   };
 
@@ -502,9 +568,9 @@ export function DatabaseManagerPanel({
     );
   }
 
-  // Connected IDE Workbench (full width & full height, zero wasted margin)
+  // Connected IDE Workbench (pure Flex height chain — no magic calc, no double scrollbar)
   return (
-    <div className="flex h-[calc(100vh-146px)] min-h-[480px] flex-col gap-2.5">
+    <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden">
       {/* Compact single-line status bar */}
       <div className="oxenv-card flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2 text-xs">
@@ -814,7 +880,13 @@ export function DatabaseManagerPanel({
                             <td
                               key={cIdx}
                               title={cell}
-                              className={`max-w-[260px] truncate whitespace-nowrap border-r border-[var(--ox-divider)] px-3 py-1 last:border-r-0 ${
+                              onClick={() =>
+                                setCellPreview({
+                                  column: queryResult.columns[cIdx] ?? `col_${cIdx + 1}`,
+                                  value: cell,
+                                })
+                              }
+                              className={`max-w-[260px] cursor-pointer truncate whitespace-nowrap border-r border-[var(--ox-divider)] px-3 py-1 last:border-r-0 hover:bg-[var(--ox-active-bg)] ${
                                 isNull ? "italic text-zinc-500" : ""
                               }`}
                             >
@@ -835,6 +907,63 @@ export function DatabaseManagerPanel({
           </section>
         </div>
       </div>
+
+      {/* Cell value inspector modal */}
+      {cellPreview && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 backdrop-blur-[2px]"
+          onClick={() => setCellPreview(null)}
+        >
+          <div
+            className="oxenv-card flex max-h-[75vh] w-full max-w-2xl flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-[var(--ox-divider)] px-4 py-2.5">
+              <span className="font-mono text-xs font-semibold text-zinc-100">
+                {cellPreview.column}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(cellPreview.value);
+                      setCopiedCell(true);
+                      window.setTimeout(() => setCopiedCell(false), 1500);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="oxenv-btn-quiet h-6 gap-1 px-2 text-[11px]"
+                >
+                  {copiedCell ? <Check className="h-3 w-3 text-[var(--ox-running)]" /> : <Copy className="h-3 w-3" />}
+                  {zh ? "复制" : "Copy"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCellPreview(null)}
+                  className="rounded p-1 text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+            <pre className="oxenv-scroll flex-1 select-text overflow-auto whitespace-pre-wrap break-all bg-[var(--ox-input-bg)] p-4 font-mono text-xs leading-relaxed text-zinc-100">
+              {(() => {
+                const t = cellPreview.value.trim();
+                if (t.startsWith("{") || t.startsWith("[")) {
+                  try {
+                    return JSON.stringify(JSON.parse(t), null, 2);
+                  } catch {
+                    return cellPreview.value;
+                  }
+                }
+                return cellPreview.value;
+              })()}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

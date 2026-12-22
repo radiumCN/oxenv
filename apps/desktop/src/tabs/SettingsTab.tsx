@@ -335,7 +335,7 @@ export function SettingsTab({
       )}
 
       {subTab === "env" && (
-        <section className="space-y-4 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+        <section className="space-y-4 oxenv-card p-4">
           <div>
             <div className="text-sm font-medium">{t.settings.envTitle}</div>
             <p className="mt-1 text-xs text-zinc-500">{t.settings.envDesc}</p>
@@ -380,7 +380,7 @@ export function SettingsTab({
               {t.settings.envEmptyVars}
             </div>
           ) : (
-            <div className="divide-y divide-zinc-800/60 rounded-lg border border-zinc-800/80 bg-zinc-950/60">
+            <div className="divide-y divide-[var(--ox-divider)] rounded-lg border border-zinc-800/80 bg-zinc-950/60">
               {Object.entries(userEnv?.vars ?? {}).map(([k, v]) => (
                 <div
                   key={k}
@@ -419,7 +419,7 @@ export function SettingsTab({
           </div>
 
           {(userEnv?.managed_paths ?? []).length > 0 && (
-            <div className="divide-y divide-zinc-800/60 rounded-lg border border-zinc-800/80 bg-zinc-950/60">
+            <div className="divide-y divide-[var(--ox-divider)] rounded-lg border border-zinc-800/80 bg-zinc-950/60">
               {(userEnv?.managed_paths ?? []).map((dir) => (
                 <div
                   key={dir}
@@ -440,7 +440,7 @@ export function SettingsTab({
       )}
 
       {subTab === "backup" && (
-        <section className="space-y-3 rounded-xl border border-zinc-800/70 bg-zinc-900/50 p-4">
+        <section className="space-y-3 oxenv-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-sm font-medium">{t.settings.backupTitle}</div>
@@ -452,7 +452,7 @@ export function SettingsTab({
               <button
                 onClick={onExportBackup}
                 disabled={isBusy("settings:export")}
-                className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-60"
+                className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-[var(--ox-hover)] disabled:opacity-60"
               >
                 {t.settings.exportBtn}
               </button>
@@ -562,7 +562,7 @@ export function SettingsTab({
                 <button
                   onClick={onCheckUpdate}
                   disabled={checkingUpdate || dlBusy}
-                  className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-50"
+                  className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-[var(--ox-hover)] disabled:opacity-50"
                 >
                   {checkingUpdate
                     ? t.settings.checkingUpdate

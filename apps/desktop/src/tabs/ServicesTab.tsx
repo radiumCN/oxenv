@@ -115,7 +115,7 @@ export function ServicesTab({
       </div>
 
       {filteredServices.length === 0 ? (
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-6 text-center text-xs text-zinc-500">
+        <div className="oxenv-card p-6 text-center text-xs text-zinc-500">
           {t.services.emptyFiltered}
         </div>
       ) : (
@@ -123,7 +123,7 @@ export function ServicesTab({
           {filteredServices.map((svc) => (
             <div
               key={svc.id}
-              className="flex flex-col justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
+              className="flex flex-col justify-between oxenv-card p-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">

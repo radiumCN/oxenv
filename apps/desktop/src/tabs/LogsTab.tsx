@@ -56,14 +56,14 @@ export function LogsTab({
           <button
             onClick={onCopyLogs}
             disabled={logs.length === 0}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-40"
           >
             <Copy className="h-3 w-3" />
             {t.logs.copyLogs}
           </button>
           <button
             onClick={onOpenLogsDir}
-            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
           >
             <FolderOpen className="h-3 w-3" />
             {t.logs.openFolder}
@@ -80,7 +80,7 @@ export function LogsTab({
           </button>
         </div>
       </div>
-      <pre className="min-h-64 overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
+      <pre className="min-h-64 overflow-x-auto rounded-xl border border-[var(--ox-surface-border)] bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
         {logs.length > 0 ? logs.join("\n") : t.logs.emptyLogs(selectedLogSvc)}
       </pre>
     </div>

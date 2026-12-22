@@ -164,7 +164,7 @@ export function SitesTab({
             <div className="text-xs text-zinc-400">{t.sites.emptySites}</div>
           </div>
         ) : (
-          <div className="divide-y divide-zinc-800/60">
+          <div className="divide-y divide-[var(--ox-divider)]">
             {sites.map((site) => (
               <div
                 key={site.id}
@@ -196,7 +196,7 @@ export function SitesTab({
                         `${site.tls ? "https" : "http"}://${site.domain}`
                       )
                     }
-                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                   >
                     <ExternalLink className="h-3 w-3" />
                     {t.sites.openSite}
@@ -204,13 +204,13 @@ export function SitesTab({
                   <button
                     onClick={() => onIssueCert(site)}
                     disabled={isBusy(`site:${site.id}:cert`)}
-                    className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
+                    className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:cursor-wait disabled:opacity-60"
                   >
                     {t.sites.issueCert}
                   </button>
                   <button
                     onClick={() => onToggleSite(site)}
-                    className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                    className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                   >
                     {site.enabled ? t.sites.disable : t.sites.enable}
                   </button>
@@ -229,7 +229,7 @@ export function SitesTab({
 
       {syncResult && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
+          <div className="rounded-xl border border-[var(--ox-surface-border)] bg-zinc-950 p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
                 <button
@@ -273,7 +273,7 @@ export function SitesTab({
                 : syncResult.nginx_preview}
             </pre>
           </div>
-          <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
+          <div className="rounded-xl border border-[var(--ox-surface-border)] bg-zinc-950 p-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-300">
                 {t.sites.hostsPreviewTitle}
