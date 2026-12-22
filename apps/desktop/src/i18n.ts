@@ -82,6 +82,9 @@ export const MESSAGES = {
       openLocation: "Open Folder",
       uninstalledNotice: (name: string, ver: string) =>
         `Uninstalled ${name} ${ver}.`,
+      openConfig: "Config",
+      initDb: "Init DB",
+      initDbNotice: (dir: string) => `PostgreSQL initialized at ${dir}.`,
       startAll: "Enable All",
       stopAll: "Stop All Managed",
       startAllNotice: (started: number, skipped: number) =>
@@ -169,8 +172,14 @@ export const MESSAGES = {
       colOrigin: "Origin",
       colPidProcess: "PID / Process",
       colState: "State",
+      colAction: "Action",
       listening: "Listening",
       free: "Free",
+      searchPlaceholder: "Filter by port, service, PID or process...",
+      killBtn: "Kill",
+      confirmKill: "Confirm?",
+      cancel: "Cancel",
+      killedNotice: (pid: number) => `Terminated process PID ${pid}.`,
     },
     logs: {
       liveStream: "Live stream",
@@ -307,6 +316,9 @@ export const MESSAGES = {
       openLocation: "打开目录",
       uninstalledNotice: (name: string, ver: string) =>
         `已卸载 ${name} ${ver}。`,
+      openConfig: "配置目录",
+      initDb: "初始化库",
+      initDbNotice: (dir: string) => `PostgreSQL 数据目录已初始化：${dir}`,
       startAll: "一键启用",
       stopAll: "停止全部托管",
       startAllNotice: (started: number, skipped: number) =>
@@ -394,8 +406,14 @@ export const MESSAGES = {
       colOrigin: "来源",
       colPidProcess: "PID / 进程",
       colState: "状态",
+      colAction: "操作",
       listening: "监听中",
       free: "空闲",
+      searchPlaceholder: "按端口、服务、PID 或进程名筛选...",
+      killBtn: "结束进程",
+      confirmKill: "确认结束？",
+      cancel: "取消",
+      killedNotice: (pid: number) => `已结束进程 PID ${pid}。`,
     },
     logs: {
       liveStream: "实时日志流",

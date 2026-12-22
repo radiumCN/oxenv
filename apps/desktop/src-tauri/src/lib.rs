@@ -941,11 +941,139 @@ fn open_in_os(target: &str) -> Result<(), String> {
     }
 }
 
+struct TrayItems {
+    show: MenuItem<tauri::Wry>,
+    start_all: MenuItem<tauri::Wry>,
+    stop_all: MenuItem<tauri::Wry>,
+    sync_proxy: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn set_tray_locale(items: State<'_, TrayItems>, locale: String) -> Result<(), String> {
+    if locale == "zh" {
+        items.show.set_text("打开 OxEnv").map_err(|e| e.to_string())?;
+        items
+            .start_all
+            .set_text("一键启用服务")
+            .map_err(|e| e.to_string())?;
+        items
+            .stop_all
+            .set_text("停止全部托管")
+            .map_err(|e| e.to_string())?;
+        items
+            .sync_proxy
+            .set_text("同步反代配置")
+            .map_err(|e| e.to_string())?;
+        items.quit.set_text("退出").map_err(|e| e.to_string())?;
+    } else {
+        items.show.set_text("Open OxEnv").map_err(|e| e.to_string())?;
+        items
+            .start_all
+            .set_text("Enable All Services")
+            .map_err(|e| e.to_string())?;
+        items
+            .stop_all
+            .set_text("Stop All Managed")
+            .map_err(|e| e.to_string())?;
+        items
+            .sync_proxy
+            .set_text("Sync Proxy Configs")
+            .map_err(|e| e.to_string())?;
+        items.quit.set_text("Quit").map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn init_postgres_db() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let engine = open_engine()?;
+        oxenv_core::init_postgres_data_dir(&engine.paths, "default")
+            .map(|p| p.display().to_string())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn open_service_dir(service_id: String, kind: String) -> Result<String, String> {
+    if oxenv_core::find_spec(&service_id).is_none() {
+        return Err(format!("unknown service id: {service_id}"));
+    }
+    let paths = open_engine()?.paths;
+    let dir = match kind.as_str() {
+        "config" => paths.service_config_dir(&service_id),
+        "data" => paths.service_data_dir(&service_id, "default"),
+        other => return Err(format!("unsupported directory kind: {other}")),
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    open_in_os(&dir.display().to_string())?;
+    Ok(dir.display().to_string())
+}
+
+#[tauri::command]
+async fn kill_port_process(pid: u32) -> Result<(), String> {
+    if pid == 0 {
+        return Err("invalid PID: 0".to_string());
+    }
+    if pid == std::process::id() {
+        return Err("refusing to terminate OxEnv itself".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let output = std::process::Command::new("taskkill")
+                .creation_flags(CREATE_NO_WINDOW)
+                .args(["/F", "/PID", &pid.to_string()])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                return Err(format!("taskkill failed for PID {pid}: {}", stderr.trim()));
+            }
+            Ok(())
+        }
+        #[cfg(unix)]
+        {
+            let output = std::process::Command::new("kill")
+                .args(["-TERM", &pid.to_string()])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+                return Err(format!("kill failed for PID {pid}: {}", stderr.trim()));
+            }
+            Ok(())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Open OxEnv", true, None::<&str>)?;
+    let start_all_item =
+        MenuItem::with_id(app, "start_all", "Enable All Services", true, None::<&str>)?;
+    let stop_all_item =
+        MenuItem::with_id(app, "stop_all", "Stop All Managed", true, None::<&str>)?;
     let sync_item = MenuItem::with_id(app, "sync_proxy", "Sync Proxy Configs", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_item, &sync_item, &quit_item])?;
+    let menu = Menu::with_items(
+        app,
+        &[&show_item, &start_all_item, &stop_all_item, &sync_item, &quit_item],
+    )?;
+
+    app.manage(TrayItems {
+        show: show_item,
+        start_all: start_all_item,
+        stop_all: stop_all_item,
+        sync_proxy: sync_item,
+        quit: quit_item,
+    });
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
@@ -957,10 +1085,26 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                     let _ = window.set_focus();
                 }
             }
+            "start_all" => {
+                std::thread::spawn(|| {
+                    if let Ok(engine) = open_engine() {
+                        let _ = engine.start_enabled_services();
+                    }
+                });
+            }
+            "stop_all" => {
+                std::thread::spawn(|| {
+                    if let Ok(engine) = open_engine() {
+                        let _ = engine.stop_all_managed();
+                    }
+                });
+            }
             "sync_proxy" => {
-                if let Ok(engine) = open_engine() {
-                    let _ = engine.sync_proxy_configs();
-                }
+                std::thread::spawn(|| {
+                    if let Ok(engine) = open_engine() {
+                        let _ = engine.sync_proxy_configs();
+                    }
+                });
             }
             "quit" => {
                 app.exit(0);
@@ -1051,6 +1195,10 @@ pub fn run() {
             add_user_path,
             remove_user_path,
             open_logs_dir,
+            open_service_dir,
+            init_postgres_db,
+            kill_port_process,
+            set_tray_locale,
             reveal_path,
             open_system_apps_settings,
             open_external_url,

@@ -946,6 +946,29 @@ export const api = {
     await invoke("open_logs_dir");
   },
 
+  async openServiceDir(
+    serviceId: string,
+    kind: "config" | "data"
+  ): Promise<string> {
+    if (!isTauriRuntime()) return `~/.oxenv/${kind}/${serviceId}`;
+    return invoke<string>("open_service_dir", { serviceId, kind });
+  },
+
+  async initPostgresDb(): Promise<string> {
+    if (!isTauriRuntime()) return "~/.oxenv/data/postgres/default";
+    return invoke<string>("init_postgres_db");
+  },
+
+  async killPortProcess(pid: number): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("kill_port_process", { pid });
+  },
+
+  async setTrayLocale(locale: "en" | "zh"): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("set_tray_locale", { locale });
+  },
+
   async revealPath(path: string): Promise<void> {
     if (!isTauriRuntime()) return;
     await invoke("reveal_path", { path });
