@@ -36,6 +36,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `GITHUB_TOKEN` / `GH_TOKEN` env var forwarding for GitHub API requests with actionable `403`/`429` rate-limit errors.
 - `oxenv init-db postgres` helper for initializing isolated UTF-8 PostgreSQL clusters under `OXENV_HOME/data/postgres/`.
 - `oxenv manifest sample` command to emit a ready-to-edit custom mirror manifest JSON template.
+- Expanded built-in service catalog to 24 entries including Apache, Tomcat, HTTP Server, Bun, Flutter, Java, Node.js, PHP, Python, Ruby, Rust, MariaDB, MongoDB, MySQL, PostgreSQL, Redis, RabbitMQ, Memcached, Go, Deno, Nginx, Caddy, Mailpit, and mkcert, with a new `queue` category.
+- One-click service enable/disable & batch startup/shutdown (`oxenv enable`/`disable`/`start-all`/`stop-all`, plus desktop `一键启用` / `停止全部托管` toolbar and per-card enable toggle).
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

@@ -99,6 +99,30 @@ pub fn prepare_service_launch(
             config_file: None,
             data_dir: None,
         }),
+        "apache" => Ok(ServiceLaunchPlan {
+            args: vec!["-DFOREGROUND".into()],
+            working_dir: None,
+            config_file: None,
+            data_dir: None,
+        }),
+        "memcached" => Ok(ServiceLaunchPlan {
+            args: vec!["-l".into(), "127.0.0.1".into(), "-p".into(), "11211".into()],
+            working_dir: None,
+            config_file: None,
+            data_dir: None,
+        }),
+        "http_server" => Ok(ServiceLaunchPlan {
+            args: vec!["-p".into(), "8080".into()],
+            working_dir: None,
+            config_file: None,
+            data_dir: None,
+        }),
+        "tomcat" => Ok(ServiceLaunchPlan {
+            args: vec!["run".into()],
+            working_dir: None,
+            config_file: None,
+            data_dir: None,
+        }),
         "postgres" => {
             let data_dir = paths.service_data_dir("postgres", "default");
             if !data_dir.join("PG_VERSION").is_file() {

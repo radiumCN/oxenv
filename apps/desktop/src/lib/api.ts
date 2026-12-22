@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   AvailableRelease,
+  BatchServiceReport,
   DetectedService,
   HostSummary,
   InstalledVersion,
@@ -35,107 +36,66 @@ const previewSummary: HostSummary = {
   installed_version_count: 2,
 };
 
-const previewServices: DetectedService[] = [
-  {
-    id: "rust",
-    name: "Rust",
-    category: "runtime",
-    description: "Systems programming toolchain (rustc)",
-    homepage: "https://www.rust-lang.org",
-    is_daemon: false,
-    installed: true,
-    binary_path: "/usr/bin/rustc",
-    version: "rustc 1.85.0",
-    default_version: null,
-    installed_versions: [],
-    port: null,
-    port_active: false,
-    managed_pid: null,
-    owner_pid: null,
-    owner_process: null,
-    origin: "none",
-    status: "installed",
-  },
-  {
-    id: "node",
-    name: "Node.js",
-    category: "runtime",
-    description: "JavaScript runtime built on V8",
-    homepage: "https://nodejs.org",
-    is_daemon: false,
-    installed: true,
-    binary_path: "/usr/bin/node",
-    version: "v22.14.0",
-    default_version: "22.14.0",
-    installed_versions: ["22.14.0", "20.11.0"],
-    port: null,
-    port_active: false,
-    managed_pid: null,
-    owner_pid: null,
-    owner_process: null,
-    origin: "none",
-    status: "installed",
-  },
-  {
-    id: "caddy",
-    name: "Caddy",
-    category: "web_server",
-    description: "Modern web server with automatic HTTPS",
-    homepage: "https://caddyserver.com",
-    is_daemon: true,
-    installed: true,
-    binary_path: "/usr/bin/caddy",
-    version: "v2.9.1",
-    default_version: null,
-    installed_versions: [],
-    port: 8080,
-    port_active: true,
-    managed_pid: 4102,
-    owner_pid: 4102,
-    owner_process: "caddy",
-    origin: "managed",
-    status: "running",
-  },
-  {
-    id: "postgres",
-    name: "PostgreSQL",
-    category: "database",
-    description: "Advanced open-source relational database",
-    homepage: "https://www.postgresql.org",
-    is_daemon: true,
-    installed: true,
-    binary_path: "/usr/bin/postgres",
-    version: "postgres 17.2",
-    default_version: null,
-    installed_versions: [],
-    port: 5432,
-    port_active: true,
-    managed_pid: null,
-    owner_pid: 912,
-    owner_process: "postgres",
-    origin: "external",
-    status: "running",
-  },
-  {
-    id: "redis",
-    name: "Redis",
-    category: "cache",
-    description: "In-memory data structure store",
-    homepage: "https://redis.io",
-    is_daemon: true,
-    installed: true,
-    binary_path: "/usr/bin/redis-server",
-    version: "Redis server v7.4",
-    default_version: null,
-    installed_versions: [],
-    port: 6379,
-    port_active: false,
-    managed_pid: null,
-    owner_pid: null,
-    owner_process: null,
-    origin: "none",
-    status: "stopped",
-  },
+const makePreviewSvc = (
+  id: string,
+  name: string,
+  category: DetectedService["category"],
+  description: string,
+  is_daemon: boolean,
+  port: number | null,
+  installed: boolean,
+  version: string | null,
+  status: DetectedService["status"],
+  origin: DetectedService["origin"] = "none",
+  enabled = false,
+  pid: number | null = null
+): DetectedService => ({
+  id,
+  name,
+  category,
+  description,
+  homepage: "",
+  is_daemon,
+  installed,
+  binary_path: installed ? `/usr/bin/${id}` : null,
+  version,
+  default_version: null,
+  installed_versions: [],
+  port,
+  port_active: status === "running",
+  managed_pid: origin === "managed" ? pid : null,
+  owner_pid: pid,
+  owner_process: pid ? id : null,
+  origin,
+  status,
+  enabled,
+});
+
+let previewServicesState: DetectedService[] = [
+  makePreviewSvc("node", "Node.js", "runtime", "JavaScript runtime built on V8", false, null, true, "v22.14.0", "installed"),
+  makePreviewSvc("bun", "Bun", "runtime", "All-in-one JavaScript runtime & toolkit", false, null, true, "1.3.4", "installed"),
+  makePreviewSvc("deno", "Deno", "runtime", "Secure TypeScript and JavaScript runtime", false, null, false, null, "not_installed"),
+  makePreviewSvc("rust", "Rust", "runtime", "Systems programming toolchain (rustc)", false, null, true, "rustc 1.85.0", "installed"),
+  makePreviewSvc("go", "Go", "runtime", "Go programming language toolchain", false, null, true, "go1.26.12", "installed"),
+  makePreviewSvc("python", "Python", "runtime", "Python interpreter and ecosystem", false, null, true, "Python 3.13.1", "installed"),
+  makePreviewSvc("php", "PHP", "runtime", "General-purpose web scripting runtime", false, null, false, null, "not_installed"),
+  makePreviewSvc("java", "Java", "runtime", "JDK runtime and compiler", false, null, true, "openjdk 21.0.12", "installed"),
+  makePreviewSvc("ruby", "Ruby", "runtime", "Dynamic, developer-friendly scripting language", false, null, false, null, "not_installed"),
+  makePreviewSvc("flutter", "Flutter", "runtime", "Cross-platform UI toolkit and SDK", false, null, false, null, "not_installed"),
+  makePreviewSvc("nginx", "Nginx", "web_server", "High-performance HTTP server and reverse proxy", true, 80, true, "nginx/1.31.11", "stopped", "none", true),
+  makePreviewSvc("apache", "Apache", "web_server", "Apache HTTP Server (httpd)", true, 80, false, null, "not_installed"),
+  makePreviewSvc("caddy", "Caddy", "web_server", "Modern web server with automatic HTTPS", true, 8080, true, "v2.11.9", "running", "managed", true, 4102),
+  makePreviewSvc("tomcat", "Tomcat", "web_server", "Apache Tomcat Java servlet container", true, 8080, false, null, "not_installed"),
+  makePreviewSvc("http_server", "HTTP Server", "web_server", "Lightweight local static HTTP file server", true, 8080, false, null, "not_installed"),
+  makePreviewSvc("postgres", "PostgreSQL", "database", "Advanced open-source relational database (pgsql)", true, 5432, true, "postgres 18.6", "running", "external", false, 912),
+  makePreviewSvc("mysql", "MySQL", "database", "Popular relational database server", true, 3306, true, "mysqld 8.2.0", "stopped", "none", false),
+  makePreviewSvc("mariadb", "MariaDB", "database", "Open-source MySQL-compatible relational database", true, 3306, false, null, "not_installed"),
+  makePreviewSvc("mongodb", "MongoDB", "database", "Document-oriented NoSQL database", true, 27017, false, null, "not_installed"),
+  makePreviewSvc("redis", "Redis", "cache", "In-memory data structure store", true, 6379, true, "Redis v7.4", "stopped", "none", true),
+  makePreviewSvc("memcached", "Memcached", "cache", "Distributed memory object caching system", true, 11211, false, null, "not_installed"),
+  makePreviewSvc("rabbitmq", "RabbitMQ", "queue", "Reliable AMQP message broker", true, 5672, false, null, "not_installed"),
+  makePreviewSvc("mailpit", "Mailpit", "tool", "Local SMTP testing server and web UI", true, 8025, true, "v1.35.1", "stopped", "none", false),
+  makePreviewSvc("mkcert", "mkcert", "tool", "Zero-config local trusted TLS certificates", false, null, false, null, "not_installed"),
 ];
 
 const previewPorts: PortStatus[] = [
@@ -364,12 +324,20 @@ export const api = {
   isDesktop: isTauriRuntime,
 
   async getHostSummary(): Promise<HostSummary> {
-    if (!isTauriRuntime()) return previewSummary;
+    if (!isTauriRuntime()) {
+      return {
+        ...previewSummary,
+        installed_count: previewServicesState.filter((s) => s.installed).length,
+        running_count: previewServicesState.filter((s) => s.status === "running").length,
+        managed_running_count: previewServicesState.filter((s) => s.origin === "managed").length,
+        installed_version_count: previewVersionsState.length,
+      };
+    }
     return invoke<HostSummary>("get_host_summary");
   },
 
   async listServices(): Promise<DetectedService[]> {
-    if (!isTauriRuntime()) return previewServices;
+    if (!isTauriRuntime()) return previewServicesState.map((s) => ({ ...s }));
     return invoke<DetectedService[]>("list_services");
   },
 
@@ -514,18 +482,99 @@ export const api = {
   },
 
   async startService(serviceId: string): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      previewServicesState = previewServicesState.map((s) => {
+        if (s.id !== serviceId || !s.installed || !s.is_daemon) return s;
+        const pid = Math.floor(10000 + Math.random() * 50000);
+        return {
+          ...s,
+          status: "running",
+          origin: "managed",
+          port_active: true,
+          managed_pid: pid,
+          owner_pid: pid,
+          owner_process: s.id,
+        };
+      });
+      return;
+    }
     await invoke("start_service", { serviceId });
   },
 
   async stopService(serviceId: string): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      previewServicesState = previewServicesState.map((s) =>
+        s.id === serviceId && s.origin === "managed"
+          ? {
+              ...s,
+              status: "stopped",
+              origin: "none",
+              port_active: false,
+              managed_pid: null,
+              owner_pid: null,
+              owner_process: null,
+            }
+          : s
+      );
+      return;
+    }
     await invoke("stop_service", { serviceId });
   },
 
   async restartService(serviceId: string): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      await api.stopService(serviceId);
+      await api.startService(serviceId);
+      return;
+    }
     await invoke("restart_service", { serviceId });
+  },
+
+  async setServiceEnabled(serviceId: string, enabled: boolean): Promise<string[]> {
+    if (!isTauriRuntime()) {
+      previewServicesState = previewServicesState.map((s) =>
+        s.id === serviceId ? { ...s, enabled } : s
+      );
+      return previewServicesState.filter((s) => s.enabled).map((s) => s.id);
+    }
+    return invoke<string[]>("set_service_enabled", { serviceId, enabled });
+  },
+
+  async startEnabledServices(): Promise<BatchServiceReport> {
+    if (!isTauriRuntime()) {
+      const hasMarked = previewServicesState.some((s) => s.is_daemon && s.enabled);
+      const affected: string[] = [];
+      const skipped: string[] = [];
+      for (const s of previewServicesState) {
+        if (!s.is_daemon) continue;
+        if (hasMarked && !s.enabled) continue;
+        if (!s.installed) {
+          skipped.push(`${s.id} (not installed)`);
+          continue;
+        }
+        if (s.status === "running") {
+          skipped.push(`${s.id} (already running)`);
+          continue;
+        }
+        await api.startService(s.id);
+        affected.push(s.id);
+      }
+      return { affected, skipped };
+    }
+    return invoke<BatchServiceReport>("start_enabled_services");
+  },
+
+  async stopAllManaged(): Promise<BatchServiceReport> {
+    if (!isTauriRuntime()) {
+      const affected = previewServicesState
+        .filter((s) => s.origin === "managed")
+        .map((s) => s.id);
+      for (const id of affected) {
+        await api.stopService(id);
+      }
+      return { affected, skipped: [] };
+    }
+    return invoke<BatchServiceReport>("stop_all_managed");
   },
 
   async getServiceLogs(serviceId: string, lines = 80): Promise<string[]> {

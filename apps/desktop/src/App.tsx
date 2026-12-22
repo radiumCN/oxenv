@@ -303,6 +303,42 @@ export default function App() {
     }
   };
 
+  const handleToggleEnabled = async (svc: DetectedService) => {
+    setError(null);
+    try {
+      await api.setServiceEnabled(svc.id, !svc.enabled);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleStartAll = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      const rep = await api.startEnabledServices();
+      setNotice(
+        t.services.startAllNotice(rep.affected.length, rep.skipped.length)
+      );
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleStopAll = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      const rep = await api.stopAllManaged();
+      setNotice(t.services.stopAllNotice(rep.affected.length));
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleUseVersion = async (v: InstalledVersion) => {
     setError(null);
     try {
@@ -721,22 +757,40 @@ export default function App() {
 
           {tab === "services" && (
             <div className="space-y-4">
-              <div className="flex flex-wrap gap-2">
-                {(
-                  Object.keys(t.categories) as (ServiceCategory | "all")[]
-                ).map((cat) => (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    Object.keys(t.categories) as (ServiceCategory | "all")[]
+                  ).map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setCategory(cat)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                        category === cat
+                          ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                          : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {t.categories[cat]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
                   <button
-                    key={cat}
-                    onClick={() => setCategory(cat)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      category === cat
-                        ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                        : "border-zinc-800 bg-zinc-900/50 text-zinc-400 hover:text-zinc-200"
-                    }`}
+                    onClick={() => void handleStartAll()}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400"
                   >
-                    {t.categories[cat]}
+                    <Play className="h-3.5 w-3.5" />
+                    {t.services.startAll}
                   </button>
-                ))}
+                  <button
+                    onClick={() => void handleStopAll()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-700"
+                  >
+                    <Square className="h-3.5 w-3.5" />
+                    {t.services.stopAll}
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -747,7 +801,7 @@ export default function App() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold">
                             {svc.name}
                           </span>
@@ -769,9 +823,21 @@ export default function App() {
                           ? t.services.defaultPrefix(svc.default_version)
                           : (svc.version ?? t.services.notDetected)}
                       </span>
-                      {svc.is_daemon && svc.installed && (
+                      {svc.is_daemon && (
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {svc.managed_pid && (
+                          <button
+                            onClick={() => void handleToggleEnabled(svc)}
+                            className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                              svc.enabled
+                                ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                            }`}
+                          >
+                            {svc.enabled
+                              ? t.services.enabled
+                              : t.services.enable}
+                          </button>
+                          {svc.installed && svc.managed_pid && (
                             <button
                               onClick={() => void handleRestartService(svc)}
                               className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
@@ -780,26 +846,30 @@ export default function App() {
                               {t.services.restart}
                             </button>
                           )}
-                          <button
-                            onClick={() => void handleToggleService(svc)}
-                            disabled={svc.origin === "external"}
-                            title={
-                              svc.origin === "external"
-                                ? t.services.externalTooltip
-                                : undefined
-                            }
-                            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {svc.managed_pid ? (
-                              <>
-                                <Square className="h-3 w-3" /> {t.services.stop}
-                              </>
-                            ) : (
-                              <>
-                                <Play className="h-3 w-3" /> {t.services.start}
-                              </>
-                            )}
-                          </button>
+                          {svc.installed && (
+                            <button
+                              onClick={() => void handleToggleService(svc)}
+                              disabled={svc.origin === "external"}
+                              title={
+                                svc.origin === "external"
+                                  ? t.services.externalTooltip
+                                  : undefined
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {svc.managed_pid ? (
+                                <>
+                                  <Square className="h-3 w-3" />{" "}
+                                  {t.services.stop}
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="h-3 w-3" />{" "}
+                                  {t.services.start}
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>

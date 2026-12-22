@@ -49,6 +49,9 @@ pub struct OxEnvState {
     /// Optional custom/mirror manifest JSON URL (overridden by `OXENV_MANIFEST_URL`).
     #[serde(default)]
     pub manifest_url: Option<String>,
+    /// Daemon service ids toggled on by the user for one-click startup.
+    #[serde(default)]
+    pub enabled_services: Vec<String>,
 }
 
 impl OxEnvState {
@@ -110,6 +113,16 @@ impl OxEnvState {
     pub fn set_default_version(&mut self, service_id: &str, version: &str) {
         self.default_versions
             .insert(service_id.to_string(), version.to_string());
+    }
+
+    pub fn set_service_enabled(&mut self, service_id: &str, enabled: bool) {
+        if enabled {
+            if !self.enabled_services.iter().any(|id| id == service_id) {
+                self.enabled_services.push(service_id.to_string());
+            }
+        } else {
+            self.enabled_services.retain(|id| id != service_id);
+        }
     }
 
     pub fn upsert_site(

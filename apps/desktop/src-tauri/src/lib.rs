@@ -6,9 +6,9 @@ use std::sync::{
 use std::time::Duration;
 
 use oxenv_core::{
-    AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, OxEnvSettings,
-    PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport, ProxyEngine, ProxySyncResult,
-    ResolvedEnv, SiteRecord,
+    AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
+    OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport,
+    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -146,6 +146,27 @@ fn restart_service(service_id: String) -> Result<(), String> {
     open_engine()?
         .restart_service(&service_id)
         .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_service_enabled(service_id: String, enabled: bool) -> Result<Vec<String>, String> {
+    open_engine()?
+        .set_service_enabled(&service_id, enabled)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn start_enabled_services() -> Result<BatchServiceReport, String> {
+    open_engine()?
+        .start_enabled_services()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn stop_all_managed() -> Result<BatchServiceReport, String> {
+    open_engine()?
+        .stop_all_managed()
         .map_err(|e| e.to_string())
 }
 
@@ -377,6 +398,9 @@ pub fn run() {
             start_service,
             stop_service,
             restart_service,
+            set_service_enabled,
+            start_enabled_services,
+            stop_all_managed,
             get_service_logs,
             start_log_stream,
             stop_log_stream,

@@ -24,6 +24,7 @@ export const MESSAGES = {
       web_server: "Web Servers",
       database: "Databases",
       cache: "Cache",
+      queue: "Queues",
       tool: "Tools",
     },
     status: {
@@ -58,6 +59,14 @@ export const MESSAGES = {
       start: "Start",
       stop: "Stop",
       restart: "Restart",
+      enable: "Enable",
+      enabled: "Enabled",
+      startAll: "Enable All",
+      stopAll: "Stop All Managed",
+      startAllNotice: (started: number, skipped: number) =>
+        `Batch start: started ${started}, skipped ${skipped}.`,
+      stopAllNotice: (stopped: number) =>
+        `Batch stop: stopped ${stopped} managed services.`,
     },
     versions: {
       installedLocal: "Installed Local Versions",
@@ -171,6 +180,7 @@ export const MESSAGES = {
       web_server: "Web 服务器",
       database: "数据库",
       cache: "缓存",
+      queue: "消息队列",
       tool: "工具",
     },
     status: {
@@ -205,6 +215,14 @@ export const MESSAGES = {
       start: "启动",
       stop: "停止",
       restart: "重启",
+      enable: "启用",
+      enabled: "已启用",
+      startAll: "一键启用",
+      stopAll: "停止全部托管",
+      startAllNotice: (started: number, skipped: number) =>
+        `一键启用完成：启动 ${started} 项，跳过 ${skipped} 项。`,
+      stopAllNotice: (stopped: number) =>
+        `已停止 ${stopped} 项托管服务。`,
     },
     versions: {
       installedLocal: "已安装的本地版本",
@@ -305,12 +323,20 @@ export const SERVICE_DESCRIPTIONS_ZH: Record<string, string> = {
   python: "Python 解释器与生态",
   php: "通用 Web 脚本语言运行时",
   java: "JDK 运行时与编译器",
+  ruby: "简洁灵活的动态脚本语言",
+  flutter: "跨平台 UI 框架与 SDK",
   nginx: "高性能 HTTP 服务器与反向代理",
+  apache: "Apache HTTP 服务器（httpd）",
   caddy: "原生支持自动 HTTPS 的现代 Web 服务器",
-  postgres: "强大的开源关系型数据库",
+  tomcat: "Apache Tomcat Java Servlet 容器",
+  http_server: "轻量本地静态 HTTP 文件服务",
+  postgres: "强大的开源关系型数据库（pgsql）",
   mysql: "流行的关系型数据库服务",
-  redis: "内存数据结构存储与缓存",
+  mariadb: "开源且兼容 MySQL 的关系型数据库",
   mongodb: "面向文档的 NoSQL 数据库",
+  redis: "内存数据结构存储与缓存",
+  memcached: "分布式内存对象缓存系统",
+  rabbitmq: "可靠的 AMQP 消息队列中间件",
   mailpit: "本地 SMTP 邮件测试服务与 Web 界面",
   mkcert: "零配置生成受信任的本地 TLS 证书",
 };

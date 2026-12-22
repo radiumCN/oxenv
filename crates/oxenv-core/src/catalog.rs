@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// High-level category for managed runtimes, servers, databases, and dev tools.
+/// High-level category for managed runtimes, servers, databases, queues, caches, and dev tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ServiceCategory {
@@ -8,6 +8,7 @@ pub enum ServiceCategory {
     WebServer,
     Database,
     Cache,
+    Queue,
     Tool,
 }
 
@@ -18,6 +19,7 @@ impl ServiceCategory {
             Self::WebServer => "web_server",
             Self::Database => "database",
             Self::Cache => "cache",
+            Self::Queue => "queue",
             Self::Tool => "tool",
         }
     }
@@ -45,6 +47,7 @@ pub struct ServiceSpec {
 /// Built-in catalog of common local development runtimes and services.
 pub fn builtin_catalog() -> Vec<ServiceSpec> {
     vec![
+        // --- Runtimes ---
         ServiceSpec {
             id: "node",
             name: "Node.js",
@@ -134,6 +137,29 @@ pub fn builtin_catalog() -> Vec<ServiceSpec> {
             homepage: "https://adoptium.net",
         },
         ServiceSpec {
+            id: "ruby",
+            name: "Ruby",
+            category: ServiceCategory::Runtime,
+            description: "Dynamic, developer-friendly scripting language",
+            binaries: &["ruby"],
+            version_args: &["--version"],
+            default_port: None,
+            is_daemon: false,
+            homepage: "https://www.ruby-lang.org",
+        },
+        ServiceSpec {
+            id: "flutter",
+            name: "Flutter",
+            category: ServiceCategory::Runtime,
+            description: "Cross-platform UI toolkit and SDK",
+            binaries: &["flutter"],
+            version_args: &["--version"],
+            default_port: None,
+            is_daemon: false,
+            homepage: "https://flutter.dev",
+        },
+        // --- Web Servers ---
+        ServiceSpec {
             id: "nginx",
             name: "Nginx",
             category: ServiceCategory::WebServer,
@@ -143,6 +169,17 @@ pub fn builtin_catalog() -> Vec<ServiceSpec> {
             default_port: Some(80),
             is_daemon: true,
             homepage: "https://nginx.org",
+        },
+        ServiceSpec {
+            id: "apache",
+            name: "Apache",
+            category: ServiceCategory::WebServer,
+            description: "Apache HTTP Server (httpd)",
+            binaries: &["httpd", "apache2"],
+            version_args: &["-v"],
+            default_port: Some(80),
+            is_daemon: true,
+            homepage: "https://httpd.apache.org",
         },
         ServiceSpec {
             id: "caddy",
@@ -156,10 +193,33 @@ pub fn builtin_catalog() -> Vec<ServiceSpec> {
             homepage: "https://caddyserver.com",
         },
         ServiceSpec {
+            id: "tomcat",
+            name: "Tomcat",
+            category: ServiceCategory::WebServer,
+            description: "Apache Tomcat Java servlet container",
+            binaries: &["catalina", "catalina.bat", "catalina.sh"],
+            version_args: &["version"],
+            default_port: Some(8080),
+            is_daemon: true,
+            homepage: "https://tomcat.apache.org",
+        },
+        ServiceSpec {
+            id: "http_server",
+            name: "HTTP Server",
+            category: ServiceCategory::WebServer,
+            description: "Lightweight local static HTTP file server",
+            binaries: &["http-server", "miniserve", "sfz"],
+            version_args: &["--version"],
+            default_port: Some(8080),
+            is_daemon: true,
+            homepage: "https://github.com/http-party/http-server",
+        },
+        // --- Databases ---
+        ServiceSpec {
             id: "postgres",
             name: "PostgreSQL",
             category: ServiceCategory::Database,
-            description: "Advanced open-source relational database",
+            description: "Advanced open-source relational database (pgsql)",
             binaries: &["postgres", "psql"],
             version_args: &["--version"],
             default_port: Some(5432),
@@ -178,15 +238,15 @@ pub fn builtin_catalog() -> Vec<ServiceSpec> {
             homepage: "https://dev.mysql.com",
         },
         ServiceSpec {
-            id: "redis",
-            name: "Redis",
-            category: ServiceCategory::Cache,
-            description: "In-memory data structure store",
-            binaries: &["redis-server", "redis-cli"],
+            id: "mariadb",
+            name: "MariaDB",
+            category: ServiceCategory::Database,
+            description: "Open-source MySQL-compatible relational database",
+            binaries: &["mariadbd", "mariadb"],
             version_args: &["--version"],
-            default_port: Some(6379),
+            default_port: Some(3306),
             is_daemon: true,
-            homepage: "https://redis.io",
+            homepage: "https://mariadb.org",
         },
         ServiceSpec {
             id: "mongodb",
@@ -199,6 +259,42 @@ pub fn builtin_catalog() -> Vec<ServiceSpec> {
             is_daemon: true,
             homepage: "https://www.mongodb.com",
         },
+        // --- Caches ---
+        ServiceSpec {
+            id: "redis",
+            name: "Redis",
+            category: ServiceCategory::Cache,
+            description: "In-memory data structure store",
+            binaries: &["redis-server", "redis-cli"],
+            version_args: &["--version"],
+            default_port: Some(6379),
+            is_daemon: true,
+            homepage: "https://redis.io",
+        },
+        ServiceSpec {
+            id: "memcached",
+            name: "Memcached",
+            category: ServiceCategory::Cache,
+            description: "Distributed memory object caching system",
+            binaries: &["memcached"],
+            version_args: &["-h"],
+            default_port: Some(11211),
+            is_daemon: true,
+            homepage: "https://memcached.org",
+        },
+        // --- Message Queues ---
+        ServiceSpec {
+            id: "rabbitmq",
+            name: "RabbitMQ",
+            category: ServiceCategory::Queue,
+            description: "Reliable AMQP message broker",
+            binaries: &["rabbitmq-server", "rabbitmqctl"],
+            version_args: &["version"],
+            default_port: Some(5672),
+            is_daemon: true,
+            homepage: "https://www.rabbitmq.com",
+        },
+        // --- Tools ---
         ServiceSpec {
             id: "mailpit",
             name: "Mailpit",

@@ -50,6 +50,8 @@ pub struct DetectedService {
     pub owner_process: Option<String>,
     pub origin: ProcessOrigin,
     pub status: ServiceStatus,
+    #[serde(default)]
+    pub enabled: bool,
 }
 
 /// Inspect all services in the built-in catalog on the current host.
@@ -57,6 +59,7 @@ pub fn detect_all(
     paths: &OxEnvPaths,
     managed_pids: &HashMap<String, u32>,
     default_versions: &BTreeMap<String, String>,
+    enabled_services: &[String],
 ) -> Vec<DetectedService> {
     let listeners = discover_listening_pids();
     let pids: Vec<Pid> = listeners.values().copied().map(Pid::from_u32).collect();
@@ -81,6 +84,7 @@ pub fn detect_all(
             let owner_process = listener_pid
                 .and_then(|p| sys.process(Pid::from_u32(p)))
                 .map(|proc_| proc_.name().to_string_lossy().to_string());
+            let enabled = enabled_services.iter().any(|id| id == spec.id);
 
             detect_spec_with_context(
                 &spec,
@@ -89,6 +93,7 @@ pub fn detect_all(
                 owner_process,
                 default_ver.map(ToOwned::to_owned),
                 installed_versions,
+                enabled,
             )
         })
         .collect()
@@ -96,7 +101,7 @@ pub fn detect_all(
 
 /// Inspect a single service specification on the host.
 pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedService {
-    detect_spec_with_context(spec, managed_pid, None, None, None, Vec::new())
+    detect_spec_with_context(spec, managed_pid, None, None, None, Vec::new(), false)
 }
 
 fn detect_spec_with_context(
@@ -106,6 +111,7 @@ fn detect_spec_with_context(
     owner_process: Option<String>,
     default_version: Option<String>,
     installed_versions: Vec<String>,
+    enabled: bool,
 ) -> DetectedService {
     let binary_path = find_binary(spec.binaries);
     let version = binary_path
@@ -114,10 +120,20 @@ fn detect_spec_with_context(
 
     let installed = binary_path.is_some() || !installed_versions.is_empty();
     let port_active = listener_pid.is_some() || spec.default_port.is_some_and(is_port_listening);
+    // Avoid falsely marking uninstalled services that share a default port (e.g. 80/3306/8080) as running.
+    let owner_matches_spec = owner_process.as_deref().is_some_and(|proc_name| {
+        let p = proc_name.to_ascii_lowercase();
+        spec.binaries
+            .iter()
+            .any(|b| p.starts_with(&b.to_ascii_lowercase()))
+    });
 
     let (status, origin) = if spec.is_daemon && managed_pid.is_some() {
         (ServiceStatus::Running, ProcessOrigin::Managed)
-    } else if spec.is_daemon && port_active {
+    } else if spec.is_daemon
+        && port_active
+        && (owner_matches_spec || (installed && owner_process.is_none()))
+    {
         (ServiceStatus::Running, ProcessOrigin::External)
     } else if installed && spec.is_daemon {
         (ServiceStatus::Stopped, ProcessOrigin::None)
@@ -146,6 +162,7 @@ fn detect_spec_with_context(
         owner_process,
         origin,
         status,
+        enabled,
     }
 }
 

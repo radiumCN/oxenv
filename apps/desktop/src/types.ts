@@ -3,6 +3,7 @@ export type ServiceCategory =
   | "web_server"
   | "database"
   | "cache"
+  | "queue"
   | "tool";
 
 export type ServiceStatus =
@@ -32,6 +33,12 @@ export interface DetectedService {
   owner_process: string | null;
   origin: ProcessOrigin;
   status: ServiceStatus;
+  enabled: boolean;
+}
+
+export interface BatchServiceReport {
+  affected: string[];
+  skipped: string[];
 }
 
 export interface HostSummary {

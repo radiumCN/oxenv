@@ -115,6 +115,13 @@ pub struct ProjectDownReport {
     pub skipped_services: Vec<String>,
 }
 
+/// Summary returned by one-click batch start/stop operations.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BatchServiceReport {
+    pub affected: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
 /// High-level facade combining paths, state, catalog detection, versions, and process control.
 pub struct OxEnvEngine {
     pub paths: OxEnvPaths,
@@ -144,6 +151,7 @@ impl OxEnvEngine {
             &self.paths,
             &state.managed_pids(),
             &state.default_versions,
+            &state.enabled_services,
         ))
     }
 
@@ -154,7 +162,12 @@ impl OxEnvEngine {
 
     pub fn host_summary(&self) -> Result<HostSummary> {
         let state = self.load_state()?;
-        let services = detect_all(&self.paths, &state.managed_pids(), &state.default_versions);
+        let services = detect_all(
+            &self.paths,
+            &state.managed_pids(),
+            &state.default_versions,
+            &state.enabled_services,
+        );
         let installed_count = services.iter().filter(|s| s.installed).count();
         let running_count = services
             .iter()
@@ -403,6 +416,69 @@ impl OxEnvEngine {
 
     pub fn clear_logs(&self, service_id: &str) -> Result<()> {
         clear_service_logs(&self.paths, service_id)
+    }
+
+    pub fn set_service_enabled(&self, service_id: &str, enabled: bool) -> Result<Vec<String>> {
+        let spec =
+            find_spec(service_id).ok_or_else(|| OxEnvError::UnknownService(service_id.into()))?;
+        if !spec.is_daemon {
+            return Err(OxEnvError::ServiceNotRunnable {
+                service: service_id.into(),
+            });
+        }
+        let mut state = self.load_state()?;
+        state.set_service_enabled(service_id, enabled);
+        state.save(&self.paths)?;
+        Ok(state.enabled_services)
+    }
+
+    /// One-click startup for all enabled daemons (or all installed stopped daemons if none are marked enabled).
+    pub fn start_enabled_services(&self) -> Result<BatchServiceReport> {
+        let services = self.list_services()?;
+        let has_marked = services.iter().any(|s| s.is_daemon && s.enabled);
+
+        let mut affected = Vec::new();
+        let mut skipped = Vec::new();
+
+        for svc in services {
+            if !svc.is_daemon {
+                continue;
+            }
+            if has_marked && !svc.enabled {
+                continue;
+            }
+            if !svc.installed {
+                if has_marked {
+                    skipped.push(format!("{} (not installed)", svc.id));
+                }
+                continue;
+            }
+            if svc.status == ServiceStatus::Running {
+                skipped.push(format!("{} (already running)", svc.id));
+                continue;
+            }
+            match self.start_service(&svc.id, None, Vec::new()) {
+                Ok(_) => affected.push(svc.id),
+                Err(err) => skipped.push(format!("{} ({err})", svc.id)),
+            }
+        }
+
+        Ok(BatchServiceReport { affected, skipped })
+    }
+
+    /// Stop all daemon services managed by OxEnv (never terminates external host processes).
+    pub fn stop_all_managed(&self) -> Result<BatchServiceReport> {
+        let state = self.load_state()?;
+        let ids: Vec<String> = state.managed_processes.keys().cloned().collect();
+        let mut affected = Vec::new();
+        let mut skipped = Vec::new();
+        for id in ids {
+            match self.stop_service(&id) {
+                Ok(_) => affected.push(id),
+                Err(err) => skipped.push(format!("{id} ({err})")),
+            }
+        }
+        Ok(BatchServiceReport { affected, skipped })
     }
 
     pub fn init_database(&self, service_id: &str, instance: &str) -> Result<std::path::PathBuf> {

@@ -94,6 +94,14 @@ enum Commands {
     Stop { service: String },
     /// Restart a managed background service
     Restart { service: String },
+    /// Mark a daemon service as enabled for one-click startup
+    Enable { service: String },
+    /// Remove a daemon service from one-click startup
+    Disable { service: String },
+    /// Start all enabled daemons (or all installed stopped daemons if none are marked)
+    StartAll,
+    /// Stop all OxEnv-managed running daemons
+    StopAll,
     /// Show recent log lines for a managed service (or clear them with --clear)
     Logs {
         service: String,
@@ -573,6 +581,58 @@ fn main() -> Result<()> {
                     record.pid,
                     record.log_path.display()
                 );
+            }
+        }
+        Commands::Enable { service } => {
+            let list = engine.set_service_enabled(&service, true)?;
+            if cli.json {
+                println!("{}", serde_json::json!({ "enabled_services": list }));
+            } else {
+                println!("Enabled '{service}' for one-click startup.");
+            }
+        }
+        Commands::Disable { service } => {
+            let list = engine.set_service_enabled(&service, false)?;
+            if cli.json {
+                println!("{}", serde_json::json!({ "enabled_services": list }));
+            } else {
+                println!("Disabled '{service}' from one-click startup.");
+            }
+        }
+        Commands::StartAll => {
+            let rep = engine.start_enabled_services()?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Started : {}",
+                    if rep.affected.is_empty() {
+                        "-".into()
+                    } else {
+                        rep.affected.join(", ")
+                    }
+                );
+                if !rep.skipped.is_empty() {
+                    println!("Skipped : {}", rep.skipped.join(", "));
+                }
+            }
+        }
+        Commands::StopAll => {
+            let rep = engine.stop_all_managed()?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&rep)?);
+            } else {
+                println!(
+                    "Stopped : {}",
+                    if rep.affected.is_empty() {
+                        "-".into()
+                    } else {
+                        rep.affected.join(", ")
+                    }
+                );
+                if !rep.skipped.is_empty() {
+                    println!("Skipped : {}", rep.skipped.join(", "));
+                }
             }
         }
         Commands::Logs {
