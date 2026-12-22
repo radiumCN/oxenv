@@ -52,6 +52,16 @@ export default function App() {
   const [serviceQuery, setServiceQuery] = useState<string>("");
   const [backupJson, setBackupJson] = useState<string>("");
   const [autostartEnabled, setAutostartEnabled] = useState<boolean>(false);
+  const [moduleOverrides, setModuleOverrides] = useState<
+    Record<string, boolean>
+  >(() => {
+    try {
+      const raw = window.localStorage.getItem("oxenv.module_prefs");
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
@@ -971,6 +981,57 @@ export default function App() {
     [services, activeServiceId]
   );
 
+  const visibleModuleIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of services) {
+      const enabled =
+        s.id in moduleOverrides
+          ? moduleOverrides[s.id]
+          : s.installed || s.status === "running";
+      if (enabled) set.add(s.id);
+    }
+    return set;
+  }, [services, moduleOverrides]);
+
+  const handleToggleModuleVisible = useCallback((serviceId: string) => {
+    setModuleOverrides((prev) => {
+      const svc = services.find((s) => s.id === serviceId);
+      const current =
+        serviceId in prev
+          ? prev[serviceId]
+          : Boolean(svc && (svc.installed || svc.status === "running"));
+      const next = { ...prev, [serviceId]: !current };
+      window.localStorage.setItem("oxenv.module_prefs", JSON.stringify(next));
+      return next;
+    });
+  }, [services]);
+
+  const handleToggleCategoryVisible = useCallback(
+    (cat: ServiceCategory, show: boolean) => {
+      setModuleOverrides((prev) => {
+        const next = { ...prev };
+        for (const s of services) {
+          if (s.category === cat) {
+            next[s.id] = show;
+          }
+        }
+        window.localStorage.setItem("oxenv.module_prefs", JSON.stringify(next));
+        return next;
+      });
+    },
+    [services]
+  );
+
+  const TOOLBOX_TABS: Tab[] = [
+    "sites",
+    "projects",
+    "ports",
+    "services",
+    "versions",
+    "logs",
+  ];
+  const isToolboxTab = TOOLBOX_TABS.includes(tab);
+
   return (
     <div
       className={`flex h-screen flex-col overflow-hidden bg-[#0c0c0f] text-zinc-100 ${
@@ -997,6 +1058,7 @@ export default function App() {
         <Sidebar
           tab={tab}
           activeServiceId={activeServiceId}
+          visibleModuleIds={visibleModuleIds}
           onSelectTab={setTab}
           onSelectService={handleOpenWorkspace}
           onToggleService={(svc) => void handleToggleService(svc)}
@@ -1012,7 +1074,9 @@ export default function App() {
               <h1 className="text-[15px] font-semibold tracking-tight text-zinc-100">
                 {tab === "workspace"
                   ? (activeService?.name ?? t.nav.services)
-                  : t.nav[tab]}
+                  : isToolboxTab
+                    ? t.workspace.navToolbox
+                    : t.nav[tab]}
               </h1>
               {tab === "overview" && (
                 <span className="text-xs text-zinc-500">
@@ -1045,6 +1109,23 @@ export default function App() {
           </header>
 
           <div className="oxenv-scroll flex-1 overflow-y-auto px-6 py-5">
+            {isToolboxTab && (
+              <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-1">
+                {TOOLBOX_TABS.map((item) => (
+                  <button
+                    key={item}
+                    onClick={() => setTab(item)}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                      tab === item
+                        ? "bg-orange-500 text-zinc-950"
+                        : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
+                    }`}
+                  >
+                    {t.nav[item as keyof typeof t.nav]}
+                  </button>
+                ))}
+              </div>
+            )}
             {error && (
               <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
                 <span className="break-words">{error}</span>
@@ -1244,6 +1325,10 @@ export default function App() {
               <SettingsTab
                 locale={locale}
                 onSetLocale={setLocale}
+                services={services}
+                visibleModuleIds={visibleModuleIds}
+                onToggleModuleVisible={handleToggleModuleVisible}
+                onToggleCategoryVisible={handleToggleCategoryVisible}
                 settings={settings}
                 summary={summary}
                 appVersion={appVersion}

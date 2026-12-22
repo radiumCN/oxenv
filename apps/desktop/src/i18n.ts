@@ -274,6 +274,15 @@ export const MESSAGES = {
       sidebarQuickLogs: "Open logs folder",
       noVersionsForService: (svc: string) =>
         `No downloadable releases listed for ${svc} yet.`,
+      sidebarOther: "Other",
+      navToolbox: "Toolbox",
+      settingsTabGeneral: "General",
+      settingsTabModules: "Modules",
+      settingsTabEnv: "Environment",
+      settingsTabBackup: "Backup",
+      settingsTabAbout: "About",
+      modulesHint:
+        "Toggle which modules appear in the left sidebar. Installed services are enabled by default.",
     },
   },
   zh: {
@@ -547,6 +556,15 @@ export const MESSAGES = {
       sidebarQuickLogs: "打开日志目录",
       noVersionsForService: (svc: string) =>
         `当前清单中暂无 ${svc} 的可下载版本。`,
+      sidebarOther: "其他",
+      navToolbox: "工具箱",
+      settingsTabGeneral: "通用",
+      settingsTabModules: "模块",
+      settingsTabEnv: "环境变量",
+      settingsTabBackup: "备份",
+      settingsTabAbout: "关于",
+      modulesHint:
+        "开关控制左侧栏显示的模块（已安装项默认开启，按需精简侧边栏）。",
     },
   },
 } as const;

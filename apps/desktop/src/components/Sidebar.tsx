@@ -1,14 +1,4 @@
-import {
-  Box,
-  FolderKanban,
-  Gauge,
-  Globe,
-  Layers,
-  Network,
-  ScrollText,
-  Settings,
-  Terminal,
-} from "lucide-react";
+import { Gauge, Settings, Terminal, Wrench } from "lucide-react";
 import { ServiceIcon } from "./ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type { DetectedService, ServiceCategory } from "../types";
@@ -24,30 +14,19 @@ export type Tab =
   | "logs"
   | "settings";
 
-const PRIMARY_NAV: {
-  id: Exclude<Tab, "workspace" | "settings" | "logs">;
-  icon: typeof Gauge;
-}[] = [
-  { id: "overview", icon: Gauge },
-  { id: "services", icon: Box },
-  { id: "versions", icon: Layers },
-  { id: "sites", icon: Globe },
-  { id: "projects", icon: FolderKanban },
-  { id: "ports", icon: Network },
-];
-
 const GROUP_ORDER: ServiceCategory[] = [
   "web_server",
+  "runtime",
   "database",
   "cache",
   "queue",
-  "runtime",
   "tool",
 ];
 
 export function Sidebar({
   tab,
   activeServiceId,
+  visibleModuleIds,
   onSelectTab,
   onSelectService,
   onToggleService,
@@ -58,6 +37,7 @@ export function Sidebar({
 }: {
   tab: Tab;
   activeServiceId: string | null;
+  visibleModuleIds: Set<string>;
   onSelectTab: (tab: Tab) => void;
   onSelectService: (serviceId: string) => void;
   onToggleService: (svc: DetectedService) => void;
@@ -67,12 +47,17 @@ export function Sidebar({
   isDesktop: boolean;
 }) {
   const t = MESSAGES[locale];
-  const installed = services.filter(
-    (s) => s.installed || s.status === "running"
-  );
+  const shownServices = services.filter((s) => visibleModuleIds.has(s.id));
+  const isToolboxActive =
+    tab === "sites" ||
+    tab === "projects" ||
+    tab === "ports" ||
+    tab === "versions" ||
+    tab === "services" ||
+    tab === "logs";
 
   return (
-    <aside className="flex w-[224px] shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950 px-2.5 py-2.5">
+    <aside className="flex w-[224px] shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950 px-3 py-3">
       {!isDesktop && (
         <div className="mb-3 flex items-center gap-2 px-2 py-1">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
@@ -84,129 +69,131 @@ export function Sidebar({
         </div>
       )}
 
-      {/* Scrollable clean navigation */}
-      <div className="oxenv-scroll min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
-        <nav className="grid grid-cols-1 gap-0.5">
-          {PRIMARY_NAV.map(({ id, icon: Icon }) => {
-            const active = tab === id;
-            return (
-              <button
-                key={id}
-                onClick={() => onSelectTab(id)}
-                className={`flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
-                  active
-                    ? "bg-zinc-800/80 font-medium text-white"
-                    : "text-zinc-400 hover:bg-zinc-900/90 hover:text-zinc-100"
-                }`}
-              >
-                <Icon
-                  className={`h-3.5 w-3.5 shrink-0 ${
-                    active ? "text-orange-400" : "text-zinc-500"
-                  }`}
-                />
-                <span>{t.nav[id]}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {installed.length > 0 && (
-          <div className="space-y-2.5 border-t border-zinc-800/60 pt-2.5">
-            {GROUP_ORDER.map((cat) => {
-              const items = installed.filter((s) => s.category === cat);
-              if (items.length === 0) return null;
-              return (
-                <div key={cat} className="space-y-0.5">
-                  <div className="px-2.5 pb-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-500/90">
-                    {t.categories[cat]}
-                  </div>
-                  {items.map((svc) => {
-                    const selected =
-                      tab === "workspace" && activeServiceId === svc.id;
-                    const running = svc.status === "running";
-                    const isExternal = svc.origin === "external";
-                    return (
-                      <div
-                        key={svc.id}
-                        className={`flex h-8 items-center justify-between gap-2 rounded-lg px-2 transition-colors ${
-                          selected
-                            ? "bg-orange-500/12 text-orange-100"
-                            : "text-zinc-300 hover:bg-zinc-900/90 hover:text-white"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onSelectService(svc.id)}
-                          className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium"
-                        >
-                          <ServiceIcon id={svc.id} size="xs" />
-                          <span className="truncate">{svc.name}</span>
-                        </button>
-                        {svc.is_daemon &&
-                          (isExternal ? (
-                            <span
-                              title={t.services.externalTooltip}
-                              className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-emerald-400/90"
-                            >
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                              {t.origin.external}
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={running}
-                              disabled={isBusy(`svc:${svc.id}:toggle`)}
-                              title={running ? t.services.stop : t.services.start}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onToggleService(svc);
-                              }}
-                              className={`relative inline-flex h-[15px] w-[26px] shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-                                running ? "bg-emerald-500" : "bg-zinc-700/90"
-                              }`}
-                            >
-                              <span
-                                className={`inline-block h-[11px] w-[11px] rounded-full bg-white shadow-sm transition-transform ${
-                                  running
-                                    ? "translate-x-[13px]"
-                                    : "translate-x-[2px]"
-                                }`}
-                              />
-                            </button>
-                          ))}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+      {/* FlyEnv-style clean grouped services list */}
+      <div className="oxenv-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-0.5">
+        {shownServices.length === 0 ? (
+          <div className="px-2 py-6 text-center text-[11px] text-zinc-500">
+            {t.workspace.modulesHint}
           </div>
+        ) : (
+          GROUP_ORDER.map((cat) => {
+            const items = shownServices.filter((s) => s.category === cat);
+            if (items.length === 0) return null;
+            return (
+              <div key={cat} className="space-y-1">
+                <div className="flex items-center gap-2 px-2 pb-0.5">
+                  <span className="text-[11px] font-medium text-zinc-500">
+                    {t.categories[cat]}
+                  </span>
+                  <span className="h-px flex-1 bg-zinc-800/70" />
+                </div>
+                {items.map((svc) => {
+                  const selected =
+                    tab === "workspace" && activeServiceId === svc.id;
+                  const running = svc.status === "running";
+                  const isExternal = svc.origin === "external";
+                  return (
+                    <div
+                      key={svc.id}
+                      className={`flex h-9 items-center justify-between gap-2 rounded-lg px-2.5 transition-colors ${
+                        selected
+                          ? "bg-orange-500/12 text-orange-100"
+                          : "text-zinc-200 hover:bg-zinc-900"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectService(svc.id)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-[13px] font-medium"
+                      >
+                        <ServiceIcon id={svc.id} size="xs" />
+                        <span className="truncate">{svc.name}</span>
+                      </button>
+                      {svc.is_daemon &&
+                        (isExternal ? (
+                          <span
+                            title={t.services.externalTooltip}
+                            className="inline-flex h-4 w-7 shrink-0 items-center justify-end pr-0.5"
+                          >
+                            <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={running}
+                            disabled={
+                              !svc.installed || isBusy(`svc:${svc.id}:toggle`)
+                            }
+                            title={
+                              !svc.installed
+                                ? t.services.notDetected
+                                : running
+                                  ? t.services.stop
+                                  : t.services.start
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleService(svc);
+                            }}
+                            className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                              running ? "bg-emerald-500" : "bg-zinc-700/80"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${
+                                running
+                                  ? "translate-x-[16px]"
+                                  : "translate-x-[2px]"
+                              }`}
+                            />
+                          </button>
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })
         )}
       </div>
 
-      {/* Minimal pinned footer: Logs + Settings */}
-      <div className="mt-2 flex items-center gap-1 border-t border-zinc-800/60 pt-2">
+      {/* FlyEnv-style clean "其他" section pinned at bottom */}
+      <div className="mt-3 space-y-1 border-t border-zinc-800/70 pt-3">
+        <div className="px-2 pb-0.5 text-[11px] font-medium text-zinc-500">
+          {t.workspace.sidebarOther}
+        </div>
         <button
-          onClick={() => onSelectTab("logs")}
-          className={`flex h-8 flex-1 items-center gap-2 rounded-lg px-2.5 text-xs transition-colors ${
-            tab === "logs"
-              ? "bg-zinc-800/80 font-medium text-white"
-              : "text-zinc-400 hover:bg-zinc-900/90 hover:text-zinc-100"
+          onClick={() => onSelectTab("overview")}
+          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
+            tab === "overview"
+              ? "bg-orange-500/12 font-medium text-orange-200"
+              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
           }`}
         >
-          <ScrollText className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
-          <span>{t.nav.logs}</span>
+          <Gauge className="h-4 w-4 shrink-0 text-zinc-400" />
+          <span>{t.nav.overview}</span>
+        </button>
+        <button
+          onClick={() => onSelectTab(isToolboxActive ? tab : "sites")}
+          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
+            isToolboxActive
+              ? "bg-orange-500/12 font-medium text-orange-200"
+              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+          }`}
+        >
+          <Wrench className="h-4 w-4 shrink-0 text-zinc-400" />
+          <span>{t.workspace.navToolbox}</span>
         </button>
         <button
           onClick={() => onSelectTab("settings")}
-          className={`flex h-8 flex-1 items-center gap-2 rounded-lg px-2.5 text-xs transition-colors ${
+          className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors ${
             tab === "settings"
-              ? "bg-zinc-800/80 font-medium text-white"
-              : "text-zinc-400 hover:bg-zinc-900/90 hover:text-zinc-100"
+              ? "bg-orange-500/12 font-medium text-orange-200"
+              : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
           }`}
         >
-          <Settings className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+          <Settings className="h-4 w-4 shrink-0 text-zinc-400" />
           <span>{t.nav.settings}</span>
         </button>
       </div>
