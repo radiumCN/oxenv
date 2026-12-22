@@ -207,7 +207,79 @@ fn compare_semver(a: &str, b: &str) -> Ordering {
     sa.cmp(&sb)
 }
 
-/// Check GitHub Releases for a newer OxEnv version (falls back to Atom feed on API rate limits).
+/// Parse asset rows (name, HTTPS download URL, and SHA-256 digest when present)
+/// from GitHub's public `releases/expanded_assets/<tag>` HTML fragment.
+fn parse_expanded_assets_html(html: &str, repo: &str) -> Vec<ReleaseAssetRow> {
+    let prefix = format!("href=\"/{repo}/releases/download/");
+    let mut rows = Vec::new();
+    for segment in html.split(&prefix).skip(1) {
+        let Some(end_quote) = segment.find('"') else {
+            continue;
+        };
+        let rel = &segment[..end_quote];
+        let Some(name) = rel.rsplit('/').next().filter(|n| !n.is_empty()) else {
+            continue;
+        };
+        let browser_download_url = format!("https://github.com/{repo}/releases/download/{rel}");
+        // Scope digest lookup to this asset's list item so we never bleed into the next row.
+        let rest = &segment[end_quote..];
+        let block_end = rest.find("<li").unwrap_or_else(|| rest.len().min(2000));
+        let block = &rest[..block_end];
+        let digest = block.find("sha256:").and_then(|pos| {
+            let candidate = block.get(pos + 7..pos + 7 + 64)?;
+            if candidate.chars().all(|c| c.is_ascii_hexdigit()) {
+                Some(format!("sha256:{}", candidate.to_ascii_lowercase()))
+            } else {
+                None
+            }
+        });
+        rows.push(ReleaseAssetRow {
+            name: name.to_string(),
+            browser_download_url,
+            size: None,
+            digest,
+        });
+    }
+    rows
+}
+
+fn fetch_content_length(url: &str) -> Option<u64> {
+    let resp = ureq::head(url)
+        .timeout(Duration::from_secs(6))
+        .set("User-Agent", concat!("oxenv/", env!("CARGO_PKG_VERSION")))
+        .call()
+        .ok()?;
+    resp.header("content-length")
+        .and_then(|v| v.trim().parse::<u64>().ok())
+}
+
+/// Resolve the matching desktop installer (with SHA-256 digest & size) from
+/// `github.com/<repo>/releases/expanded_assets/<tag>` when the REST API is rate-limited.
+fn fetch_expanded_release_asset(tag: &str, os: &str, arch: &str) -> Option<UpdateAsset> {
+    let clean_tag = tag.trim();
+    if clean_tag.is_empty()
+        || clean_tag.contains('/')
+        || clean_tag.contains('\\')
+        || clean_tag.contains("..")
+    {
+        return None;
+    }
+    let url = format!("https://github.com/{OXENV_REPO}/releases/expanded_assets/{clean_tag}");
+    let resp = ureq::get(&url)
+        .timeout(Duration::from_secs(10))
+        .set("User-Agent", concat!("oxenv/", env!("CARGO_PKG_VERSION")))
+        .call()
+        .ok()?;
+    let html = resp.into_string().ok()?;
+    let rows = parse_expanded_assets_html(&html, OXENV_REPO);
+    let mut asset = select_platform_installer(&rows, os, arch)?;
+    if asset.size_bytes.is_none() {
+        asset.size_bytes = fetch_content_length(&asset.url);
+    }
+    Some(asset)
+}
+
+/// Check GitHub Releases for a newer OxEnv version (falls back to Atom + expanded_assets on API rate limits).
 pub fn check_for_update() -> Result<UpdateInfo> {
     let repo_releases_url = format!("https://github.com/{OXENV_REPO}/releases");
     let api_url = format!("https://api.github.com/repos/{OXENV_REPO}/releases/latest");
@@ -280,6 +352,15 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                 Some((tag, published_at)) => {
                     let latest = tag.trim_start_matches('v').to_string();
                     let update_available = is_newer_version(&latest, CURRENT_VERSION);
+                    let download_asset = if update_available {
+                        fetch_expanded_release_asset(
+                            &tag,
+                            std::env::consts::OS,
+                            std::env::consts::ARCH,
+                        )
+                    } else {
+                        None
+                    };
                     Ok(UpdateInfo {
                         current_version: CURRENT_VERSION.to_string(),
                         latest_version: Some(latest),
@@ -288,7 +369,7 @@ pub fn check_for_update() -> Result<UpdateInfo> {
                         published_at,
                         notes: None,
                         has_published_release: true,
-                        download_asset: None,
+                        download_asset,
                     })
                 }
                 None => Ok(UpdateInfo {
@@ -362,5 +443,26 @@ mod tests {
                 .name,
             "OxEnv_0.1.2_amd64.AppImage"
         );
+    }
+
+    #[test]
+    fn parses_expanded_assets_html_with_sha256() {
+        let win_hash = "e1ab9859aca1f31890030bd4bf99f29f04877098b29a7ce735710f7354fa9b5c";
+        let cli_hash = "1111111111111111111111111111111111111111111111111111111111111111";
+        let html = format!(
+            r#"<ul>
+<li><a href="/radiumCN/oxenv/releases/download/v0.1.5/oxenv-cli-windows-x86_64.zip">cli</a><span>sha256:{cli_hash}</span></li>
+<li><a href="/radiumCN/oxenv/releases/download/v0.1.5/OxEnv_0.1.5_x64-setup.exe">setup</a><span>sha256:{win_hash}</span></li>
+</ul>"#
+        );
+        let rows = parse_expanded_assets_html(&html, OXENV_REPO);
+        assert_eq!(rows.len(), 2);
+        let picked = select_platform_installer(&rows, "windows", "x86_64").unwrap();
+        assert_eq!(picked.name, "OxEnv_0.1.5_x64-setup.exe");
+        assert_eq!(
+            picked.url,
+            "https://github.com/radiumCN/oxenv/releases/download/v0.1.5/OxEnv_0.1.5_x64-setup.exe"
+        );
+        assert_eq!(picked.sha256.as_deref(), Some(win_hash));
     }
 }
