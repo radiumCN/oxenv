@@ -4,7 +4,7 @@ A fast, native, **Rust-powered** local development environment manager inspired 
 
 [English](./README.md) · [简体中文](./README.zh-CN.md)
 
-> **Status**: Early MVP (`v0.1.0`). Contributions, feedback, and architecture discussions are warmly welcome.
+> **Status**: `v0.1.0` released for **Windows (`x86_64`), macOS (`arm64` & `x86_64`), and Linux (`x86_64`)**. Download installers from [GitHub Releases](https://github.com/radiumCN/oxenv/releases/tag/v0.1.0). Contributions and feedback are warmly welcome.
 
 ## Why OxEnv?
 
@@ -20,14 +20,19 @@ Traditional local environment managers often rely on heavy containers (Docker/VM
 ```text
 oxenv/
 ├── crates/
-│   ├── oxenv-core/        # Shared Rust engine (catalog, detection, processes, ports, projects)
-│   └── oxenv-cli/         # `oxenv` command-line tool
+│   ├── oxenv-core/        # Shared Rust engine (catalog, detection, processes, ports, proxy, sysenv, updater)
+│   ├── oxenv-cli/         # `oxenv` command-line tool (JSON output + stdio MCP server)
+│   └── oxenv-helper/      # Least-privilege helper (`hosts-sync`, `cert-install-ca`)
 ├── apps/
-│   └── desktop/           # Tauri 2 + React + Vite + Tailwind CSS desktop app
+│   └── desktop/           # Tauri 2 + React 19 + Vite + Tailwind CSS v4 desktop app
+├── manifest/
+│   └── packages.json      # Unified cross-platform manifest (auto-updated daily with SHA-256 digests)
+├── scripts/
+│   └── update-manifest.mjs
 ├── docs/
 │   ├── architecture.md    # Design principles and crate boundaries
 │   └── roadmap.md         # Milestones from v0.1 to v1.0
-└── .github/               # CI workflows and issue/PR templates
+└── .github/               # CI, Release, and daily manifest update workflows
 ```
 
 ## Quick Start
@@ -82,14 +87,18 @@ npm run dev
 npm run tauri dev
 ```
 
-## Supported Catalog (Detection & Lifecycle)
+## Supported Catalog (24 Built-in Services)
 
 | Category | Entries |
 | --- | --- |
-| Runtimes | Node.js, Bun, Deno, Rust, Go, Python, PHP, Java |
-| Web Servers | Nginx, Caddy |
-| Databases & Cache | PostgreSQL, MySQL, Redis, MongoDB |
+| Runtimes | Node.js, Bun, Deno, Rust, Go, Python, PHP, Java, Ruby, Flutter |
+| Web Servers | Nginx, Apache, Caddy, Tomcat, HTTP Server |
+| Databases | PostgreSQL, MySQL, MariaDB, MongoDB |
+| Cache | Redis, Memcached |
+| Queues | RabbitMQ |
 | Tools | Mailpit, mkcert |
+
+**Cross-platform one-click installs (`manifest/packages.json`)**: `node`, `go`, `python`, `java`, `flutter`, `bun`, `deno`, `caddy`, `postgres`, `mailpit`, and `redis` (Windows), all verified with SHA-256 checksums and optional automatic `PATH` / `*_HOME` updates.
 
 ## Roadmap
 

@@ -63,6 +63,7 @@ export const MESSAGES = {
     services: {
       notDetected: "Not detected on PATH",
       showMissing: "Show missing",
+      searchPlaceholder: "Search services...",
       emptyFiltered: "No installed services in this category.",
       defaultPrefix: (v: string) => `default: ${v}`,
       externalTooltip: "Running externally outside OxEnv",
@@ -202,6 +203,15 @@ export const MESSAGES = {
       cacheDesc:
         "Remove cached release manifests and temporary download archives.",
       cleanCache: "Clean Cache",
+      backupTitle: "Configuration Backup & Restore",
+      backupDesc:
+        "Export or restore sites, projects, enabled services, mirror URL, and user environment variables (excludes running PIDs).",
+      exportBtn: "Export & Copy JSON",
+      importBtn: "Restore from JSON",
+      backupPlaceholder:
+        "Click Export to generate JSON, or paste a backup JSON here to restore...",
+      backupExportedNotice: "Configuration JSON exported and copied to clipboard.",
+      backupImportedNotice: "Configuration backup restored successfully.",
       manifestSaved: "Manifest URL saved.",
       cacheCleaned: (mb: string) => `Cache cleaned (freed ${mb} MB).`,
       languageTitle: "Language",
@@ -297,6 +307,7 @@ export const MESSAGES = {
     services: {
       notDetected: "未在 PATH 中检测到",
       showMissing: "显示未安装",
+      searchPlaceholder: "搜索服务...",
       emptyFiltered: "该分类下暂无已安装的服务。",
       defaultPrefix: (v: string) => `默认版本：${v}`,
       externalTooltip: "由宿主机外部启动，OxEnv 不会直接终止它",
@@ -435,6 +446,15 @@ export const MESSAGES = {
       cacheTitle: "缓存管理",
       cacheDesc: "清理已缓存的远程版本清单与临时下载归档文件。",
       cleanCache: "清理缓存",
+      backupTitle: "配置备份与恢复",
+      backupDesc:
+        "导出或恢复站点、项目、已启用服务、镜像源与用户环境变量（不包含运行中的 PID）。",
+      exportBtn: "导出并复制 JSON",
+      importBtn: "从 JSON 恢复",
+      backupPlaceholder:
+        "点击导出生成备份 JSON，或粘贴已有备份 JSON 后点击恢复...",
+      backupExportedNotice: "已导出配置 JSON 并复制到剪贴板。",
+      backupImportedNotice: "配置备份已成功恢复。",
       manifestSaved: "镜像清单设置已保存。",
       cacheCleaned: (mb: string) => `缓存已清理（释放 ${mb} MB）。`,
       languageTitle: "界面语言",

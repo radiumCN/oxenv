@@ -7,8 +7,9 @@ use std::time::Duration;
 
 use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
-    OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport,
-    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UpdateInfo, UserEnvSnapshot,
+    OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord,
+    ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UpdateInfo,
+    UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -855,6 +856,28 @@ fn open_system_apps_settings() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn export_config_backup() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?
+            .export_backup_json()
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn import_config_backup(raw: String) -> Result<OxEnvBackup, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .import_backup_json(&raw)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn check_for_update() -> Result<UpdateInfo, String> {
     tauri::async_runtime::spawn_blocking(|| {
         oxenv_core::check_for_update().map_err(|e| e.to_string())
@@ -1203,6 +1226,8 @@ pub fn run() {
             open_system_apps_settings,
             open_external_url,
             pick_directory,
+            export_config_backup,
+            import_config_backup,
             check_for_update,
         ])
         .run(tauri::generate_context!())

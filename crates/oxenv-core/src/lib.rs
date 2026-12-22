@@ -889,4 +889,117 @@ impl OxEnvEngine {
         let domains = self.enabled_site_domains()?;
         sync_system_hosts(&domains)
     }
+
+    /// Export non-ephemeral OxEnv configuration as portable JSON (excludes live PIDs).
+    pub fn export_backup_json(&self) -> Result<String> {
+        let state = self.load_state()?;
+        let backup = OxEnvBackup {
+            schema_version: 1,
+            manifest_url: state.manifest_url,
+            auto_write_env: state.auto_write_env,
+            enabled_services: state.enabled_services,
+            sites: state.sites,
+            projects: state.projects,
+            user_env: state.user_env,
+            user_path_entries: state.user_path_entries,
+        };
+        Ok(serde_json::to_string_pretty(&backup)?)
+    }
+
+    /// Validate and restore portable OxEnv configuration JSON without touching running PIDs.
+    pub fn import_backup_json(&self, raw: &str) -> Result<OxEnvBackup> {
+        let backup: OxEnvBackup = serde_json::from_str(raw)?;
+        for site in &backup.sites {
+            normalize_domain(&site.domain)?;
+            validate_upstream(&site.upstream)?;
+        }
+        for (k, v) in &backup.user_env {
+            validate_env_key(k)?;
+            validate_env_value(v)?;
+        }
+        if let Some(url) = backup.manifest_url.as_deref()
+            && !url.trim().is_empty()
+        {
+            validate_download_url(url.trim())?;
+        }
+
+        let mut state = self.load_state()?;
+        state.manifest_url = backup.manifest_url.clone();
+        state.auto_write_env = backup.auto_write_env;
+        state.enabled_services = backup
+            .enabled_services
+            .iter()
+            .filter(|id| find_spec(id).is_some())
+            .cloned()
+            .collect();
+        state.sites = backup.sites.clone();
+        state.projects = backup.projects.clone();
+        state.user_env = backup.user_env.clone();
+        state.user_path_entries = backup.user_path_entries.clone();
+        state.save(&self.paths)?;
+        Ok(backup)
+    }
+}
+
+/// Portable OxEnv configuration snapshot suitable for backup and migration across machines.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct OxEnvBackup {
+    #[serde(default = "default_backup_version")]
+    pub schema_version: u32,
+    #[serde(default)]
+    pub manifest_url: Option<String>,
+    #[serde(default = "default_backup_auto_env")]
+    pub auto_write_env: bool,
+    #[serde(default)]
+    pub enabled_services: Vec<String>,
+    #[serde(default)]
+    pub sites: Vec<SiteRecord>,
+    #[serde(default)]
+    pub projects: Vec<ProjectRecord>,
+    #[serde(default)]
+    pub user_env: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
+    pub user_path_entries: Vec<std::path::PathBuf>,
+}
+
+fn default_backup_version() -> u32 {
+    1
+}
+
+fn default_backup_auto_env() -> bool {
+    true
+}
+
+#[cfg(test)]
+mod backup_tests {
+    use super::*;
+
+    #[test]
+    fn roundtrips_config_backup_and_filters_unknown_services() {
+        let temp = std::env::temp_dir().join(format!("oxenv-bak-{}", uuid::Uuid::new_v4()));
+        let engine = OxEnvEngine {
+            paths: OxEnvPaths::from_root(temp.clone()),
+        };
+        engine.paths.ensure_dirs().expect("dirs");
+        let mut st = OxEnvState {
+            enabled_services: vec!["nginx".into()],
+            manifest_url: Some("https://example.com/manifest.json".into()),
+            ..Default::default()
+        };
+        st.user_env.insert("FOO".into(), "bar".into());
+        st.save(&engine.paths).expect("save");
+
+        let json = engine.export_backup_json().expect("export");
+        assert!(json.contains("nginx"));
+        assert!(!json.contains("managed_processes"));
+
+        // Inject an unknown service id and verify import sanitizes it.
+        let tampered = json.replace("\"nginx\"", "\"nginx\", \"unknown_svc\"");
+        let restored = engine.import_backup_json(&tampered).expect("import");
+        assert_eq!(restored.manifest_url.as_deref(), Some("https://example.com/manifest.json"));
+        let reloaded = engine.load_state().expect("reload");
+        assert_eq!(reloaded.enabled_services, vec!["nginx".to_string()]);
+
+        let _ = std::fs::remove_dir_all(&temp);
+    }
 }

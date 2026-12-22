@@ -119,6 +119,8 @@ export default function App() {
   const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [showMissing, setShowMissing] = useState<boolean>(false);
+  const [serviceQuery, setServiceQuery] = useState<string>("");
+  const [backupJson, setBackupJson] = useState<string>("");
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
@@ -434,14 +436,23 @@ export default function App() {
   }, [tab, selectedLogSvc, liveLogs]);
 
   const filteredServices = useMemo(() => {
+    const q = serviceQuery.trim().toLowerCase();
     return services.filter((s) => {
       if (!showMissing && !s.installed && s.status === "not_installed") {
         return false;
       }
-      if (category === "all") return true;
-      return s.category === category;
+      if (category !== "all" && s.category !== category) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        s.name.toLowerCase().includes(q) ||
+        s.id.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        serviceDesc(s).toLowerCase().includes(q)
+      );
     });
-  }, [services, category, showMissing]);
+  }, [services, category, showMissing, serviceQuery, serviceDesc]);
 
   const daemonServices = useMemo(
     () =>
@@ -955,6 +966,41 @@ export default function App() {
     }
   };
 
+  const handleExportBackup = async () => {
+    if (isBusy("settings:export")) return;
+    setError(null);
+    setNotice(null);
+    await runBusy("settings:export", async () => {
+      try {
+        const raw = await api.exportConfigBackup();
+        setBackupJson(raw);
+        try {
+          await navigator.clipboard.writeText(raw);
+        } catch {
+          // Clipboard optional in headless previews.
+        }
+        setNotice(t.settings.backupExportedNotice);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
+  };
+
+  const handleImportBackup = async () => {
+    if (!backupJson.trim() || isBusy("settings:import")) return;
+    setError(null);
+    setNotice(null);
+    await runBusy("settings:import", async () => {
+      try {
+        await api.importConfigBackup(backupJson);
+        setNotice(t.settings.backupImportedNotice);
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
+  };
+
   const navItems: { id: Tab; icon: typeof Gauge }[] = [
     { id: "overview", icon: Gauge },
     { id: "services", icon: Box },
@@ -1298,7 +1344,13 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    value={serviceQuery}
+                    onChange={(e) => setServiceQuery(e.target.value)}
+                    placeholder={t.services.searchPlaceholder}
+                    className="w-40 rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                  />
                   <label className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
                     <input
                       type="checkbox"
@@ -2523,6 +2575,42 @@ export default function App() {
                       : t.settings.checkUpdateBtn}
                   </button>
                 </div>
+              </section>
+
+              <section className="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-medium">
+                      {t.settings.backupTitle}
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-500">
+                      {t.settings.backupDesc}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => void handleExportBackup()}
+                      disabled={isBusy("settings:export")}
+                      className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-60"
+                    >
+                      {t.settings.exportBtn}
+                    </button>
+                    <button
+                      onClick={() => void handleImportBackup()}
+                      disabled={!backupJson.trim() || isBusy("settings:import")}
+                      className="rounded-md bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                    >
+                      {t.settings.importBtn}
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  value={backupJson}
+                  onChange={(e) => setBackupJson(e.target.value)}
+                  rows={5}
+                  placeholder={t.settings.backupPlaceholder}
+                  className="oxenv-scroll w-full rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] text-zinc-200 outline-none focus:border-orange-500/50"
+                />
               </section>
 
               <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">

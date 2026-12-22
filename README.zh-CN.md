@@ -4,7 +4,7 @@
 
 [English](./README.md) · [简体中文](./README.zh-CN.md)
 
-> **当前状态**：早期 MVP（`v0.1.0`），欢迎提 Issue、PR 与架构讨论。
+> **当前状态**：首个正式版本 **`v0.1.0`** 已发布（支持 **Windows `x86_64`、macOS `arm64` / `x86_64`、Linux `x86_64`**），前往 [GitHub Releases](https://github.com/radiumCN/oxenv/releases/tag/v0.1.0) 下载安装包。欢迎提 Issue、PR 与架构讨论。
 
 ## 为什么做 OxEnv？
 
@@ -20,14 +20,19 @@
 ```text
 oxenv/
 ├── crates/
-│   ├── oxenv-core/        # Rust 核心引擎（服务目录、检测、进程、端口、项目状态）
-│   └── oxenv-cli/         # `oxenv` 命令行工具
+│   ├── oxenv-core/        # Rust 核心引擎（服务目录、检测、进程、端口、反代、环境变量、更新检查）
+│   ├── oxenv-cli/         # `oxenv` 命令行工具（支持 --json 与内置 MCP 服务）
+│   └── oxenv-helper/      # 最小权限提权助手（`hosts-sync`、`cert-install-ca`）
 ├── apps/
-│   └── desktop/           # Tauri 2 + React + Vite + Tailwind CSS 桌面端
+│   └── desktop/           # Tauri 2 + React 19 + Vite + Tailwind CSS v4 桌面端
+├── manifest/
+│   └── packages.json      # 统一跨平台软件源清单（每日自动更新，附 SHA-256 校验）
+├── scripts/
+│   └── update-manifest.mjs
 ├── docs/
 │   ├── architecture.md    # 架构设计与模块边界
 │   └── roadmap.md         # v0.1 到 v1.0 路线图
-└── .github/               # CI 工作流与 Issue/PR 模板
+└── .github/               # CI、跨平台 Release 与每日清单更新工作流
 ```
 
 ## 快速开始
@@ -81,6 +86,19 @@ npm run dev
 # 启动原生 Tauri 2 桌面应用
 npm run tauri dev
 ```
+
+## 内置服务目录（24 项，含官方矢量 Logo）
+
+| 分类 | 服务 |
+| --- | --- |
+| 运行时 | Node.js、Bun、Deno、Rust、Go、Python、PHP、Java、Ruby、Flutter |
+| Web 服务器 | Nginx、Apache、Caddy、Tomcat、HTTP Server |
+| 数据库 | PostgreSQL、MySQL、MariaDB、MongoDB |
+| 缓存 | Redis、Memcached |
+| 消息队列 | RabbitMQ |
+| 工具 | Mailpit、mkcert |
+
+**一键下载安装（统一清单 `manifest/packages.json`）**：`node`、`go`、`python`、`java`、`flutter`、`bun`、`deno`、`caddy`、`postgres`、`mailpit` 及 `redis`（Windows），全部经过 SHA-256 校验，并支持安装时自动写入用户 `PATH` / `*_HOME`。
 
 ## 路线图
 

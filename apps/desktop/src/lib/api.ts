@@ -992,6 +992,33 @@ export const api = {
     return invoke<string | null>("pick_directory");
   },
 
+  async exportConfigBackup(): Promise<string> {
+    if (!isTauriRuntime()) {
+      return JSON.stringify(
+        {
+          schema_version: 1,
+          auto_write_env: true,
+          enabled_services: [],
+          sites: previewSitesState,
+          projects: previewProjects,
+          user_env: previewUserEnvState.vars,
+          user_path_entries: previewUserEnvState.managed_paths,
+        },
+        null,
+        2
+      );
+    }
+    return invoke<string>("export_config_backup");
+  },
+
+  async importConfigBackup(raw: string): Promise<void> {
+    if (!isTauriRuntime()) {
+      JSON.parse(raw);
+      return;
+    }
+    await invoke("import_config_backup", { raw });
+  },
+
   async checkForUpdate(): Promise<UpdateInfo> {
     if (!isTauriRuntime()) {
       return {
