@@ -764,6 +764,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxenv-helper"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "oxenv-core",
+ "serde_json",
+]
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

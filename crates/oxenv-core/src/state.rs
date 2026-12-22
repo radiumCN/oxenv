@@ -46,6 +46,9 @@ pub struct OxEnvState {
     /// Managed local reverse proxy / virtual host sites.
     #[serde(default)]
     pub sites: Vec<SiteRecord>,
+    /// Optional custom/mirror manifest JSON URL (overridden by `OXENV_MANIFEST_URL`).
+    #[serde(default)]
+    pub manifest_url: Option<String>,
 }
 
 impl OxEnvState {

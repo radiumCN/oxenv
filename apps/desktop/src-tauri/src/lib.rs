@@ -6,8 +6,9 @@ use std::sync::{
 use std::time::Duration;
 
 use oxenv_core::{
-    AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus,
-    ProjectRecord, ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord,
+    AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, OxEnvSettings,
+    PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport, ProxyEngine, ProxySyncResult,
+    ResolvedEnv, SiteRecord,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -261,10 +262,56 @@ fn preview_hosts() -> Result<String, String> {
     open_engine()?.preview_hosts().map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn clear_service_logs(service_id: String) -> Result<(), String> {
+    open_engine()?
+        .clear_logs(&service_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_settings() -> Result<OxEnvSettings, String> {
+    open_engine()?.get_settings().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_manifest_url(url: Option<String>) -> Result<OxEnvSettings, String> {
+    open_engine()?
+        .set_manifest_url(url)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn clean_cache() -> Result<u64, String> {
+    open_engine()?.clean_cache().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_project(id_or_name: String) -> Result<ProjectRecord, String> {
+    open_engine()?
+        .remove_project(&id_or_name)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn project_up(path: String) -> Result<ProjectUpReport, String> {
+    open_engine()?
+        .project_up(&PathBuf::from(path))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn project_down(path: String) -> Result<ProjectDownReport, String> {
+    open_engine()?
+        .project_down(&PathBuf::from(path))
+        .map_err(|e| e.to_string())
+}
+
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Open OxEnv", true, None::<&str>)?;
+    let sync_item = MenuItem::with_id(app, "sync_proxy", "Sync Proxy Configs", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+    let menu = Menu::with_items(app, &[&show_item, &sync_item, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
@@ -274,6 +321,11 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.show();
                     let _ = window.set_focus();
+                }
+            }
+            "sync_proxy" => {
+                if let Ok(engine) = open_engine() {
+                    let _ = engine.sync_proxy_configs();
                 }
             }
             "quit" => {
@@ -335,6 +387,13 @@ pub fn run() {
             issue_site_cert,
             sync_proxy_configs,
             preview_hosts,
+            clear_service_logs,
+            get_settings,
+            set_manifest_url,
+            clean_cache,
+            remove_project,
+            project_up,
+            project_down,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");

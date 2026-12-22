@@ -13,6 +13,7 @@ pub mod process;
 pub mod project;
 pub mod proxy;
 pub mod state;
+pub mod template;
 pub mod version;
 
 use std::path::Path;
@@ -43,14 +44,15 @@ pub use hosts::{
 };
 pub use manifest::{
     AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
-    fetch_available_releases, fetch_checksum_from_url, fetch_custom_manifest,
-    fetch_github_asset_sha256, fetch_node_sha256, parse_shasums256, validate_download_url,
+    fetch_available_releases, fetch_available_releases_with_url, fetch_checksum_from_url,
+    fetch_custom_manifest, fetch_github_asset_sha256, fetch_node_sha256, parse_shasums256,
+    validate_download_url,
 };
 pub use mcp::{MCP_PROTOCOL_VERSION, handle_mcp_message, mcp_tool_definitions, run_mcp_stdio};
 pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
 pub use process::{
-    is_pid_alive, prune_stale_processes, start_managed_process, stop_managed_process,
-    tail_service_logs, wait_until_ready,
+    clear_service_logs, is_pid_alive, prune_stale_processes, start_managed_process,
+    stop_managed_process, tail_service_logs, wait_until_ready,
 };
 pub use project::{
     DiscoveredProject, PROJECT_CONFIG_FILE, ProjectConfig, ProxyConfig, find_project_config,
@@ -61,6 +63,7 @@ pub use proxy::{
     render_caddyfile, render_nginx_conf, sync_proxy_configs, validate_upstream,
 };
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
+pub use template::{ServiceLaunchPlan, prepare_service_launch, render_base_nginx_conf};
 pub use version::{
     InstalledVersion, detect_bin_dir, list_all_installed_versions, list_installed_versions,
     match_version, validate_version_name,
@@ -81,6 +84,33 @@ pub struct HostSummary {
     pub managed_running_count: usize,
     pub project_count: usize,
     pub installed_version_count: usize,
+}
+
+/// Persisted settings exposed to CLI and desktop `Settings` panel.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OxEnvSettings {
+    pub oxenv_home: String,
+    pub manifest_url: Option<String>,
+}
+
+/// Result returned by `oxenv up`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectUpReport {
+    pub project_name: String,
+    pub config_path: std::path::PathBuf,
+    pub started_services: Vec<String>,
+    pub already_running: Vec<String>,
+    pub skipped_services: Vec<String>,
+    pub registered_site: Option<String>,
+}
+
+/// Result returned by `oxenv down`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProjectDownReport {
+    pub project_name: String,
+    pub config_path: std::path::PathBuf,
+    pub stopped_services: Vec<String>,
+    pub skipped_services: Vec<String>,
 }
 
 /// High-level facade combining paths, state, catalog detection, versions, and process control.
@@ -173,8 +203,14 @@ impl OxEnvEngine {
         limit: usize,
         use_cache: bool,
     ) -> Result<Vec<AvailableRelease>> {
+        let state = self.load_state()?;
         let platform = current_platform();
-        let entries = fetch_available_releases(&self.paths, service_id, use_cache)?;
+        let entries = fetch_available_releases_with_url(
+            &self.paths,
+            service_id,
+            state.manifest_url.as_deref(),
+            use_cache,
+        )?;
         let installed_all = self.list_versions(service_id)?;
 
         let mut results = Vec::new();
@@ -214,8 +250,14 @@ impl OxEnvEngine {
     where
         F: FnMut(InstallProgress),
     {
+        let state = self.load_state()?;
         let platform = current_platform();
-        let entries = fetch_available_releases(&self.paths, Some(service_id), use_cache)?;
+        let entries = fetch_available_releases_with_url(
+            &self.paths,
+            Some(service_id),
+            state.manifest_url.as_deref(),
+            use_cache,
+        )?;
         let req = requested_version.trim().trim_start_matches('v');
         let prefix_dot = format!("{req}.");
 
@@ -251,7 +293,7 @@ impl OxEnvEngine {
                 .ok_or_else(|| OxEnvError::InvalidPath(asset.url.clone()))?;
             asset.sha256 = match service_id {
                 "node" => fetch_node_sha256(&matched.version, filename)?,
-                "caddy" | "mailpit" => {
+                "caddy" | "mailpit" | "mkcert" => {
                     fetch_github_asset_sha256(service_id, &matched.version, filename)?
                 }
                 _ => String::new(),
@@ -311,15 +353,38 @@ impl OxEnvEngine {
     ) -> Result<ManagedProcessRecord> {
         let spec =
             find_spec(service_id).ok_or_else(|| OxEnvError::UnknownService(service_id.into()))?;
-        let command = match custom_command {
-            Some(cmd) => cmd,
-            None => detector::find_binary(spec.binaries)
-                .ok_or_else(|| OxEnvError::ServiceNotInstalled(service_id.into()))?
-                .display()
-                .to_string(),
-        };
         let mut state = self.load_state()?;
-        let record = start_managed_process(&self.paths, &mut state, service_id, &command, &args)?;
+
+        let (command, launch_args) = match custom_command {
+            Some(cmd) => (cmd, args),
+            None => {
+                // Prefer OxEnv-installed default version under OXENV_HOME/apps before system PATH.
+                let managed_bin = state.default_versions.get(service_id).and_then(|ver| {
+                    let bin_dir = detect_bin_dir(&self.paths.service_version_dir(service_id, ver));
+                    spec.binaries.iter().find_map(|name| {
+                        let candidate = if cfg!(windows) && !name.ends_with(".exe") {
+                            bin_dir.join(format!("{name}.exe"))
+                        } else {
+                            bin_dir.join(name)
+                        };
+                        candidate.is_file().then_some(candidate)
+                    })
+                });
+                let cmd_path = managed_bin
+                    .or_else(|| detector::find_binary(spec.binaries))
+                    .ok_or_else(|| OxEnvError::ServiceNotInstalled(service_id.into()))?;
+
+                let effective_args = if args.is_empty() {
+                    prepare_service_launch(&self.paths, service_id, &state.sites)?.args
+                } else {
+                    args
+                };
+                (cmd_path.display().to_string(), effective_args)
+            }
+        };
+
+        let record =
+            start_managed_process(&self.paths, &mut state, service_id, &command, &launch_args)?;
         let ready = wait_until_ready(record.pid, spec.default_port, Duration::from_millis(400));
         if !ready && !is_pid_alive(record.pid) {
             let tail = tail_service_logs(&self.paths, service_id, 10)
@@ -332,6 +397,105 @@ impl OxEnvEngine {
             )));
         }
         Ok(record)
+    }
+
+    pub fn clear_logs(&self, service_id: &str) -> Result<()> {
+        clear_service_logs(&self.paths, service_id)
+    }
+
+    pub fn get_settings(&self) -> Result<OxEnvSettings> {
+        let state = self.load_state()?;
+        Ok(OxEnvSettings {
+            oxenv_home: self.paths.root().display().to_string(),
+            manifest_url: state.manifest_url,
+        })
+    }
+
+    pub fn set_manifest_url(&self, url: Option<String>) -> Result<OxEnvSettings> {
+        let normalized = url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty());
+        if let Some(ref u) = normalized {
+            validate_download_url(u)?;
+        }
+        let mut state = self.load_state()?;
+        state.manifest_url = normalized.clone();
+        state.save(&self.paths)?;
+        Ok(OxEnvSettings {
+            oxenv_home: self.paths.root().display().to_string(),
+            manifest_url: normalized,
+        })
+    }
+
+    /// Bring up all services and reverse proxy mappings declared in the nearest `.oxenv.toml`.
+    pub fn project_up(&self, start_dir: &Path) -> Result<ProjectUpReport> {
+        let discovered = find_project_config(start_dir)?
+            .ok_or_else(|| OxEnvError::ProjectConfigNotFound(start_dir.display().to_string()))?;
+
+        let mut started_services = Vec::new();
+        let mut already_running = Vec::new();
+        let mut skipped_services = Vec::new();
+
+        for service_id in &discovered.config.services {
+            let Some(spec) = find_spec(service_id) else {
+                skipped_services.push(format!("{service_id} (unknown)"));
+                continue;
+            };
+            let state = self.load_state()?;
+            let managed = state.managed_processes.contains_key(service_id);
+            let port_busy = spec.default_port.is_some_and(is_port_listening);
+            if managed || port_busy {
+                already_running.push(service_id.clone());
+                continue;
+            }
+            match self.start_service(service_id, None, Vec::new()) {
+                Ok(_) => started_services.push(service_id.clone()),
+                Err(err) => skipped_services.push(format!("{service_id} ({err})")),
+            }
+        }
+
+        let mut registered_site = None;
+        if let (Some(domain), Some(proxy)) = (
+            discovered.config.domain.clone(),
+            discovered.config.proxy.clone(),
+        ) {
+            let eng = ProxyEngine::parse(&proxy.engine)?;
+            let site = self.add_site(domain, proxy.upstream, eng, discovered.config.tls)?;
+            let _ = self.sync_proxy_configs()?;
+            registered_site = Some(site.domain);
+        }
+
+        Ok(ProjectUpReport {
+            project_name: discovered.config.name,
+            config_path: discovered.config_path,
+            started_services,
+            already_running,
+            skipped_services,
+            registered_site,
+        })
+    }
+
+    /// Stop OxEnv-managed services declared in the nearest `.oxenv.toml` (never kills external services).
+    pub fn project_down(&self, start_dir: &Path) -> Result<ProjectDownReport> {
+        let discovered = find_project_config(start_dir)?
+            .ok_or_else(|| OxEnvError::ProjectConfigNotFound(start_dir.display().to_string()))?;
+
+        let mut stopped_services = Vec::new();
+        let mut skipped_services = Vec::new();
+        for service_id in &discovered.config.services {
+            match self.stop_service(service_id) {
+                Ok(_) => stopped_services.push(service_id.clone()),
+                Err(OxEnvError::ServiceNotRunning(_)) => {
+                    skipped_services.push(format!("{service_id} (not managed)"))
+                }
+                Err(err) => skipped_services.push(format!("{service_id} ({err})")),
+            }
+        }
+
+        Ok(ProjectDownReport {
+            project_name: discovered.config.name,
+            config_path: discovered.config_path,
+            stopped_services,
+            skipped_services,
+        })
     }
 
     pub fn stop_service(&self, service_id: &str) -> Result<u32> {

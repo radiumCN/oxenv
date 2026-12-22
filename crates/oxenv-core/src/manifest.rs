@@ -80,16 +80,33 @@ pub fn current_platform() -> &'static str {
     }
 }
 
-/// Fetch installable releases for a service (supports `"node"`, `"go"`, or custom `OXENV_MANIFEST_URL`).
+/// Fetch installable releases for a service (supports `"node"`, `"go"`, `"caddy"`, `"mailpit"`, `"mkcert"`, or custom URL).
 pub fn fetch_available_releases(
     paths: &OxEnvPaths,
     service_filter: Option<&str>,
     use_cache: bool,
 ) -> Result<Vec<ManifestEntry>> {
-    if let Ok(custom_url) = std::env::var("OXENV_MANIFEST_URL")
-        && !custom_url.trim().is_empty()
-    {
-        let manifest = fetch_custom_manifest(paths, custom_url.trim(), use_cache)?;
+    fetch_available_releases_with_url(paths, service_filter, None, use_cache)
+}
+
+/// Same as `fetch_available_releases`, but accepts a persisted custom/mirror manifest URL.
+pub fn fetch_available_releases_with_url(
+    paths: &OxEnvPaths,
+    service_filter: Option<&str>,
+    configured_url: Option<&str>,
+    use_cache: bool,
+) -> Result<Vec<ManifestEntry>> {
+    let custom_url = std::env::var("OXENV_MANIFEST_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            configured_url
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        });
+    if let Some(url) = custom_url {
+        let manifest = fetch_custom_manifest(paths, url.trim(), use_cache)?;
         let entries = manifest
             .packages
             .into_iter()
@@ -116,6 +133,7 @@ pub fn fetch_available_releases(
             "checksums.txt",
             use_cache,
         )?),
+        Some("mkcert") => out.extend(fetch_mkcert_releases(paths, use_cache)?),
         Some(other) => {
             return Err(OxEnvError::ReleaseNotFound {
                 service: other.to_string(),
@@ -500,6 +518,75 @@ fn parse_github_release_rows(
     entries
 }
 
+fn fetch_mkcert_releases(paths: &OxEnvPaths, use_cache: bool) -> Result<Vec<ManifestEntry>> {
+    let cache_path = paths.manifests_dir.join("gh-mkcert.json");
+    let url = "https://api.github.com/repos/FiloSottile/mkcert/releases?per_page=8";
+    let body = fetch_cached_text(&cache_path, url, use_cache)?;
+    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
+    let mut entries = Vec::new();
+    for row in rows {
+        if row.draft || row.prerelease {
+            continue;
+        }
+        let ver = row.tag_name.trim_start_matches('v').to_string();
+        let mut assets = BTreeMap::new();
+        for asset in row.assets {
+            let lower = asset.name.to_ascii_lowercase();
+            let os = if lower.contains("windows") {
+                "windows"
+            } else if lower.contains("darwin") {
+                "darwin"
+            } else if lower.contains("linux") {
+                "linux"
+            } else {
+                continue;
+            };
+            let arch = if lower.contains("arm64") {
+                "aarch64"
+            } else if lower.contains("amd64") {
+                "x86_64"
+            } else {
+                continue;
+            };
+            let plat = match (os, arch) {
+                ("windows", "x86_64") => "windows-x86_64",
+                ("windows", "aarch64") => "windows-aarch64",
+                ("darwin", "x86_64") => "darwin-x86_64",
+                ("darwin", "aarch64") => "darwin-aarch64",
+                ("linux", "x86_64") => "linux-x86_64",
+                ("linux", "aarch64") => "linux-aarch64",
+                _ => continue,
+            };
+            let sha256 = asset
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .map(|h| h.to_ascii_lowercase())
+                .unwrap_or_default();
+            assets
+                .entry(plat.to_string())
+                .or_insert_with(|| PackageAsset {
+                    url: asset.browser_download_url,
+                    sha256,
+                    archive_type: Some("raw".into()),
+                    strip_components: 0,
+                });
+        }
+        if !assets.is_empty() {
+            entries.push(ManifestEntry {
+                service_id: "mkcert".into(),
+                version: ver,
+                lts: false,
+                released_at: row
+                    .published_at
+                    .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
+                assets,
+            });
+        }
+    }
+    Ok(entries)
+}
+
 /// Resolve SHA-256 digest for a GitHub-hosted release asset via its companion checksum file.
 pub fn fetch_github_asset_sha256(
     service_id: &str,
@@ -509,6 +596,7 @@ pub fn fetch_github_asset_sha256(
     let (repo, suffix) = match service_id {
         "caddy" => ("caddyserver/caddy", "checksums.txt"),
         "mailpit" => ("axllent/mailpit", "checksums.txt"),
+        "mkcert" => ("FiloSottile/mkcert", "checksums.txt"),
         _ => {
             return Err(OxEnvError::ReleaseNotFound {
                 service: service_id.to_string(),

@@ -133,3 +133,24 @@ export interface ProxySyncResult {
   caddyfile_preview: string;
   nginx_preview: string;
 }
+
+export interface OxEnvSettings {
+  oxenv_home: string;
+  manifest_url: string | null;
+}
+
+export interface ProjectUpReport {
+  project_name: string;
+  config_path: string;
+  started_services: string[];
+  already_running: string[];
+  skipped_services: string[];
+  registered_site: string | null;
+}
+
+export interface ProjectDownReport {
+  project_name: string;
+  config_path: string;
+  stopped_services: string[];
+  skipped_services: string[];
+}

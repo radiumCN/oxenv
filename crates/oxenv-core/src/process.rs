@@ -221,3 +221,16 @@ pub fn tail_service_logs(
     }
     Ok(lines)
 }
+
+/// Truncate a service log file cleanly (no-op if the file does not exist).
+pub fn clear_service_logs(paths: &OxEnvPaths, service_id: &str) -> Result<()> {
+    let log_path = paths.log_file(service_id);
+    if !log_path.exists() {
+        return Ok(());
+    }
+    std::fs::write(&log_path, "").map_err(|source| OxEnvError::Io {
+        path: log_path.display().to_string(),
+        source,
+    })?;
+    Ok(())
+}

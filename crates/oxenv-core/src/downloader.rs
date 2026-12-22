@@ -128,6 +128,7 @@ where
     }
 
     let ext = resolve_archive_ext(asset);
+    let is_raw = ext == "raw";
     let archive_path = paths
         .downloads_dir
         .join(format!("{service_id}-{version}.{ext}"));
@@ -185,9 +186,41 @@ where
     let staging_dir = service_apps.join(format!(".staging-{version}-{}", Uuid::new_v4()));
 
     let extract_res = (|| -> Result<()> {
-        extract_archive_safe(&archive_path, &staging_dir)?;
-        for _ in 0..asset.strip_components {
-            flatten_single_root(&staging_dir)?;
+        if is_raw {
+            fs::create_dir_all(&staging_dir).map_err(|source| OxEnvError::Io {
+                path: staging_dir.display().to_string(),
+                source,
+            })?;
+            let bin_name = if cfg!(windows) {
+                format!("{service_id}.exe")
+            } else {
+                service_id.to_string()
+            };
+            let dest_bin = staging_dir.join(bin_name);
+            fs::copy(&archive_path, &dest_bin).map_err(|source| OxEnvError::Io {
+                path: dest_bin.display().to_string(),
+                source,
+            })?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mut perms = fs::metadata(&dest_bin)
+                    .map_err(|source| OxEnvError::Io {
+                        path: dest_bin.display().to_string(),
+                        source,
+                    })?
+                    .permissions();
+                perms.set_mode(0o755);
+                fs::set_permissions(&dest_bin, perms).map_err(|source| OxEnvError::Io {
+                    path: dest_bin.display().to_string(),
+                    source,
+                })?;
+            }
+        } else {
+            extract_archive_safe(&archive_path, &staging_dir)?;
+            for _ in 0..asset.strip_components {
+                flatten_single_root(&staging_dir)?;
+            }
         }
         fs::rename(&staging_dir, &target_dir).map_err(|source| OxEnvError::Io {
             path: target_dir.display().to_string(),

@@ -1,0 +1,19 @@
+[package]
+name = "oxenv-helper"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Least-privilege helper binary for scoped OxEnv elevated operations."
+
+[[bin]]
+name = "oxenv-helper"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+oxenv-core = { path = "../oxenv-core" }
+serde_json.workspace = true

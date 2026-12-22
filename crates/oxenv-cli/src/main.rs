@@ -94,11 +94,28 @@ enum Commands {
     Stop { service: String },
     /// Restart a managed background service
     Restart { service: String },
-    /// Show recent log lines for a managed service
+    /// Show recent log lines for a managed service (or clear them with --clear)
     Logs {
         service: String,
         #[arg(short = 'n', long, default_value_t = 50)]
         lines: usize,
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Start project services and sync proxy mapping declared in .oxenv.toml
+    Up {
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+    },
+    /// Stop OxEnv-managed services declared in .oxenv.toml
+    Down {
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+    },
+    /// View or update OxEnv settings (e.g. mirror manifest URL)
+    Config {
+        #[command(subcommand)]
+        action: ConfigAction,
     },
     /// Manage isolated project workspaces (.oxenv.toml)
     Project {
@@ -150,6 +167,14 @@ enum HostsAction {
     Preview,
     /// Write the managed OxEnv block to the system hosts file
     Sync,
+}
+
+#[derive(Debug, Subcommand)]
+enum ConfigAction {
+    /// Show current OxEnv configuration
+    Get,
+    /// Set or clear custom/mirror manifest JSON URL
+    SetManifestUrl { url: Option<String> },
 }
 
 #[derive(Debug, Subcommand)]
@@ -532,18 +557,115 @@ fn main() -> Result<()> {
                 );
             }
         }
-        Commands::Logs { service, lines } => {
-            let entries = engine.service_logs(&service, lines)?;
-            if cli.json {
-                println!("{}", serde_json::to_string_pretty(&entries)?);
-            } else if entries.is_empty() {
-                println!("No logs found for '{service}'.");
+        Commands::Logs {
+            service,
+            lines,
+            clear,
+        } => {
+            if clear {
+                engine.clear_logs(&service)?;
+                if cli.json {
+                    println!(
+                        "{}",
+                        serde_json::json!({ "service": service, "cleared": true })
+                    );
+                } else {
+                    println!("Cleared logs for '{service}'.");
+                }
             } else {
-                for line in entries {
-                    println!("{line}");
+                let entries = engine.service_logs(&service, lines)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&entries)?);
+                } else if entries.is_empty() {
+                    println!("No logs found for '{service}'.");
+                } else {
+                    for line in entries {
+                        println!("{line}");
+                    }
                 }
             }
         }
+        Commands::Up { dir } => {
+            let abs_dir = if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir()?.join(dir)
+            };
+            let report = engine.project_up(&abs_dir)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Project '{}' up ({})",
+                    report.project_name,
+                    report.config_path.display()
+                );
+                if !report.started_services.is_empty() {
+                    println!("  Started : {}", report.started_services.join(", "));
+                }
+                if !report.already_running.is_empty() {
+                    println!("  Running : {}", report.already_running.join(", "));
+                }
+                if !report.skipped_services.is_empty() {
+                    println!("  Skipped : {}", report.skipped_services.join(", "));
+                }
+                if let Some(site) = report.registered_site {
+                    println!("  Site    : {site} (proxy synced)");
+                }
+            }
+        }
+        Commands::Down { dir } => {
+            let abs_dir = if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir()?.join(dir)
+            };
+            let report = engine.project_down(&abs_dir)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!(
+                    "Project '{}' down ({})",
+                    report.project_name,
+                    report.config_path.display()
+                );
+                if !report.stopped_services.is_empty() {
+                    println!("  Stopped : {}", report.stopped_services.join(", "));
+                }
+                if !report.skipped_services.is_empty() {
+                    println!("  Skipped : {}", report.skipped_services.join(", "));
+                }
+            }
+        }
+        Commands::Config { action } => match action {
+            ConfigAction::Get => {
+                let settings = engine.get_settings()?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&settings)?);
+                } else {
+                    println!("OXENV_HOME   : {}", settings.oxenv_home);
+                    println!(
+                        "Manifest URL : {}",
+                        settings
+                            .manifest_url
+                            .unwrap_or_else(|| "(official default)".into())
+                    );
+                }
+            }
+            ConfigAction::SetManifestUrl { url } => {
+                let settings = engine.set_manifest_url(url)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&settings)?);
+                } else {
+                    println!(
+                        "Updated Manifest URL -> {}",
+                        settings
+                            .manifest_url
+                            .unwrap_or_else(|| "(official default)".into())
+                    );
+                }
+            }
+        },
         Commands::Project { action } => match action {
             ProjectAction::Init { path, name } => {
                 let (record, cfg_path) = engine.init_project(&path, name)?;

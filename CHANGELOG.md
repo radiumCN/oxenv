@@ -26,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Built-in GitHub Releases manifest support for **Caddy** (`caddyserver/caddy`) and **Mailpit** (`axllent/mailpit`) with SHA-256 digest / companion checksum verification.
 - Desktop system tray (`Open OxEnv` / `Quit` / left-click restore) via Tauri `tray-icon`.
 - Real-time log streaming over Tauri events (`oxenv://log-lines`) with a `Live stream` toggle in the `Logs` tab.
+- Daemon default launch templates (`oxenv-core::template`) for Caddy, Nginx, Redis, Mailpit, and PostgreSQL, preferring OxEnv-installed default versions under `OXENV_HOME/apps`.
+- Project orchestration commands (`oxenv up` / `oxenv down`) and persisted mirror manifest configuration (`oxenv config get` / `set-manifest-url`), plus `oxenv logs --clear`.
+- Built-in `mkcert` raw single-binary installer support (`archive_type = "raw"`).
+- Least-privilege `oxenv-helper` crate exposing allowlisted `hosts-sync` and `cert-install-ca` actions.
+- Cross-platform desktop installer job (`build-desktop` via `tauri-apps/tauri-action`) in `.github/workflows/release.yml`.
+- Desktop UI `Settings` tab (mirror URL, cache cleanup), EN/中文 language switcher, `mkcert` release button, project `Up`/`Down`/`Remove`, `Clear Logs`, and tray `Sync Proxy Configs` action.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

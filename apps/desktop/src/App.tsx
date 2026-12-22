@@ -11,9 +11,11 @@ import {
   RefreshCw,
   RotateCw,
   ScrollText,
+  Settings,
   ShieldCheck,
   Square,
   Terminal,
+  Trash2,
 } from "lucide-react";
 import { api } from "./lib/api";
 import type {
@@ -22,6 +24,7 @@ import type {
   HostSummary,
   InstalledVersion,
   InstallProgress,
+  OxEnvSettings,
   PortStatus,
   ProcessOrigin,
   ProjectRecord,
@@ -40,7 +43,33 @@ type Tab =
   | "sites"
   | "projects"
   | "ports"
-  | "logs";
+  | "logs"
+  | "settings";
+
+type Locale = "en" | "zh";
+
+const NAV_LABELS: Record<Locale, Record<Tab, string>> = {
+  en: {
+    overview: "Overview",
+    services: "Services",
+    versions: "Versions",
+    sites: "Sites",
+    projects: "Projects",
+    ports: "Ports",
+    logs: "Logs",
+    settings: "Settings",
+  },
+  zh: {
+    overview: "概览",
+    services: "服务",
+    versions: "版本",
+    sites: "站点",
+    projects: "项目",
+    ports: "端口",
+    logs: "日志",
+    settings: "设置",
+  },
+};
 
 const CATEGORY_LABELS: Record<ServiceCategory | "all", string> = {
   all: "All",
@@ -97,17 +126,21 @@ function OriginBadge({ origin }: { origin: ProcessOrigin }) {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
+  const [locale, setLocale] = useState<Locale>("en");
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
   const [releaseService, setReleaseService] = useState<
-    "node" | "go" | "caddy" | "mailpit"
+    "node" | "go" | "caddy" | "mailpit" | "mkcert"
   >("node");
   const [ltsOnly, setLtsOnly] = useState<boolean>(true);
   const [liveLogs, setLiveLogs] = useState<boolean>(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
+  const [settings, setSettings] = useState<OxEnvSettings | null>(null);
+  const [manifestInput, setManifestInput] = useState<string>("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [sites, setSites] = useState<SiteRecord[]>([]);
@@ -129,7 +162,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, vers, prts, projs, env, stList] = await Promise.all([
+      const [sum, svcs, vers, prts, projs, env, stList, cfg] = await Promise.all([
         api.getHostSummary(),
         api.listServices(),
         api.listVersions(),
@@ -137,6 +170,7 @@ export default function App() {
         api.listProjects(),
         api.resolveCurrentEnv(),
         api.listSites(),
+        api.getSettings(),
       ]);
       setSummary(sum);
       setServices(svcs);
@@ -145,6 +179,8 @@ export default function App() {
       setProjects(projs);
       setCurrentEnv(env);
       setSites(stList);
+      setSettings(cfg);
+      setManifestInput(cfg.manifest_url ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -366,14 +402,90 @@ export default function App() {
     }
   };
 
-  const navItems: { id: Tab; label: string; icon: typeof Gauge }[] = [
-    { id: "overview", label: "Overview", icon: Gauge },
-    { id: "services", label: "Services", icon: Box },
-    { id: "versions", label: "Versions", icon: Layers },
-    { id: "sites", label: "Sites", icon: Globe },
-    { id: "projects", label: "Projects", icon: FolderKanban },
-    { id: "ports", label: "Ports", icon: Network },
-    { id: "logs", label: "Logs", icon: ScrollText },
+  const handleSaveManifestUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await api.setManifestUrl(manifestInput.trim() || null);
+      setSettings(updated);
+      setNotice(locale === "zh" ? "镜像清单设置已保存。" : "Manifest URL saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleCleanCache = async () => {
+    setError(null);
+    setNotice(null);
+    try {
+      const freed = await api.cleanCache();
+      const mb = (freed / (1024 * 1024)).toFixed(2);
+      setNotice(
+        locale === "zh"
+          ? `缓存已清理（释放 ${mb} MB）。`
+          : `Cache cleaned (freed ${mb} MB).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleProjectUp = async (p: ProjectRecord) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const rep = await api.projectUp(p.path);
+      setNotice(
+        `Project ${rep.project_name}: started ${rep.started_services.length}, running ${rep.already_running.length}`
+      );
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleProjectDown = async (p: ProjectRecord) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const rep = await api.projectDown(p.path);
+      setNotice(`Project ${rep.project_name}: stopped ${rep.stopped_services.length}`);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRemoveProject = async (p: ProjectRecord) => {
+    setError(null);
+    try {
+      await api.removeProject(p.id);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleClearLogs = async () => {
+    setError(null);
+    try {
+      await api.clearServiceLogs(selectedLogSvc);
+      setLogs([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const navItems: { id: Tab; icon: typeof Gauge }[] = [
+    { id: "overview", icon: Gauge },
+    { id: "services", icon: Box },
+    { id: "versions", icon: Layers },
+    { id: "sites", icon: Globe },
+    { id: "projects", icon: FolderKanban },
+    { id: "ports", icon: Network },
+    { id: "logs", icon: ScrollText },
+    { id: "settings", icon: Settings },
   ];
 
   return (
@@ -390,7 +502,7 @@ export default function App() {
         </div>
 
         <nav className="flex flex-1 flex-col gap-1">
-          {navItems.map(({ id, label, icon: Icon }) => {
+          {navItems.map(({ id, icon: Icon }) => {
             const active = tab === id;
             return (
               <button
@@ -403,7 +515,7 @@ export default function App() {
                 }`}
               >
                 <Icon className="h-4 w-4" />
-                {label}
+                {NAV_LABELS[locale][id]}
               </button>
             );
           })}
@@ -423,8 +535,8 @@ export default function App() {
       <main className="flex flex-1 flex-col overflow-hidden">
         <header className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
           <div>
-            <h1 className="text-lg font-semibold tracking-tight capitalize">
-              {tab}
+            <h1 className="text-lg font-semibold tracking-tight">
+              {NAV_LABELS[locale][tab]}
             </h1>
             <p className="text-xs text-zinc-400">
               {summary
@@ -432,20 +544,33 @@ export default function App() {
                 : "Inspecting local host..."}
             </p>
           </div>
-          <button
-            onClick={() => void refreshAll()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setLocale((l) => (l === "en" ? "zh" : "en"))}
+              className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
+            >
+              {locale === "en" ? "中文" : "EN"}
+            </button>
+            <button
+              onClick={() => void refreshAll()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-800 disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              {locale === "zh" ? "刷新" : "Refresh"}
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto p-6">
           {error && (
             <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
               {error}
+            </div>
+          )}
+          {notice && (
+            <div className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+              {notice}
             </div>
           )}
 
@@ -756,7 +881,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
                   <div className="text-sm font-medium">Available Releases</div>
                   <div className="flex items-center gap-2 text-xs">
-                    {(["node", "go", "caddy", "mailpit"] as const).map((svc) => (
+                    {(["node", "go", "caddy", "mailpit", "mkcert"] as const).map((svc) => (
                       <button
                         key={svc}
                         onClick={() => setReleaseService(svc)}
@@ -772,7 +897,9 @@ export default function App() {
                             ? "Go"
                             : svc === "caddy"
                               ? "Caddy"
-                              : "Mailpit"}
+                              : svc === "mailpit"
+                                ? "Mailpit"
+                                : "mkcert"}
                       </button>
                     ))}
                     {releaseService === "node" && (
@@ -1000,7 +1127,7 @@ export default function App() {
                   projects.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between px-4 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                     >
                       <div>
                         <div className="text-sm font-medium">{p.name}</div>
@@ -1008,12 +1135,35 @@ export default function App() {
                           {p.path}
                         </div>
                       </div>
-                      <div className="text-right">
-                        <div className="font-mono text-xs text-orange-300">
-                          {p.domain ?? "-"}
+                      <div className="flex items-center gap-3">
+                        <div className="text-right">
+                          <div className="font-mono text-xs text-orange-300">
+                            {p.domain ?? "-"}
+                          </div>
+                          <div className="text-[11px] text-zinc-500">
+                            TLS: {p.tls ? "enabled" : "off"}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-zinc-500">
-                          TLS: {p.tls ? "enabled" : "off"}
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => void handleProjectUp(p)}
+                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-100 hover:bg-zinc-700"
+                          >
+                            Up
+                          </button>
+                          <button
+                            onClick={() => void handleProjectDown(p)}
+                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-100 hover:bg-zinc-700"
+                          >
+                            Down
+                          </button>
+                          <button
+                            onClick={() => void handleRemoveProject(p)}
+                            title="Unregister project"
+                            className="rounded-md border border-zinc-800 p-1.5 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
                     </div>
@@ -1091,12 +1241,80 @@ export default function App() {
                   />
                   Live stream
                 </label>
+                <button
+                  onClick={() => void handleClearLogs()}
+                  className="ml-auto rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                >
+                  Clear Logs
+                </button>
               </div>
               <pre className="min-h-64 overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
                 {logs.length > 0
                   ? logs.join("\n")
                   : `No logs recorded for '${selectedLogSvc}'.`}
               </pre>
+            </div>
+          )}
+
+          {tab === "settings" && (
+            <div className="space-y-6">
+              <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div className="text-sm font-medium">
+                  {locale === "zh" ? "数据目录" : "Data Directory"}
+                </div>
+                <div className="mt-2 font-mono text-xs text-zinc-400">
+                  {settings?.oxenv_home ?? summary?.oxenv_home ?? "-"}
+                </div>
+              </section>
+
+              <form
+                onSubmit={handleSaveManifestUrl}
+                className="space-y-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
+              >
+                <div className="text-sm font-medium">
+                  {locale === "zh"
+                    ? "自定义 / 镜像清单 URL"
+                    : "Custom / Mirror Manifest URL"}
+                </div>
+                <p className="text-xs text-zinc-500">
+                  {locale === "zh"
+                    ? "留空则使用官方默认源（Node.js / Go / Caddy / Mailpit / mkcert）。环境变量 OXENV_MANIFEST_URL 优先级更高。"
+                    : "Leave empty to use official defaults (Node.js / Go / Caddy / Mailpit / mkcert). OXENV_MANIFEST_URL takes precedence."}
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    value={manifestInput}
+                    onChange={(e) => setManifestInput(e.target.value)}
+                    placeholder="https://mirror.example.com/oxenv-manifest.json"
+                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+                  >
+                    {locale === "zh" ? "保存" : "Save"}
+                  </button>
+                </div>
+              </form>
+
+              <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div>
+                  <div className="text-sm font-medium">
+                    {locale === "zh" ? "缓存管理" : "Cache Management"}
+                  </div>
+                  <div className="mt-1 text-xs text-zinc-500">
+                    {locale === "zh"
+                      ? "清理已缓存的远程清单与临时下载文件。"
+                      : "Remove cached release manifests and temporary download archives."}
+                  </div>
+                </div>
+                <button
+                  onClick={() => void handleCleanCache()}
+                  className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                >
+                  {locale === "zh" ? "清理缓存" : "Clean Cache"}
+                </button>
+              </section>
             </div>
           )}
         </div>

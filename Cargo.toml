@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/oxenv-core",
     "crates/oxenv-cli",
+    "crates/oxenv-helper",
 ]
 exclude = [
     "apps/desktop/src-tauri",

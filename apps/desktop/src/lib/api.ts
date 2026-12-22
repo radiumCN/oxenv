@@ -6,8 +6,11 @@ import type {
   HostSummary,
   InstalledVersion,
   InstallProgress,
+  OxEnvSettings,
   PortStatus,
+  ProjectDownReport,
   ProjectRecord,
+  ProjectUpReport,
   ProxyEngine,
   ProxySyncResult,
   ResolvedEnv,
@@ -472,5 +475,66 @@ export const api = {
       return "# BEGIN OXENV MANAGED\n127.0.0.1 example-api.test\n# END OXENV MANAGED\n";
     }
     return invoke<string>("preview_hosts");
+  },
+
+  async clearServiceLogs(serviceId: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("clear_service_logs", { serviceId });
+  },
+
+  async getSettings(): Promise<OxEnvSettings> {
+    if (!isTauriRuntime()) {
+      return {
+        oxenv_home: "~/.local/share/oxenv",
+        manifest_url: null,
+      };
+    }
+    return invoke<OxEnvSettings>("get_settings");
+  },
+
+  async setManifestUrl(url: string | null): Promise<OxEnvSettings> {
+    if (!isTauriRuntime()) {
+      return {
+        oxenv_home: "~/.local/share/oxenv",
+        manifest_url: url,
+      };
+    }
+    return invoke<OxEnvSettings>("set_manifest_url", { url });
+  },
+
+  async cleanCache(): Promise<number> {
+    if (!isTauriRuntime()) return 0;
+    return invoke<number>("clean_cache");
+  },
+
+  async removeProject(idOrName: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("remove_project", { idOrName });
+  },
+
+  async projectUp(path: string): Promise<ProjectUpReport> {
+    if (!isTauriRuntime()) {
+      return {
+        project_name: "preview",
+        config_path: `${path}/.oxenv.toml`,
+        started_services: [],
+        already_running: [],
+        skipped_services: [],
+        registered_site: null,
+      };
+    }
+    return invoke<ProjectUpReport>("project_up", { path });
+  },
+
+  async projectDown(path: string): Promise<ProjectDownReport> {
+    if (!isTauriRuntime()) {
+      return {
+        project_name: "preview",
+        config_path: `${path}/.oxenv.toml`,
+        stopped_services: [],
+        skipped_services: [],
+      };
+    }
+    return invoke<ProjectDownReport>("project_down", { path });
   },
 };
