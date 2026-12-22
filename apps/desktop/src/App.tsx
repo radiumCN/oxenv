@@ -102,8 +102,11 @@ export default function App() {
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
-  const [releaseService, setReleaseService] = useState<"node" | "go">("node");
+  const [releaseService, setReleaseService] = useState<
+    "node" | "go" | "caddy" | "mailpit"
+  >("node");
   const [ltsOnly, setLtsOnly] = useState<boolean>(true);
+  const [liveLogs, setLiveLogs] = useState<boolean>(false);
   const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -185,7 +188,12 @@ export default function App() {
   }, [tab, releaseService, ltsOnly, versions]);
 
   useEffect(() => {
-    if (tab !== "logs") return;
+    if (tab !== "logs") {
+      if (liveLogs) {
+        void api.stopLogStream();
+      }
+      return;
+    }
     let active = true;
     api
       .getServiceLogs(selectedLogSvc)
@@ -195,10 +203,32 @@ export default function App() {
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : String(err));
       });
+
+    let unlisten: (() => void) | undefined;
+    if (liveLogs) {
+      void api.startLogStream(selectedLogSvc, 120);
+      api
+        .onLogLines((payload) => {
+          if (active && payload.service_id === selectedLogSvc) {
+            setLogs(payload.lines);
+          }
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    } else {
+      void api.stopLogStream();
+    }
+
     return () => {
       active = false;
+      unlisten?.();
+      if (liveLogs) {
+        void api.stopLogStream();
+      }
     };
-  }, [tab, selectedLogSvc]);
+  }, [tab, selectedLogSvc, liveLogs]);
 
   const filteredServices = useMemo(() => {
     if (category === "all") return services;
@@ -726,7 +756,7 @@ export default function App() {
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
                   <div className="text-sm font-medium">Available Releases</div>
                   <div className="flex items-center gap-2 text-xs">
-                    {(["node", "go"] as const).map((svc) => (
+                    {(["node", "go", "caddy", "mailpit"] as const).map((svc) => (
                       <button
                         key={svc}
                         onClick={() => setReleaseService(svc)}
@@ -736,7 +766,13 @@ export default function App() {
                             : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
                         }`}
                       >
-                        {svc === "node" ? "Node.js" : "Go"}
+                        {svc === "node"
+                          ? "Node.js"
+                          : svc === "go"
+                            ? "Go"
+                            : svc === "caddy"
+                              ? "Caddy"
+                              : "Mailpit"}
                       </button>
                     ))}
                     {releaseService === "node" && (
@@ -1034,7 +1070,7 @@ export default function App() {
 
           {tab === "logs" && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 <select
                   value={selectedLogSvc}
                   onChange={(e) => setSelectedLogSvc(e.target.value)}
@@ -1046,6 +1082,15 @@ export default function App() {
                     </option>
                   ))}
                 </select>
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={liveLogs}
+                    onChange={(e) => setLiveLogs(e.target.checked)}
+                    className="accent-orange-500"
+                  />
+                  Live stream
+                </label>
               </div>
               <pre className="min-h-64 overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
                 {logs.length > 0

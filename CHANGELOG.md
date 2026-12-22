@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Desktop UI `Sites` tab with add/enable/remove site controls, `mkcert` certificate button, and live `Caddyfile` + managed `hosts` preview.
 - Built-in stdio Model Context Protocol (MCP) server (`oxenv mcp`) exposing 10 safe tools for AI coding assistants (`oxenv_doctor`, `oxenv_list_services`, `oxenv_list_ports`, `oxenv_list_versions`, `oxenv_list_sites`, `oxenv_resolve_env`, `oxenv_service_logs`, `oxenv_start_service`, `oxenv_stop_service`, `oxenv_restart_service`).
 - Cross-platform CLI release workflow (`.github/workflows/release.yml`) building Linux, macOS (arm64), and Windows release archives with SHA-256 checksums.
+- Built-in GitHub Releases manifest support for **Caddy** (`caddyserver/caddy`) and **Mailpit** (`axllent/mailpit`) with SHA-256 digest / companion checksum verification.
+- Desktop system tray (`Open OxEnv` / `Quit` / left-click restore) via Tauri `tray-icon`.
+- Real-time log streaming over Tauri events (`oxenv://log-lines`) with a `Live stream` toggle in the `Logs` tab.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

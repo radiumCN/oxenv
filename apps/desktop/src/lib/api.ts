@@ -373,6 +373,28 @@ export const api = {
     return invoke<string[]>("get_service_logs", { serviceId, lines });
   },
 
+  async startLogStream(serviceId: string, lines = 120): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("start_log_stream", { serviceId, lines });
+  },
+
+  async stopLogStream(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("stop_log_stream");
+  },
+
+  async onLogLines(
+    cb: (payload: { service_id: string; lines: string[] }) => void
+  ): Promise<() => void> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<{ service_id: string; lines: string[] }>(
+      "oxenv://log-lines",
+      (event) => {
+        cb(event.payload);
+      }
+    );
+  },
+
   async listSites(): Promise<SiteRecord[]> {
     if (!isTauriRuntime()) {
       return [

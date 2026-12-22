@@ -1,10 +1,29 @@
 use std::path::PathBuf;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::Duration;
 
 use oxenv_core::{
     AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus,
     ProjectRecord, ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord,
 };
-use tauri::{AppHandle, Emitter};
+use serde::Serialize;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Default)]
+struct LogStreamControl {
+    active: std::sync::Mutex<Option<Arc<AtomicBool>>>,
+}
+
+#[derive(Clone, Serialize)]
+struct LogBatchPayload {
+    service_id: String,
+    lines: Vec<String>,
+}
 
 fn open_engine() -> Result<OxEnvEngine, String> {
     OxEnvEngine::open().map_err(|e| e.to_string())
@@ -137,6 +156,61 @@ fn get_service_logs(service_id: String, lines: usize) -> Result<Vec<String>, Str
 }
 
 #[tauri::command]
+fn start_log_stream(
+    app: AppHandle,
+    control: State<'_, LogStreamControl>,
+    service_id: String,
+    lines: Option<usize>,
+) -> Result<(), String> {
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    {
+        let mut guard = control
+            .active
+            .lock()
+            .map_err(|_| "log stream lock poisoned".to_string())?;
+        if let Some(prev) = guard.take() {
+            prev.store(true, Ordering::Relaxed);
+        }
+        *guard = Some(stop_flag.clone());
+    }
+
+    let max_lines = lines.unwrap_or(120).clamp(10, 500);
+    std::thread::spawn(move || {
+        let mut last_snapshot: Vec<String> = Vec::new();
+        while !stop_flag.load(Ordering::Relaxed) {
+            if let Ok(engine) = open_engine()
+                && let Ok(current) = engine.service_logs(&service_id, max_lines)
+                && current != last_snapshot
+            {
+                let _ = app.emit(
+                    "oxenv://log-lines",
+                    LogBatchPayload {
+                        service_id: service_id.clone(),
+                        lines: current.clone(),
+                    },
+                );
+                last_snapshot = current;
+            }
+            std::thread::sleep(Duration::from_millis(800));
+        }
+    });
+
+    Ok(())
+}
+
+#[tauri::command]
+fn stop_log_stream(control: State<'_, LogStreamControl>) -> Result<(), String> {
+    let mut guard = control
+        .active
+        .lock()
+        .map_err(|_| "log stream lock poisoned".to_string())?;
+    if let Some(prev) = guard.take() {
+        prev.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn list_sites() -> Result<Vec<SiteRecord>, String> {
     open_engine()?.list_sites().map_err(|e| e.to_string())
 }
@@ -187,9 +261,55 @@ fn preview_hosts() -> Result<String, String> {
     open_engine()?.preview_hosts().map_err(|e| e.to_string())
 }
 
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    let show_item = MenuItem::with_id(app, "show", "Open OxEnv", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+
+    let mut builder = TrayIconBuilder::new()
+        .menu(&menu)
+        .tooltip("OxEnv — Local Dev Environment")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
+            }
+            "quit" => {
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+                && let Some(window) = tray.app_handle().get_webview_window("main")
+            {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+
+    builder.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(LogStreamControl::default())
+        .setup(|app| {
+            setup_tray(app)?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             get_host_summary,
             list_services,
@@ -206,6 +326,8 @@ pub fn run() {
             stop_service,
             restart_service,
             get_service_logs,
+            start_log_stream,
+            stop_log_stream,
             list_sites,
             add_site,
             remove_site,

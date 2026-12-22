@@ -102,6 +102,20 @@ pub fn fetch_available_releases(
     match service_filter {
         Some("node") => out.extend(fetch_node_releases(paths, use_cache)?),
         Some("go") => out.extend(fetch_go_releases(paths, use_cache)?),
+        Some("caddy") => out.extend(fetch_github_archive_releases(
+            paths,
+            "caddy",
+            "caddyserver/caddy",
+            "caddy_checksums.txt",
+            use_cache,
+        )?),
+        Some("mailpit") => out.extend(fetch_github_archive_releases(
+            paths,
+            "mailpit",
+            "axllent/mailpit",
+            "checksums.txt",
+            use_cache,
+        )?),
         Some(other) => {
             return Err(OxEnvError::ReleaseNotFound {
                 service: other.to_string(),
@@ -115,6 +129,24 @@ pub fn fetch_available_releases(
             }
             if let Ok(go) = fetch_go_releases(paths, use_cache) {
                 out.extend(go);
+            }
+            if let Ok(caddy) = fetch_github_archive_releases(
+                paths,
+                "caddy",
+                "caddyserver/caddy",
+                "caddy_checksums.txt",
+                use_cache,
+            ) {
+                out.extend(caddy);
+            }
+            if let Ok(mailpit) = fetch_github_archive_releases(
+                paths,
+                "mailpit",
+                "axllent/mailpit",
+                "checksums.txt",
+                use_cache,
+            ) {
+                out.extend(mailpit);
             }
         }
     }
@@ -140,6 +172,21 @@ pub fn fetch_node_sha256(version: &str, filename: &str) -> Result<String> {
     parse_shasums256(&body, filename).ok_or_else(|| OxEnvError::ReleaseNotFound {
         service: "node".to_string(),
         version: clean.to_string(),
+        platform: filename.to_string(),
+    })
+}
+
+/// Resolve SHA-256 digest from a remote checksums URL (e.g. GitHub release checksum asset).
+pub fn fetch_checksum_from_url(
+    checksum_url: &str,
+    service_id: &str,
+    version: &str,
+    filename: &str,
+) -> Result<String> {
+    let body = http_get_text(checksum_url)?;
+    parse_shasums256(&body, filename).ok_or_else(|| OxEnvError::ReleaseNotFound {
+        service: service_id.to_string(),
+        version: version.to_string(),
         platform: filename.to_string(),
     })
 }
@@ -312,6 +359,197 @@ fn parse_go_release_rows(rows: Vec<GoReleaseRow>) -> Vec<ManifestEntry> {
     entries
 }
 
+#[derive(Debug, Deserialize)]
+struct GitHubReleaseRow {
+    tag_name: String,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    assets: Vec<GitHubAssetRow>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GitHubAssetRow {
+    name: String,
+    browser_download_url: String,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+fn match_github_asset_platform(name: &str) -> Option<(&'static str, &'static str)> {
+    let lower = name.to_ascii_lowercase();
+    let ext = if lower.ends_with(".zip") {
+        "zip"
+    } else if lower.ends_with(".tar.gz") || lower.ends_with(".tgz") {
+        "tar.gz"
+    } else {
+        return None;
+    };
+
+    let os = if lower.contains("windows") || lower.contains("win64") {
+        "windows"
+    } else if lower.contains("darwin") || lower.contains("macos") {
+        "darwin"
+    } else if lower.contains("linux") {
+        "linux"
+    } else {
+        return None;
+    };
+
+    let arch = if lower.contains("arm64") || lower.contains("aarch64") {
+        "aarch64"
+    } else if lower.contains("amd64") || lower.contains("x86_64") {
+        "x86_64"
+    } else {
+        return None;
+    };
+
+    let plat = match (os, arch) {
+        ("windows", "x86_64") => "windows-x86_64",
+        ("windows", "aarch64") => "windows-aarch64",
+        ("darwin", "x86_64") => "darwin-x86_64",
+        ("darwin", "aarch64") => "darwin-aarch64",
+        ("linux", "x86_64") => "linux-x86_64",
+        ("linux", "aarch64") => "linux-aarch64",
+        _ => return None,
+    };
+    Some((plat, ext))
+}
+
+fn fetch_github_archive_releases(
+    paths: &OxEnvPaths,
+    service_id: &str,
+    repo: &str,
+    checksum_suffix: &str,
+    use_cache: bool,
+) -> Result<Vec<ManifestEntry>> {
+    let cache_path = paths.manifests_dir.join(format!("gh-{service_id}.json"));
+    let url = format!("https://api.github.com/repos/{repo}/releases?per_page=12");
+    let body = fetch_cached_text(&cache_path, &url, use_cache)?;
+    let rows: Vec<GitHubReleaseRow> = serde_json::from_str(&body)?;
+    Ok(parse_github_release_rows(service_id, rows, checksum_suffix))
+}
+
+fn parse_github_release_rows(
+    service_id: &str,
+    rows: Vec<GitHubReleaseRow>,
+    checksum_suffix: &str,
+) -> Vec<ManifestEntry> {
+    let mut entries = Vec::new();
+    for row in rows {
+        if row.draft || row.prerelease {
+            continue;
+        }
+        let ver = row.tag_name.trim_start_matches('v').to_string();
+        let checksum_url = row
+            .assets
+            .iter()
+            .find(|a| {
+                a.name
+                    .to_ascii_lowercase()
+                    .ends_with(&checksum_suffix.to_ascii_lowercase())
+            })
+            .map(|a| a.browser_download_url.clone());
+
+        let mut assets = BTreeMap::new();
+        for asset in row.assets {
+            let Some((plat, ext)) = match_github_asset_platform(&asset.name) else {
+                continue;
+            };
+            // Skip source/deb/rpm/build artifacts that might sneak into matching names.
+            let lower = asset.name.to_ascii_lowercase();
+            if lower.contains("buildable") || lower.contains("src") {
+                continue;
+            }
+            let sha256 = asset
+                .digest
+                .as_deref()
+                .and_then(|d| d.strip_prefix("sha256:"))
+                .map(|h| h.to_ascii_lowercase())
+                .unwrap_or_default();
+
+            assets
+                .entry(plat.to_string())
+                .or_insert_with(|| PackageAsset {
+                    url: asset.browser_download_url,
+                    sha256,
+                    archive_type: Some(ext.to_string()),
+                    strip_components: 0,
+                });
+        }
+
+        if !assets.is_empty() {
+            // Store companion checksum URL hint inside a synthetic metadata field? No —
+            // fetch_github_sha256 resolves it cleanly if digest wasn't already embedded.
+            let _ = checksum_url;
+            entries.push(ManifestEntry {
+                service_id: service_id.to_string(),
+                version: ver,
+                lts: false,
+                released_at: row
+                    .published_at
+                    .map(|s| s.split('T').next().unwrap_or(&s).to_string()),
+                assets,
+            });
+        }
+    }
+    entries
+}
+
+/// Resolve SHA-256 digest for a GitHub-hosted release asset via its companion checksum file.
+pub fn fetch_github_asset_sha256(
+    service_id: &str,
+    version: &str,
+    filename: &str,
+) -> Result<String> {
+    let (repo, suffix) = match service_id {
+        "caddy" => ("caddyserver/caddy", "checksums.txt"),
+        "mailpit" => ("axllent/mailpit", "checksums.txt"),
+        _ => {
+            return Err(OxEnvError::ReleaseNotFound {
+                service: service_id.to_string(),
+                version: version.to_string(),
+                platform: filename.to_string(),
+            });
+        }
+    };
+    let clean = version.trim_start_matches('v');
+    let api_url = format!("https://api.github.com/repos/{repo}/releases/tags/v{clean}");
+    let body = http_get_text(&api_url)?;
+    let release: GitHubReleaseRow = serde_json::from_str(&body)?;
+
+    if let Some(asset) = release.assets.iter().find(|a| a.name == filename)
+        && let Some(digest) = asset
+            .digest
+            .as_deref()
+            .and_then(|d| d.strip_prefix("sha256:"))
+        && digest.len() == 64
+    {
+        return Ok(digest.to_ascii_lowercase());
+    }
+
+    let checksum_asset = release
+        .assets
+        .iter()
+        .find(|a| a.name.to_ascii_lowercase().ends_with(suffix))
+        .ok_or_else(|| OxEnvError::ReleaseNotFound {
+            service: service_id.to_string(),
+            version: clean.to_string(),
+            platform: filename.to_string(),
+        })?;
+
+    fetch_checksum_from_url(
+        &checksum_asset.browser_download_url,
+        service_id,
+        clean,
+        filename,
+    )
+}
+
 /// Validate that a download URL uses HTTPS (allowing loopback HTTP for local testing).
 pub fn validate_download_url(url: &str) -> Result<()> {
     let lower = url.to_ascii_lowercase();
@@ -355,6 +593,10 @@ fn http_get_text(url: &str) -> Result<String> {
     let resp = ureq::get(url)
         .timeout(Duration::from_secs(20))
         .set("User-Agent", concat!("oxenv/", env!("CARGO_PKG_VERSION")))
+        .set(
+            "Accept",
+            "application/vnd.github+json, application/json, text/plain, */*",
+        )
         .call()
         .map_err(|e| OxEnvError::Network(format!("GET {url} failed: {e}")))?;
     resp.into_string()
@@ -414,5 +656,41 @@ bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *node-v22.14.0-
         assert_eq!(go.len(), 1);
         assert_eq!(go[0].version, "1.24.0");
         assert_eq!(go[0].assets["windows-x86_64"].sha256, "abcdef");
+    }
+
+    #[test]
+    fn parses_github_release_rows_with_digest() {
+        let rows = vec![GitHubReleaseRow {
+            tag_name: "v2.9.1".into(),
+            prerelease: false,
+            draft: false,
+            published_at: Some("2026-01-15T12:00:00Z".into()),
+            assets: vec![
+                GitHubAssetRow {
+                    name: "caddy_2.9.1_windows_amd64.zip".into(),
+                    browser_download_url: "https://github.com/caddyserver/caddy/releases/download/v2.9.1/caddy_2.9.1_windows_amd64.zip".into(),
+                    digest: Some("sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".into()),
+                },
+                GitHubAssetRow {
+                    name: "caddy_2.9.1_linux_arm64.tar.gz".into(),
+                    browser_download_url: "https://github.com/caddyserver/caddy/releases/download/v2.9.1/caddy_2.9.1_linux_arm64.tar.gz".into(),
+                    digest: None,
+                },
+                GitHubAssetRow {
+                    name: "caddy_2.9.1_checksums.txt".into(),
+                    browser_download_url: "https://github.com/caddyserver/caddy/releases/download/v2.9.1/caddy_2.9.1_checksums.txt".into(),
+                    digest: None,
+                },
+            ],
+        }];
+        let parsed = parse_github_release_rows("caddy", rows, "checksums.txt");
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].version, "2.9.1");
+        assert_eq!(parsed[0].released_at.as_deref(), Some("2026-01-15"));
+        assert_eq!(
+            parsed[0].assets["windows-x86_64"].sha256,
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        );
+        assert!(parsed[0].assets.contains_key("linux-aarch64"));
     }
 }

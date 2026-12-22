@@ -29,6 +29,7 @@
 ## v0.4 — Developer Experience & AI
 - [x] Built-in `oxenv mcp` stdio server (Model Context Protocol) for AI coding assistants
 - [x] Cross-platform CLI release workflow via GitHub Actions (`.github/workflows/release.yml`)
-- [ ] System tray quick-start menu in desktop app
-- [ ] Real-time log streaming over Tauri events
+- [x] System tray quick-restore menu in desktop app
+- [x] Real-time log streaming over Tauri events (`oxenv://log-lines`)
+- [x] Built-in upstream manifests for Node.js, Go, Caddy, and Mailpit
 - [ ] Cross-platform desktop installers (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb)

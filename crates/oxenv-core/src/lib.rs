@@ -43,8 +43,8 @@ pub use hosts::{
 };
 pub use manifest::{
     AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
-    fetch_available_releases, fetch_custom_manifest, fetch_node_sha256, parse_shasums256,
-    validate_download_url,
+    fetch_available_releases, fetch_checksum_from_url, fetch_custom_manifest,
+    fetch_github_asset_sha256, fetch_node_sha256, parse_shasums256, validate_download_url,
 };
 pub use mcp::{MCP_PROTOCOL_VERSION, handle_mcp_message, mcp_tool_definitions, run_mcp_stdio};
 pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
@@ -242,14 +242,20 @@ impl OxEnvEngine {
                     platform: platform.to_string(),
                 })?;
 
-        // Lazily fetch Node.js official SHASUMS256.txt when digest isn't embedded in index.json.
-        if asset.sha256.trim().is_empty() && service_id == "node" {
+        // Lazily fetch official SHA-256 checksums when digest isn't embedded in the index.
+        if asset.sha256.trim().is_empty() {
             let filename = asset
                 .url
                 .rsplit('/')
                 .next()
                 .ok_or_else(|| OxEnvError::InvalidPath(asset.url.clone()))?;
-            asset.sha256 = fetch_node_sha256(&matched.version, filename)?;
+            asset.sha256 = match service_id {
+                "node" => fetch_node_sha256(&matched.version, filename)?,
+                "caddy" | "mailpit" => {
+                    fetch_github_asset_sha256(service_id, &matched.version, filename)?
+                }
+                _ => String::new(),
+            };
         }
 
         let mut state = self.load_state()?;
