@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+### Added
+- **In-app update download & launcher**: `Settings → About` now matches the current platform's desktop installer (`_x64-setup.exe`, `.dmg`, `.AppImage`), streams it to Downloads with a live progress bar, verifies SHA-256 when provided, launches the installer directly, and shows release notes plus a quick **Show in Folder** button.
+- **Branded Windows NSIS installer**: added custom 24-bit `nsis-sidebar.bmp` and `nsis-header.bmp` artwork, `SimpChinese` + `English` language selector, `currentUser` install mode, `lzma` compression, and `OxEnv` Start Menu folder.
+- **Light / Dark / System theme & UI redesign**: adopted a Linear/Arc inset rounded canvas with a unified neutral shell, clean Vercel/Linear true-neutral monochrome palette (paired Dark & Light themes with zero blue/lavender cast), de-boxed quiet sidebar icons, adaptive high-contrast colors for all 24 service icons in both themes, persistent Service Workspace hero header with underline tabs, streamlined titlebar running-status pill, reusable `<Switch />` component, CJK font stack, GB memory progress bar, enriched `About` card, and calmer `.oxenv-btn-quiet` table actions.
+
+### Fixed
+- **Light-mode contrast & visual polish**: softened `Installed` badge styling across themes, fixed white-on-light hover text on bottom sidebar navigation items, removed duplicate service logo/title inside the workspace `Service` card, and made `Bun`, `Deno`, `HTTP Server`, `Tomcat`, and all other icons crisp on light backgrounds.
+
 ## [0.1.2] - 2026-12-22
 
 ### Changed
