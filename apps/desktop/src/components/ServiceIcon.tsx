@@ -29,6 +29,7 @@ interface BrandMeta {
   bg: string;
   ring: string;
   color: string;
+  lightColor: string;
   si?: SimpleIcon;
   icon?: ReactNode;
 }
@@ -39,6 +40,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#5FA04E]/15",
     ring: "ring-[#5FA04E]/35",
     color: "#68B555",
+    lightColor: "#3F8031",
     si: siNodedotjs,
   },
   bun: {
@@ -46,6 +48,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#FBF0DF]/12",
     ring: "ring-[#FBF0DF]/30",
     color: "#FBF0DF",
+    lightColor: "#9A6B2F",
     si: siBun,
   },
   deno: {
@@ -53,6 +56,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-zinc-200/12",
     ring: "ring-zinc-300/30",
     color: "#F4F4F5",
+    lightColor: "#18181B",
     si: siDeno,
   },
   rust: {
@@ -60,6 +64,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-orange-500/15",
     ring: "ring-orange-500/35",
     color: "#F97316",
+    lightColor: "#D9580A",
     si: siRust,
   },
   go: {
@@ -67,6 +72,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#00ADD8]/15",
     ring: "ring-[#00ADD8]/35",
     color: "#00ADD8",
+    lightColor: "#0086A8",
     si: siGo,
   },
   python: {
@@ -74,6 +80,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#3776AB]/18",
     ring: "ring-[#FFD43B]/35",
     color: "#5EA4E0",
+    lightColor: "#2B6294",
     si: siPython,
   },
   php: {
@@ -81,6 +88,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#777BB4]/18",
     ring: "ring-[#8B8FD1]/35",
     color: "#989CD6",
+    lightColor: "#555995",
     si: siPhp,
   },
   java: {
@@ -88,6 +96,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-amber-500/15",
     ring: "ring-amber-400/35",
     color: "#F59E0B",
+    lightColor: "#B45309",
     si: siOpenjdk,
   },
   ruby: {
@@ -95,6 +104,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#CC342D]/18",
     ring: "ring-[#E5484D]/35",
     color: "#F0564F",
+    lightColor: "#B91C1C",
     si: siRuby,
   },
   flutter: {
@@ -102,6 +112,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#02569B]/20",
     ring: "ring-[#54C5F8]/35",
     color: "#54C5F8",
+    lightColor: "#0267B3",
     si: siFlutter,
   },
   nginx: {
@@ -109,6 +120,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#009639]/15",
     ring: "ring-[#00B44B]/35",
     color: "#22C55E",
+    lightColor: "#007A33",
     si: siNginx,
   },
   apache: {
@@ -116,6 +128,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#7C297D]/20",
     ring: "ring-[#C084FC]/35",
     color: "#C86DD7",
+    lightColor: "#8A2E8C",
     si: siApache,
   },
   caddy: {
@@ -123,6 +136,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#1F88C0]/18",
     ring: "ring-[#38BDF8]/35",
     color: "#38BDF8",
+    lightColor: "#0C6EA8",
     si: siCaddy,
   },
   tomcat: {
@@ -130,6 +144,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#F8DC75]/15",
     ring: "ring-[#F8DC75]/35",
     color: "#F8DC75",
+    lightColor: "#A16207",
     si: siApachetomcat,
   },
   http_server: {
@@ -137,6 +152,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-zinc-500/15",
     ring: "ring-zinc-400/30",
     color: "#E4E4E7",
+    lightColor: "#3F3F46",
     icon: <Globe className="h-[58%] w-[58%]" />,
   },
   postgres: {
@@ -144,6 +160,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#4169E1]/18",
     ring: "ring-[#60A5FA]/35",
     color: "#6A95FF",
+    lightColor: "#2F55B8",
     si: siPostgresql,
   },
   mysql: {
@@ -151,6 +168,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#4479A1]/18",
     ring: "ring-[#F29111]/35",
     color: "#4FA4D8",
+    lightColor: "#2D638B",
     si: siMysql,
   },
   mariadb: {
@@ -158,6 +176,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#003545]/40",
     ring: "ring-teal-400/35",
     color: "#5EEAD4",
+    lightColor: "#0F766E",
     si: siMariadb,
   },
   mongodb: {
@@ -165,6 +184,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#47A248]/15",
     ring: "ring-[#47A248]/35",
     color: "#4ADE80",
+    lightColor: "#15803D",
     si: siMongodb,
   },
   redis: {
@@ -172,6 +192,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-[#FF4438]/15",
     ring: "ring-[#FF4438]/35",
     color: "#FF5A4E",
+    lightColor: "#DC2626",
     si: siRedis,
   },
   memcached: {
@@ -179,12 +200,14 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-teal-500/15",
     ring: "ring-teal-400/35",
     color: "#5EEAD4",
+    lightColor: "#0F766E",
   },
   rabbitmq: {
     label: "MQ",
     bg: "bg-[#FF6600]/15",
     ring: "ring-[#FF6600]/35",
     color: "#FF7A1F",
+    lightColor: "#EA580C",
     si: siRabbitmq,
   },
   mailpit: {
@@ -192,6 +215,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-violet-500/15",
     ring: "ring-violet-400/35",
     color: "#C4B5FD",
+    lightColor: "#6D28D9",
     icon: <Mail className="h-[58%] w-[58%]" />,
   },
   mkcert: {
@@ -199,6 +223,7 @@ const BRAND_MAP: Record<string, BrandMeta> = {
     bg: "bg-emerald-500/15",
     ring: "ring-emerald-400/35",
     color: "#6EE7B7",
+    lightColor: "#047857",
     icon: <ShieldCheck className="h-[58%] w-[58%]" />,
   },
 };
@@ -223,12 +248,17 @@ export function ServiceIcon({
     bg: "bg-zinc-800",
     ring: "ring-zinc-700",
     color: "#D4D4D8",
+    lightColor: "#3F3F46",
   };
+  const iconVars = {
+    "--si-dark": meta.color,
+    "--si-light": meta.lightColor,
+  } as React.CSSProperties;
   if (variant === "plain") {
     return (
       <span
-        className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ${SIZE_CLASSES[size]}`}
-        style={{ color: meta.color }}
+        className={`oxenv-svc-icon inline-flex shrink-0 items-center justify-center font-bold tracking-tight ${SIZE_CLASSES[size]}`}
+        style={iconVars}
         aria-hidden="true"
       >
         {meta.si ? (
@@ -249,8 +279,8 @@ export function ServiceIcon({
   }
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ring-1 ${SIZE_CLASSES[size]} ${meta.bg} ${meta.ring}`}
-      style={{ color: meta.color }}
+      className={`oxenv-svc-icon oxenv-svc-boxed inline-flex shrink-0 items-center justify-center font-bold tracking-tight ring-1 ${SIZE_CLASSES[size]} ${meta.bg} ${meta.ring}`}
+      style={iconVars}
       aria-hidden="true"
     >
       {meta.si ? (

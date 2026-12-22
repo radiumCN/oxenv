@@ -101,6 +101,18 @@ html.ox-light .bg-orange-500.text-zinc-950 {
   color: #ffffff;
 }
 
+/* Adaptive service brand icon colors across Dark & Light themes */
+.oxenv-svc-icon {
+  color: var(--si-dark);
+}
+html.ox-light .oxenv-svc-icon {
+  color: var(--si-light);
+}
+html.ox-light .oxenv-svc-boxed {
+  background-color: color-mix(in srgb, var(--si-light) 10%, transparent) !important;
+  --tw-ring-color: color-mix(in srgb, var(--si-light) 22%, transparent) !important;
+}
+
 /* Calm semantic status badges across both Dark & Light themes */
 .oxenv-badge-running {
   background-color: rgb(16 185 129 / 0.12);
