@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-22
+
+### Fixed
+- **Live streaming progress for macOS Homebrew install/upgrade**: `brew_install_or_upgrade` now streams `stdout`/`stderr` line-by-line into `oxenv://install-progress` (`message` field) and transitions phases (`Downloading` → `Extracting` → `Activating`) as Homebrew runs.
+- **Sliding indeterminate progress bar**: replaced the static pulsing `w-1/3` bar in `InstallProgressBanner` with a smooth horizontal sweep animation (`oxenv-indeterminate`, respecting `prefers-reduced-motion`) and displays the latest live `progress.message` line underneath.
+- **Prevent vertical wrapping on managed version row badges & buttons**: truncated long `bin_dir` paths (`max-w-* truncate` with hover `title`) and added `shrink-0 whitespace-nowrap` to `Default` / `Set Default` / `In PATH` / `Add PATH` / `Uninstall` / `Confirm` / `Cancel` controls in both `Service Workspace` and `Toolbox → Packages`.
+
 ## [0.1.7] - 2026-12-22
 
 ### Added
