@@ -23,9 +23,9 @@ export function Switch({
         e.stopPropagation();
         onChange();
       }}
-      className={`relative inline-flex h-[18px] w-[32px] shrink-0 cursor-pointer items-center rounded-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
+      className={`relative inline-flex h-[18px] w-[32px] shrink-0 cursor-pointer items-center rounded-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
         checked
-          ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.28)]"
+          ? "bg-[var(--ox-running)]"
           : "bg-zinc-700/80 hover:bg-zinc-600/80"
       }`}
     >

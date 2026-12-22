@@ -327,7 +327,7 @@ export function ServiceWorkspaceTab({
                 onClick={() => onSelectSubTab(item.id)}
                 className={`relative -mb-px pb-2.5 text-xs font-medium transition-colors ${
                   subTab === item.id
-                    ? "border-b-2 border-orange-500 text-zinc-100"
+                    ? "border-b-2 border-[var(--ox-active-bar)] text-zinc-100"
                     : "border-b-2 border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >

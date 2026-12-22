@@ -97,7 +97,7 @@ export function Sidebar({
                       onClick={() => onSelectService(svc.id)}
                       className={`group relative flex h-8.5 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-all ${
                         selected
-                          ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+                          ? "oxenv-nav-item-active font-medium"
                           : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
                       }`}
                     >
@@ -163,7 +163,7 @@ export function Sidebar({
           onClick={() => onSelectTab("overview")}
           className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             tab === "overview"
-              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              ? "oxenv-nav-item-active"
               : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
@@ -174,7 +174,7 @@ export function Sidebar({
           onClick={() => onSelectTab(isToolboxActive ? tab : "sites")}
           className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             isToolboxActive
-              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              ? "oxenv-nav-item-active"
               : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
@@ -185,7 +185,7 @@ export function Sidebar({
           onClick={() => onSelectTab("settings")}
           className={`relative flex h-8.5 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-all ${
             tab === "settings"
-              ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
+              ? "oxenv-nav-item-active"
               : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
           }`}
         >
