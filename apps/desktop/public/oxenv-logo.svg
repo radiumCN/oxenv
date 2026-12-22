@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="ox-bg" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="45%" stop-color="#F97316" />
+      <stop offset="100%" stop-color="#C2410C" />
+    </linearGradient>
+    <linearGradient id="ox-sheen" x1="256" y1="24" x2="256" y2="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="ox-mark" x1="150" y1="110" x2="362" y2="402" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFEDD5" />
+    </linearGradient>
+    <filter id="ox-mark-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#7C2D12" flood-opacity="0.3" />
+    </filter>
+  </defs>
+
+  <!-- Modern squircle icon with 100% transparent exterior (no black background) -->
+  <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#ox-bg)" />
+  <rect x="24" y="24" width="464" height="464" rx="112" ry="112" fill="url(#ox-sheen)" />
+  <rect
+    x="29"
+    y="29"
+    width="454"
+    height="454"
+    rx="107"
+    ry="107"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-opacity="0.22"
+    stroke-width="6"
+  />
+
+  <!-- Crisp geometric OxEnv mark: symmetric rounded hexagon-O + bold `>_` prompt -->
+  <g filter="url(#ox-mark-shadow)">
+    <!-- Mathematically symmetric hexagon ring (modular isolated environment) -->
+    <polygon
+      points="256,112 380,184 380,328 256,400 132,328 132,184"
+      fill="none"
+      stroke="url(#ox-mark)"
+      stroke-width="36"
+      stroke-linejoin="round"
+      stroke-linecap="round"
+    />
+
+    <!-- Bold centered terminal chevron `>` -->
+    <path
+      d="M 204 218 L 250 256 L 204 294"
+      fill="none"
+      stroke="url(#ox-mark)"
+      stroke-width="30"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+
+    <!-- Crisp prompt underscore `_` -->
+    <line
+      x1="272"
+      y1="294"
+      x2="310"
+      y2="294"
+      stroke="url(#ox-mark)"
+      stroke-width="30"
+      stroke-linecap="round"
+    />
+  </g>
+</svg>

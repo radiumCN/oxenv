@@ -5,7 +5,6 @@ import {
   Play,
   RefreshCw,
   Square,
-  Terminal,
   X,
 } from "lucide-react";
 import { MESSAGES, type Locale } from "../i18n";
@@ -49,9 +48,12 @@ export function Titlebar({
       className="flex h-10 shrink-0 cursor-default select-none items-center justify-between border-b border-zinc-800/90 bg-zinc-950 pl-3.5"
     >
       <div className="pointer-events-none flex items-center gap-2 text-xs">
-        <div className="flex h-5 w-5 items-center justify-center rounded-md bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
-          <Terminal className="h-3 w-3" />
-        </div>
+        <img
+          src="/oxenv-logo.svg"
+          alt="OxEnv"
+          draggable={false}
+          className="h-5 w-5 shrink-0 select-none"
+        />
         <span className="font-semibold tracking-tight text-zinc-100">
           OxEnv
         </span>
