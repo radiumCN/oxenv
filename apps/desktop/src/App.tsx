@@ -166,6 +166,12 @@ export default function App() {
   );
   const [hostsPreview, setHostsPreview] = useState<string>("");
   const [confirmClearLogs, setConfirmClearLogs] = useState<boolean>(false);
+  const [confirmUninstallServiceId, setConfirmUninstallServiceId] = useState<
+    string | null
+  >(null);
+  const [confirmUninstallVersionKey, setConfirmUninstallVersionKey] = useState<
+    string | null
+  >(null);
   const [currentEnv, setCurrentEnv] = useState<ResolvedEnv | null>(null);
   const [selectedLogSvc, setSelectedLogSvc] = useState<string>("caddy");
   const [logs, setLogs] = useState<string[]>([]);
@@ -303,6 +309,8 @@ export default function App() {
   useEffect(() => {
     setError(null);
     setNotice(null);
+    setConfirmUninstallServiceId(null);
+    setConfirmUninstallVersionKey(null);
   }, [tab]);
 
   useEffect(() => {
@@ -525,8 +533,48 @@ export default function App() {
   const handleUninstallVersion = async (v: InstalledVersion) => {
     setError(null);
     try {
+      const svc = services.find((s) => s.id === v.service_id);
+      if (svc?.managed_pid && v.is_default) {
+        await api.stopService(v.service_id);
+      }
       await api.uninstallVersion(v.service_id, v.version);
+      setConfirmUninstallVersionKey(null);
+      setNotice(t.services.uninstalledNotice(v.service_id, v.version));
       await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleUninstallService = async (svc: DetectedService) => {
+    if (!svc.default_version) return;
+    setError(null);
+    try {
+      if (svc.managed_pid) {
+        await api.stopService(svc.id);
+      }
+      await api.uninstallVersion(svc.id, svc.default_version);
+      setConfirmUninstallServiceId(null);
+      setNotice(t.services.uninstalledNotice(svc.name, svc.default_version));
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRevealPath = async (path: string) => {
+    setError(null);
+    try {
+      await api.revealPath(path);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleOpenSystemApps = async () => {
+    setError(null);
+    try {
+      await api.openSystemAppsSettings();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -1175,9 +1223,9 @@ export default function App() {
                         <StatusBadge status={svc.status} locale={locale} />
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
                         <span
-                          className="truncate font-mono text-zinc-500"
+                          className="min-w-0 flex-1 truncate font-mono text-zinc-500"
                           title={svc.version ?? svc.binary_path ?? undefined}
                         >
                           {svc.default_version
@@ -1187,56 +1235,142 @@ export default function App() {
                                 ? (svc.binary_path ?? t.status.installed)
                                 : t.services.notDetected)}
                         </span>
-                      {svc.is_daemon && (
                         <div className="flex shrink-0 items-center gap-1.5">
-                          <button
-                            onClick={() => void handleToggleEnabled(svc)}
-                            className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
-                              svc.enabled
-                                ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                            }`}
-                          >
-                            {svc.enabled
-                              ? t.services.enabled
-                              : t.services.enable}
-                          </button>
-                          {svc.installed && svc.managed_pid && (
-                            <button
-                              onClick={() => void handleRestartService(svc)}
-                              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
-                            >
-                              <RotateCw className="h-3 w-3" />{" "}
-                              {t.services.restart}
-                            </button>
+                          {svc.is_daemon && (
+                            <>
+                              <button
+                                onClick={() => void handleToggleEnabled(svc)}
+                                className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                                  svc.enabled
+                                    ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                                }`}
+                              >
+                                {svc.enabled
+                                  ? t.services.enabled
+                                  : t.services.enable}
+                              </button>
+                              {svc.installed && svc.managed_pid && (
+                                <button
+                                  onClick={() => void handleRestartService(svc)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                                >
+                                  <RotateCw className="h-3 w-3" />{" "}
+                                  {t.services.restart}
+                                </button>
+                              )}
+                              {svc.installed && (
+                                <button
+                                  onClick={() => void handleToggleService(svc)}
+                                  disabled={svc.origin === "external"}
+                                  title={
+                                    svc.origin === "external"
+                                      ? t.services.externalTooltip
+                                      : undefined
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  {svc.managed_pid ? (
+                                    <>
+                                      <Square className="h-3 w-3" />{" "}
+                                      {t.services.stop}
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Play className="h-3 w-3" />{" "}
+                                      {t.services.start}
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </>
                           )}
                           {svc.installed && (
                             <button
-                              onClick={() => void handleToggleService(svc)}
-                              disabled={svc.origin === "external"}
-                              title={
-                                svc.origin === "external"
-                                  ? t.services.externalTooltip
-                                  : undefined
+                              onClick={() =>
+                                setConfirmUninstallServiceId((prev) =>
+                                  prev === svc.id ? null : svc.id
+                                )
                               }
-                              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                              title={t.services.uninstall}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                                confirmUninstallServiceId === svc.id
+                                  ? "border-red-500/40 bg-red-500/15 text-red-300"
+                                  : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                              }`}
                             >
-                              {svc.managed_pid ? (
-                                <>
-                                  <Square className="h-3 w-3" />{" "}
-                                  {t.services.stop}
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="h-3 w-3" />{" "}
-                                  {t.services.start}
-                                </>
-                              )}
+                              <Trash2 className="h-3 w-3" />
+                              <span>{t.services.uninstall}</span>
                             </button>
                           )}
                         </div>
+                      </div>
+                      {confirmUninstallServiceId === svc.id && (
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/25 bg-red-950/20 px-3 py-2 text-xs">
+                          {svc.default_version ? (
+                            <>
+                              <span className="text-red-200">
+                                {t.services.confirmUninstallManaged(
+                                  svc.name,
+                                  svc.default_version
+                                )}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() =>
+                                    void handleUninstallService(svc)
+                                  }
+                                  className="rounded-md bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-500"
+                                >
+                                  {t.services.confirmUninstall}
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    setConfirmUninstallServiceId(null)
+                                  }
+                                  className="rounded-md border border-zinc-700 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
+                                >
+                                  {t.services.cancel}
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-zinc-300">
+                                {t.services.externalUninstallHint}
+                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <button
+                                  onClick={() => void handleOpenSystemApps()}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-zinc-100 hover:bg-zinc-700"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  {t.services.systemUninstall}
+                                </button>
+                                {svc.binary_path && (
+                                  <button
+                                    onClick={() =>
+                                      void handleRevealPath(svc.binary_path!)
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-zinc-100 hover:bg-zinc-700"
+                                  >
+                                    <FolderOpen className="h-3 w-3" />
+                                    {t.services.openLocation}
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() =>
+                                    setConfirmUninstallServiceId(null)
+                                  }
+                                  className="rounded-md border border-zinc-800 px-2 py-1 text-zinc-400 hover:text-zinc-200"
+                                >
+                                  {t.services.cancel}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
                       )}
-                    </div>
                     </div>
                   ))}
                 </div>
@@ -1354,12 +1488,36 @@ export default function App() {
                                   {t.settings.envAddPath}
                                 </button>
                               )}
-                              <button
-                                onClick={() => void handleUninstallVersion(v)}
-                                className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
-                              >
-                                {t.versions.uninstall}
-                              </button>
+                              {confirmUninstallVersionKey ===
+                              `${v.service_id}-${v.version}` ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => void handleUninstallVersion(v)}
+                                    className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-500"
+                                  >
+                                    {t.versions.confirmUninstall}
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      setConfirmUninstallVersionKey(null)
+                                    }
+                                    className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+                                  >
+                                    {t.versions.cancel}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() =>
+                                    setConfirmUninstallVersionKey(
+                                      `${v.service_id}-${v.version}`
+                                    )
+                                  }
+                                  className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                                >
+                                  {t.versions.uninstall}
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

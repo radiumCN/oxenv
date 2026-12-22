@@ -64,6 +64,17 @@ export const MESSAGES = {
       restart: "Restart",
       enable: "Enable",
       enabled: "Enabled",
+      uninstall: "Uninstall",
+      confirmUninstall: "Confirm?",
+      confirmUninstallManaged: (name: string, ver: string) =>
+        `Uninstall OxEnv-managed ${name} ${ver}?`,
+      cancel: "Cancel",
+      externalUninstallHint:
+        "Externally installed — remove via system settings or install folder.",
+      systemUninstall: "System Apps",
+      openLocation: "Open Folder",
+      uninstalledNotice: (name: string, ver: string) =>
+        `Uninstalled ${name} ${ver}.`,
       startAll: "Enable All",
       stopAll: "Stop All Managed",
       startAllNotice: (started: number, skipped: number) =>
@@ -91,6 +102,8 @@ export const MESSAGES = {
       defaultBadge: "Default",
       setDefault: "Set Default",
       uninstall: "Uninstall",
+      confirmUninstall: "Confirm?",
+      cancel: "Cancel",
       installedBadge: "Installed",
       install: "Install",
       channelLts: "LTS",
@@ -264,6 +277,17 @@ export const MESSAGES = {
       restart: "重启",
       enable: "启用",
       enabled: "已启用",
+      uninstall: "卸载",
+      confirmUninstall: "确认卸载",
+      confirmUninstallManaged: (name: string, ver: string) =>
+        `确认卸载 OxEnv 托管的 ${name} ${ver}？`,
+      cancel: "取消",
+      externalUninstallHint:
+        "此程序为外部/系统安装，请通过系统卸载器或安装目录移除。",
+      systemUninstall: "系统卸载设置",
+      openLocation: "打开目录",
+      uninstalledNotice: (name: string, ver: string) =>
+        `已卸载 ${name} ${ver}。`,
       startAll: "一键启用",
       stopAll: "停止全部托管",
       startAllNotice: (started: number, skipped: number) =>
@@ -291,6 +315,8 @@ export const MESSAGES = {
       defaultBadge: "默认",
       setDefault: "设为默认",
       uninstall: "卸载",
+      confirmUninstall: "确认卸载",
+      cancel: "取消",
       installedBadge: "已安装",
       install: "安装",
       channelLts: "LTS",

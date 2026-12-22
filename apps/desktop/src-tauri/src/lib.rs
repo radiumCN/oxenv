@@ -500,6 +500,74 @@ fn open_logs_dir() -> Result<(), String> {
 }
 
 #[tauri::command]
+fn reveal_path(path: String) -> Result<(), String> {
+    let target = PathBuf::from(&path);
+    if !target.exists() {
+        return Err(format!("path does not exist: {path}"));
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let arg = format!("/select,{}", target.display());
+        std::process::Command::new("explorer.exe")
+            .creation_flags(CREATE_NO_WINDOW)
+            .arg(arg)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .args(["-R", &target.display().to_string()])
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        let dir = if target.is_dir() {
+            target
+        } else {
+            target.parent().map(PathBuf::from).unwrap_or(target)
+        };
+        std::process::Command::new("xdg-open")
+            .arg(dir)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn open_system_apps_settings() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("explorer.exe")
+            .creation_flags(CREATE_NO_WINDOW)
+            .arg("ms-settings:appsfeatures")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg("/Applications")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        Err("please uninstall externally installed packages using your system package manager".to_string())
+    }
+}
+
+#[tauri::command]
 async fn check_for_update() -> Result<UpdateInfo, String> {
     tauri::async_runtime::spawn_blocking(|| {
         oxenv_core::check_for_update().map_err(|e| e.to_string())
@@ -694,6 +762,8 @@ pub fn run() {
             add_user_path,
             remove_user_path,
             open_logs_dir,
+            reveal_path,
+            open_system_apps_settings,
             open_external_url,
             pick_directory,
             check_for_update,

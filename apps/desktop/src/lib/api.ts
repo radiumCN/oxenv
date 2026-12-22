@@ -924,6 +924,16 @@ export const api = {
     await invoke("open_logs_dir");
   },
 
+  async revealPath(path: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("reveal_path", { path });
+  },
+
+  async openSystemAppsSettings(): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("open_system_apps_settings");
+  },
+
   async openExternalUrl(url: string): Promise<void> {
     if (!isTauriRuntime()) {
       window.open(url, "_blank", "noopener,noreferrer");
