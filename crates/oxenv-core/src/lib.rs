@@ -303,7 +303,13 @@ impl OxEnvEngine {
         F: FnMut(InstallProgress),
     {
         let auto_env = self.get_settings()?.auto_write_env;
-        self.install_version_with_options(service_id, requested_version, use_cache, auto_env, on_progress)
+        self.install_version_with_options(
+            service_id,
+            requested_version,
+            use_cache,
+            auto_env,
+            on_progress,
+        )
     }
 
     pub fn install_version_with_options<F>(
@@ -1120,7 +1126,10 @@ mod backup_tests {
         // Inject an unknown service id and verify import sanitizes it.
         let tampered = json.replace("\"nginx\"", "\"nginx\", \"unknown_svc\"");
         let restored = engine.import_backup_json(&tampered).expect("import");
-        assert_eq!(restored.manifest_url.as_deref(), Some("https://example.com/manifest.json"));
+        assert_eq!(
+            restored.manifest_url.as_deref(),
+            Some("https://example.com/manifest.json")
+        );
         let reloaded = engine.load_state().expect("reload");
         assert_eq!(reloaded.enabled_services, vec!["nginx".to_string()]);
 

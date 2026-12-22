@@ -265,7 +265,11 @@ pub fn sync_proxy_configs(paths: &OxEnvPaths, sites: &[SiteRecord]) -> Result<Pr
 
 /// Locate `mkcert` by checking OxEnv-managed installs first, then system `PATH`.
 pub fn resolve_mkcert_binary(paths: &OxEnvPaths, default_version: Option<&str>) -> Option<PathBuf> {
-    let exe = if cfg!(windows) { "mkcert.exe" } else { "mkcert" };
+    let exe = if cfg!(windows) {
+        "mkcert.exe"
+    } else {
+        "mkcert"
+    };
     if let Ok(installed) = crate::version::list_installed_versions(paths, "mkcert", default_version)
     {
         let ordered = default_version
@@ -392,8 +396,7 @@ mod tests {
 
     #[test]
     fn resolves_managed_mkcert_binary() {
-        let temp =
-            std::env::temp_dir().join(format!("oxenv-mkcert-res-{}", uuid::Uuid::new_v4()));
+        let temp = std::env::temp_dir().join(format!("oxenv-mkcert-res-{}", uuid::Uuid::new_v4()));
         let paths = OxEnvPaths::from_root(temp.clone());
         let exe = if cfg!(windows) {
             "mkcert.exe"

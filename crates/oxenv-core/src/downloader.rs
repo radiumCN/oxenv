@@ -573,11 +573,8 @@ mod tests {
         fs::create_dir_all(temp.join("rust-std-x86_64/lib/rustlib/x86_64/lib"))
             .expect("mkdir std lib");
 
-        fs::write(
-            temp.join("components"),
-            "rustc\nrust-std-x86_64\ncargo\n",
-        )
-        .expect("write components");
+        fs::write(temp.join("components"), "rustc\nrust-std-x86_64\ncargo\n")
+            .expect("write components");
         fs::write(temp.join("install.sh"), "#!/bin/sh\n").expect("write install.sh");
         fs::write(temp.join("rustc/manifest.in"), "file:bin/rustc\n").expect("write manifest");
         fs::write(temp.join("rustc/bin/rustc"), "rustc-bin").expect("write rustc");
