@@ -212,9 +212,11 @@ const SIZE_CLASSES = {
 export function ServiceIcon({
   id,
   size = "md",
+  variant = "boxed",
 }: {
   id: string;
   size?: keyof typeof SIZE_CLASSES;
+  variant?: "boxed" | "plain";
 }) {
   const meta = BRAND_MAP[id] ?? {
     label: id.slice(0, 2).toUpperCase(),
@@ -222,6 +224,29 @@ export function ServiceIcon({
     ring: "ring-zinc-700",
     color: "#D4D4D8",
   };
+  if (variant === "plain") {
+    return (
+      <span
+        className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ${SIZE_CLASSES[size]}`}
+        style={{ color: meta.color }}
+        aria-hidden="true"
+      >
+        {meta.si ? (
+          <svg
+            viewBox="0 0 24 24"
+            className="h-[88%] w-[88%]"
+            fill="currentColor"
+            role="img"
+            aria-label={meta.si.title}
+          >
+            <path d={meta.si.path} />
+          </svg>
+        ) : (
+          (meta.icon ?? meta.label)
+        )}
+      </span>
+    );
+  }
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ring-1 ${SIZE_CLASSES[size]} ${meta.bg} ${meta.ring}`}

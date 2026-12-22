@@ -2,6 +2,23 @@
 
 :root {
   color-scheme: dark;
+  --ox-shell: #0a0a0d;
+  --ox-canvas: #111115;
+  --ox-canvas-glow: radial-gradient(
+    ellipse 60% 38% at 0% 0%,
+    rgb(249 115 22 / 0.055),
+    transparent 70%
+  );
+  --ox-canvas-border: rgb(255 255 255 / 0.065);
+  --ox-surface: rgb(24 24 27 / 0.56);
+  --ox-surface-border: rgb(255 255 255 / 0.065);
+  --ox-surface-highlight: inset 0 1px 0 rgb(255 255 255 / 0.035);
+  --ox-input-bg: rgb(9 9 11 / 0.9);
+  --ox-input-border: rgb(255 255 255 / 0.085);
+  --ox-text: #f4f4f5;
+  --ox-divider: rgb(255 255 255 / 0.055);
+  --ox-hover: rgb(255 255 255 / 0.045);
+
   font-family:
     ui-sans-serif,
     system-ui,
@@ -17,9 +34,89 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Clean macOS / FlyEnv-inspired Light Theme */
+html.ox-light {
+  color-scheme: light;
+  --ox-shell: #f1f1f4;
+  --ox-canvas: #ffffff;
+  --ox-canvas-glow: radial-gradient(
+    ellipse 60% 38% at 0% 0%,
+    rgb(249 115 22 / 0.045),
+    transparent 70%
+  );
+  --ox-canvas-border: rgb(15 23 42 / 0.08);
+  --ox-surface: #f8f8fb;
+  --ox-surface-border: rgb(15 23 42 / 0.08);
+  --ox-surface-highlight: 0 1px 2px rgb(15 23 42 / 0.03);
+  --ox-input-bg: #ffffff;
+  --ox-input-border: rgb(15 23 42 / 0.14);
+  --ox-text: #18181b;
+  --ox-divider: rgb(15 23 42 / 0.07);
+  --ox-hover: rgb(15 23 42 / 0.045);
+
+  /* Invert neutral zinc scale cleanly so all tabs adapt automatically */
+  --color-zinc-950: #f4f4f7;
+  --color-zinc-900: #ededf2;
+  --color-zinc-800: #e2e2e9;
+  --color-zinc-700: #c8c8d4;
+  --color-zinc-600: #8e8ea0;
+  --color-zinc-500: #626273;
+  --color-zinc-400: #4b4b5a;
+  --color-zinc-300: #2e2e38;
+  --color-zinc-200: #1f1f26;
+  --color-zinc-100: #121217;
+  --color-zinc-50: #09090b;
+}
+
+/* Keep vivid semantic text readable on light surfaces */
+html.ox-light .text-orange-300,
+html.ox-light .text-orange-400,
+html.ox-light .text-orange-200 {
+  color: #c2410c;
+}
+html.ox-light .text-orange-100 {
+  color: #9a3412;
+}
+html.ox-light .text-emerald-300,
+html.ox-light .text-emerald-400,
+html.ox-light .text-emerald-200 {
+  color: #047857;
+}
+html.ox-light .text-amber-200,
+html.ox-light .text-amber-300,
+html.ox-light .text-amber-200\/90 {
+  color: #b45309;
+}
+html.ox-light .text-red-300,
+html.ox-light .text-red-400,
+html.ox-light .text-red-200 {
+  color: #b91c1c;
+}
+html.ox-light .bg-orange-500.text-zinc-950 {
+  color: #ffffff;
+}
+html.ox-light .border-white\/\[0\.06\],
+html.ox-light .border-white\/\[0\.065\],
+html.ox-light .border-white\/\[0\.08\],
+html.ox-light .border-white\/\[0\.14\] {
+  border-color: var(--ox-surface-border);
+}
+html.ox-light .divide-white\/\[0\.04\] > :not(:first-child) {
+  border-color: var(--ox-divider);
+}
+html.ox-light .hover\:bg-white\/\[0\.03\]:hover {
+  background-color: var(--ox-hover);
+}
+html.ox-light .bg-zinc-950\/60,
+html.ox-light .bg-zinc-950\/70 {
+  background-color: rgb(241 241 246 / 0.85);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  background-color: var(--ox-shell);
+  color: var(--ox-text);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -36,21 +133,32 @@ code,
 }
 
 /* Unified surface & control polish tokens */
+.oxenv-shell {
+  background-color: var(--ox-shell);
+  color: var(--ox-text);
+}
+
+.oxenv-canvas {
+  background-color: var(--ox-canvas);
+  background-image: var(--ox-canvas-glow);
+  border-color: var(--ox-canvas-border);
+}
+
 .oxenv-card {
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.065);
-  background-color: rgb(24 24 27 / 0.56);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
+  border: 1px solid var(--ox-surface-border);
+  background-color: var(--ox-surface);
+  box-shadow: var(--ox-surface-highlight);
 }
 
 .oxenv-input {
   height: 2rem;
   border-radius: 0.5rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background-color: rgb(9 9 11 / 0.9);
+  border: 1px solid var(--ox-input-border);
+  background-color: var(--ox-input-bg);
   padding-inline: 0.75rem;
   font-size: 0.75rem;
-  color: rgb(244 244 245);
+  color: var(--ox-text);
   outline: none;
   transition:
     border-color 150ms ease,
@@ -66,7 +174,7 @@ code,
 .oxenv-scroll {
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  scrollbar-color: rgb(63 63 70 / 0.85) transparent;
+  scrollbar-color: rgb(113 113 122 / 0.45) transparent;
 }
 
 .oxenv-scroll::-webkit-scrollbar {
@@ -79,12 +187,12 @@ code,
 }
 
 .oxenv-scroll::-webkit-scrollbar-thumb {
-  background-color: rgb(63 63 70 / 0.75);
+  background-color: rgb(113 113 122 / 0.4);
   border-radius: 9999px;
 }
 
 .oxenv-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgb(113 113 122 / 0.9);
+  background-color: rgb(113 113 122 / 0.65);
 }
 
 .oxenv-scroll::-webkit-scrollbar-button {

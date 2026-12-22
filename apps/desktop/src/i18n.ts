@@ -220,6 +220,11 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `Cache cleaned (freed ${mb} MB).`,
       languageTitle: "Language",
       languageDesc: "Switch display language for the entire OxEnv interface.",
+      themeTitle: "Appearance",
+      themeDesc: "Choose Dark, Light, or follow your operating system.",
+      themeDark: "Dark",
+      themeLight: "Light",
+      themeSystem: "System",
       autostartTitle: "Launch on Startup",
       autostartDesc:
         "Automatically start OxEnv in the background when you sign in to your computer (Windows / macOS / Linux).",
@@ -530,6 +535,11 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `缓存已清理（释放 ${mb} MB）。`,
       languageTitle: "界面语言",
       languageDesc: "切换整个 OxEnv 界面的显示语言。",
+      themeTitle: "外观主题",
+      themeDesc: "选择深色、浅色模式，或自动跟随系统。",
+      themeDark: "深色",
+      themeLight: "浅色",
+      themeSystem: "跟随系统",
       autostartTitle: "开机自启",
       autostartDesc:
         "登录系统时自动在后台启动 OxEnv（支持 Windows / macOS LaunchAgent / Linux）。",

@@ -252,29 +252,88 @@ export function ServiceWorkspaceTab({
 
   return (
     <div className="space-y-5">
-      {/* Calm elevated segmented tab bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-0.5">
+      {/* Persistent Hero Service Header (always-accessible Start/Stop/Restart) */}
+      <div className="max-w-5xl space-y-4">
+        <div className="oxenv-card flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <ServiceIcon id={service.id} size="md" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="truncate text-[15px] font-semibold tracking-tight text-zinc-100">
+                  {service.name}
+                </span>
+                {service.version && (
+                  <span className="truncate rounded-md bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 ring-1 ring-white/[0.06]">
+                    {service.version}
+                  </span>
+                )}
+                <OriginBadge origin={service.origin} locale={locale} />
+                <StatusBadge status={service.status} locale={locale} />
+              </div>
+              <div className="mt-0.5 truncate text-xs text-zinc-400">
+                {serviceDesc(service)}
+              </div>
+            </div>
+          </div>
+
+          {service.is_daemon && service.installed && (
+            <div className="flex shrink-0 items-center gap-2">
+              {service.managed_pid && (
+                <button
+                  onClick={() => onRestartService(service)}
+                  disabled={isBusy(`svc:${service.id}:restart`)}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-zinc-800/90 px-3 text-xs font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:opacity-60"
+                >
+                  <RotateCw className="h-3.5 w-3.5" />
+                  {t.services.restart}
+                </button>
+              )}
+              <button
+                onClick={() => onToggleService(service)}
+                disabled={
+                  service.origin === "external" ||
+                  isBusy(`svc:${service.id}:toggle`)
+                }
+                title={
+                  service.origin === "external"
+                    ? t.services.externalTooltip
+                    : undefined
+                }
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {service.managed_pid ? (
+                  <>
+                    <Square className="h-3.5 w-3.5" />
+                    {t.services.stop}
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    {t.services.start}
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Crisp bottom-border underline tabs (distinct from Toolbox pill bar) */}
+        <div className="flex items-center gap-5 border-b border-[var(--ox-divider)] px-1">
           {tabs
             .filter((item) => item.show)
             .map((item) => (
               <button
                 key={item.id}
                 onClick={() => onSelectSubTab(item.id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
+                className={`relative -mb-px pb-2.5 text-xs font-medium transition-colors ${
                   subTab === item.id
-                    ? "bg-zinc-800 text-zinc-100 shadow-sm ring-1 ring-zinc-700/80"
-                    : "text-zinc-400 hover:text-zinc-200"
+                    ? "border-b-2 border-orange-500 text-zinc-100"
+                    : "border-b-2 border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {item.label}
               </button>
             ))}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <OriginBadge origin={service.origin} locale={locale} />
-          <StatusBadge status={service.status} locale={locale} />
         </div>
       </div>
 

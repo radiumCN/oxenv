@@ -11,6 +11,12 @@ import {
   type Locale,
 } from "./i18n";
 import { api } from "./lib/api";
+import {
+  applyThemeMode,
+  loadThemeMode,
+  saveThemeMode,
+  type ThemeMode,
+} from "./lib/theme";
 import { LogsTab } from "./tabs/LogsTab";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { PortsTab } from "./tabs/PortsTab";
@@ -47,6 +53,7 @@ export default function App() {
   const [workspaceSubTab, setWorkspaceSubTab] =
     useState<WorkspaceSubTab>("service");
   const [locale, setLocale] = useState<Locale>(loadInitialLocale);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(loadThemeMode);
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [showMissing, setShowMissing] = useState<boolean>(false);
   const [serviceQuery, setServiceQuery] = useState<string>("");
@@ -1159,14 +1166,24 @@ export default function App() {
     }
   }, [handleRefreshManifest, releaseService, ltsOnly]);
 
+  useEffect(() => {
+    saveThemeMode(themeMode);
+    applyThemeMode(themeMode);
+    if (themeMode !== "system") return;
+    const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+    const listener = () => applyThemeMode("system");
+    mq?.addEventListener?.("change", listener);
+    return () => mq?.removeEventListener?.("change", listener);
+  }, [themeMode]);
+
   const TOOLBOX_TABS: Tab[] = ["sites", "projects", "ports", "versions"];
   const isToolboxTab = TOOLBOX_TABS.includes(tab);
 
   return (
     <div
-      className={`flex h-screen flex-col overflow-hidden bg-[#0c0c0f] text-zinc-100 ${
+      className={`oxenv-shell flex h-screen flex-col overflow-hidden ${
         api.isDesktop() && !isMaximized
-          ? "border border-zinc-700/80 ring-1 ring-inset ring-white/5"
+          ? "border border-[var(--ox-canvas-border)] ring-1 ring-inset ring-white/5"
           : ""
       }`}
     >
@@ -1174,10 +1191,10 @@ export default function App() {
         <Titlebar
           locale={locale}
           appVersion={updateInfo?.current_version ?? appVersion}
+          runningCount={summary?.running_count ?? 0}
           isMaximized={isMaximized}
           loading={loading}
           isBusy={isBusy}
-          onToggleLocale={() => setLocale((l) => (l === "en" ? "zh" : "en"))}
           onRefresh={() => void refreshAll()}
           onStartAll={() => void handleStartAll()}
           onStopAll={() => void handleStopAll()}
@@ -1198,8 +1215,8 @@ export default function App() {
           isDesktop={api.isDesktop()}
         />
 
-        <main className="flex flex-1 flex-col overflow-hidden bg-[#0f0f13]">
-          <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-zinc-800/60 px-6">
+        <main className="oxenv-canvas flex flex-1 flex-col overflow-hidden rounded-tl-2xl border-l border-t">
+          <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-[var(--ox-divider)] px-6">
             <div className="flex items-center gap-4">
               <h1 className="text-[15px] font-semibold tracking-tight text-zinc-100">
                 {tab === "workspace"
@@ -1471,6 +1488,8 @@ export default function App() {
               <SettingsTab
                 locale={locale}
                 onSetLocale={setLocale}
+                themeMode={themeMode}
+                onSetThemeMode={setThemeMode}
                 services={services}
                 visibleModuleIds={visibleModuleIds}
                 onToggleModuleVisible={handleToggleModuleVisible}

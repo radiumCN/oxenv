@@ -56,7 +56,7 @@ export function Sidebar({
     tab === "versions";
 
   return (
-    <aside className="flex w-[224px] shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950 px-3 py-3">
+    <aside className="flex w-[220px] shrink-0 flex-col bg-transparent px-3 pb-3 pt-2">
       {!isDesktop && (
         <div className="mb-3 flex items-center gap-2 px-2 py-1">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
@@ -95,10 +95,10 @@ export function Sidebar({
                     <div
                       key={svc.id}
                       onClick={() => onSelectService(svc.id)}
-                      className={`relative flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-all ${
+                      className={`group relative flex h-8.5 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 transition-all ${
                         selected
                           ? "bg-orange-500/12 text-orange-100 ring-1 ring-orange-500/20 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2.5px] before:rounded-full before:bg-orange-400"
-                          : "text-zinc-300 hover:bg-zinc-900/90 hover:text-zinc-100"
+                          : "text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
                       }`}
                     >
                       <button
@@ -109,7 +109,15 @@ export function Sidebar({
                         }}
                         className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left text-[13px] font-medium"
                       >
-                        <ServiceIcon id={svc.id} size="xs" />
+                        <span
+                          className={`inline-flex shrink-0 transition-opacity ${
+                            selected || running
+                              ? "opacity-100"
+                              : "opacity-70 group-hover:opacity-100"
+                          }`}
+                        >
+                          <ServiceIcon id={svc.id} size="xs" variant="plain" />
+                        </span>
                         <span className="truncate">{svc.name}</span>
                       </button>
                       {svc.is_daemon &&

@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Download, ExternalLink, FolderOpen } from "lucide-react";
+import { Download, ExternalLink, FolderOpen, Monitor, Moon, Sun } from "lucide-react";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { Switch } from "../components/Switch";
+import type { ThemeMode } from "../lib/theme";
 import { MESSAGES, type Locale } from "../i18n";
 import type {
   DetectedService,
@@ -27,6 +28,8 @@ const CATEGORY_ORDER: ServiceCategory[] = [
 export function SettingsTab({
   locale,
   onSetLocale,
+  themeMode,
+  onSetThemeMode,
   services,
   visibleModuleIds,
   onToggleModuleVisible,
@@ -68,6 +71,8 @@ export function SettingsTab({
 }: {
   locale: Locale;
   onSetLocale: (lang: Locale) => void;
+  themeMode: ThemeMode;
+  onSetThemeMode: (mode: ThemeMode) => void;
   services: DetectedService[];
   visibleModuleIds: Set<string>;
   onToggleModuleVisible: (serviceId: string) => void;
@@ -144,6 +149,40 @@ export function SettingsTab({
       >
       {subTab === "general" && (
         <div className="space-y-3.5">
+          <section className="oxenv-card flex items-center justify-between gap-4 p-4">
+            <div>
+              <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
+                {t.settings.themeTitle}
+              </div>
+              <div className="mt-1 text-xs text-zinc-400/90">
+                {t.settings.themeDesc}
+              </div>
+            </div>
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--ox-surface-border)] bg-zinc-950/70 p-0.5">
+              {(
+                [
+                  { id: "light", label: t.settings.themeLight, icon: <Sun className="h-3 w-3" /> },
+                  { id: "dark", label: t.settings.themeDark, icon: <Moon className="h-3 w-3" /> },
+                  { id: "system", label: t.settings.themeSystem, icon: <Monitor className="h-3 w-3" /> },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSetThemeMode(item.id)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-all ${
+                    themeMode === item.id
+                      ? "bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/35"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {item.icon}
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </section>
+
           <section className="oxenv-card flex items-center justify-between gap-4 p-4">
             <div>
               <div className="text-[13px] font-semibold tracking-tight text-zinc-100">
