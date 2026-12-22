@@ -44,17 +44,29 @@ oxenv/
 # 运行测试
 cargo test --workspace
 
-# 查看宿主机与已安装环境
+# 查看宿主机、已安装环境与端口归属
 cargo run -p oxenv-cli -- doctor
 cargo run -p oxenv-cli -- services
 cargo run -p oxenv-cli -- ports
 
-# JSON 输出
-cargo run -p oxenv-cli -- --json services
+# 多版本运行时下载与管理（Node.js / Go 官方源）
+cargo run -p oxenv-cli -- available node --lts --limit 5
+cargo run -p oxenv-cli -- install node 22
+cargo run -p oxenv-cli -- versions
 
-# 初始化项目配置（.oxenv.toml）
+# 目录级环境隔离与 Shell Hook
 cargo run -p oxenv-cli -- project init ./my-app
-cargo run -p oxenv-cli -- project list
+cargo run -p oxenv-cli -- env --dir ./my-app
+cargo run -p oxenv-cli -- exec --dir ./my-app -- node -v
+cargo run -p oxenv-cli -- hook powershell
+
+# 本地站点、反代配置（Caddy/Nginx）、TLS 与 hosts 预览
+cargo run -p oxenv-cli -- site add api.test http://127.0.0.1:3000 --engine caddy
+cargo run -p oxenv-cli -- site sync
+cargo run -p oxenv-cli -- hosts preview
+
+# 启动内置 MCP stdio 服务，供 AI 编程助手调用
+cargo run -p oxenv-cli -- mcp
 ```
 
 ### 运行桌面端 UI

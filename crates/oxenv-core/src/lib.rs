@@ -7,6 +7,7 @@ pub mod env;
 pub mod error;
 pub mod hosts;
 pub mod manifest;
+pub mod mcp;
 pub mod port;
 pub mod process;
 pub mod project;
@@ -45,6 +46,7 @@ pub use manifest::{
     fetch_available_releases, fetch_custom_manifest, fetch_node_sha256, parse_shasums256,
     validate_download_url,
 };
+pub use mcp::{MCP_PROTOCOL_VERSION, handle_mcp_message, mcp_tool_definitions, run_mcp_stdio};
 pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
 pub use process::{
     is_pid_alive, prune_stale_processes, start_managed_process, stop_managed_process,

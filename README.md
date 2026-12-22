@@ -44,17 +44,29 @@ oxenv/
 # Run tests
 cargo test --workspace
 
-# Inspect your local host and installed runtimes
+# Inspect your local host, installed runtimes, and ports
 cargo run -p oxenv-cli -- doctor
 cargo run -p oxenv-cli -- services
 cargo run -p oxenv-cli -- ports
 
-# Machine-readable JSON output
-cargo run -p oxenv-cli -- --json services
+# Manage remote runtime versions (Node.js / Go official releases)
+cargo run -p oxenv-cli -- available node --lts --limit 5
+cargo run -p oxenv-cli -- install node 22
+cargo run -p oxenv-cli -- versions
 
-# Initialize a project workspace (.oxenv.toml)
+# Directory-scoped environment & shell hook
 cargo run -p oxenv-cli -- project init ./my-app
-cargo run -p oxenv-cli -- project list
+cargo run -p oxenv-cli -- env --dir ./my-app
+cargo run -p oxenv-cli -- exec --dir ./my-app -- node -v
+cargo run -p oxenv-cli -- hook powershell
+
+# Local sites, reverse proxy configs (Caddy/Nginx), TLS & hosts preview
+cargo run -p oxenv-cli -- site add api.test http://127.0.0.1:3000 --engine caddy
+cargo run -p oxenv-cli -- site sync
+cargo run -p oxenv-cli -- hosts preview
+
+# Run built-in MCP stdio server for AI coding assistants
+cargo run -p oxenv-cli -- mcp
 ```
 
 ### Run the Desktop UI

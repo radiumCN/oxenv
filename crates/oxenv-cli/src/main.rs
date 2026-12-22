@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use oxenv_core::{
     InstallPhase, OxEnvEngine, ProcessOrigin, ProxyEngine, ServiceStatus, ShellKind, exec_in_env,
-    render_hook_script, render_shell_script,
+    render_hook_script, render_shell_script, run_mcp_stdio,
 };
 
 #[derive(Debug, Parser)]
@@ -115,6 +115,8 @@ enum Commands {
         #[command(subcommand)]
         action: HostsAction,
     },
+    /// Run OxEnv as a stdio Model Context Protocol (MCP) server for AI assistants
+    Mcp,
 }
 
 #[derive(Debug, Subcommand)]
@@ -712,6 +714,11 @@ fn main() -> Result<()> {
                 }
             }
         },
+        Commands::Mcp => {
+            let stdin = std::io::stdin();
+            let stdout = std::io::stdout();
+            run_mcp_stdio(&engine, stdin.lock(), stdout.lock())?;
+        }
     }
 
     Ok(())

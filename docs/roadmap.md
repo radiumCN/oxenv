@@ -27,7 +27,8 @@
 - [ ] Scoped privileged helper (`oxenv-helper`) for ports `80`/`443` and elevated hosts writes
 
 ## v0.4 — Developer Experience & AI
+- [x] Built-in `oxenv mcp` stdio server (Model Context Protocol) for AI coding assistants
+- [x] Cross-platform CLI release workflow via GitHub Actions (`.github/workflows/release.yml`)
 - [ ] System tray quick-start menu in desktop app
 - [ ] Real-time log streaming over Tauri events
-- [ ] Built-in `oxenv mcp` server (Model Context Protocol) for AI coding assistants
-- [ ] Cross-platform release installers via GitHub Actions (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb)
+- [ ] Cross-platform desktop installers (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb)
