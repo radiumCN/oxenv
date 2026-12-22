@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Box,
@@ -115,6 +115,7 @@ export default function App() {
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
   const [availableLoading, setAvailableLoading] = useState<boolean>(false);
+  const lastFetchedServiceRef = useRef<string | null>(null);
   const [releaseService, setReleaseService] = useState<
     "node" | "go" | "bun" | "deno" | "caddy" | "mailpit" | "mkcert"
   >("node");
@@ -217,8 +218,12 @@ export default function App() {
   useEffect(() => {
     if (tab !== "versions") return;
     let active = true;
+    const switchedService = lastFetchedServiceRef.current !== releaseService;
+    lastFetchedServiceRef.current = releaseService;
     setError(null);
-    setAvailable([]);
+    if (switchedService) {
+      setAvailable([]);
+    }
     setAvailableLoading(true);
     api
       .listAvailableVersions(
@@ -645,7 +650,7 @@ export default function App() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="oxenv-scroll flex-1 overflow-y-auto p-6">
           {error && (
             <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
               <span className="break-words">{error}</span>
@@ -1105,89 +1110,101 @@ export default function App() {
                                     : "mkcert"}
                       </button>
                     ))}
-                    {releaseService === "node" && (
-                      <label className="ml-2 inline-flex items-center gap-1.5 text-zinc-400">
-                        <input
-                          type="checkbox"
-                          checked={ltsOnly}
-                          onChange={(e) => setLtsOnly(e.target.checked)}
-                          className="accent-orange-500"
-                        />
-                        {t.versions.ltsOnly}
-                      </label>
-                    )}
+                    <label
+                      className={`ml-2 inline-flex min-w-[4.5rem] items-center gap-1.5 text-zinc-400 ${
+                        releaseService === "node"
+                          ? "visible"
+                          : "invisible pointer-events-none"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={ltsOnly}
+                        onChange={(e) => setLtsOnly(e.target.checked)}
+                        className="accent-orange-500"
+                      />
+                      {t.versions.ltsOnly}
+                    </label>
                   </div>
                 </div>
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-zinc-800/80 text-zinc-400">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">
-                        {t.versions.colVersion}
-                      </th>
-                      <th className="px-4 py-3 font-medium">
-                        {t.versions.colChannel}
-                      </th>
-                      <th className="px-4 py-3 font-medium">
-                        {t.versions.colReleased}
-                      </th>
-                      <th className="px-4 py-3 text-right font-medium">
-                        {t.versions.colAction}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
-                    {availableLoading ? (
+                <div className="oxenv-scroll min-h-[320px] overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-zinc-800/80 text-zinc-400">
                       <tr>
-                        <td
-                          colSpan={4}
-                          className="px-4 py-6 text-center text-zinc-500"
-                        >
-                          {t.loading}
-                        </td>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colVersion}
+                        </th>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colChannel}
+                        </th>
+                        <th className="px-4 py-3 font-medium">
+                          {t.versions.colReleased}
+                        </th>
+                        <th className="px-4 py-3 text-right font-medium">
+                          {t.versions.colAction}
+                        </th>
                       </tr>
-                    ) : available.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={4}
-                          className="px-4 py-6 text-center text-zinc-500"
-                        >
-                          -
-                        </td>
-                      </tr>
-                    ) : (
-                      available.map((rel) => (
-                        <tr key={`${rel.service_id}-${rel.version}`}>
-                          <td className="px-4 py-3 font-mono text-zinc-200">
-                            {rel.version}
-                          </td>
-                          <td className="px-4 py-3 text-zinc-400">
-                            {rel.lts
-                              ? t.versions.channelLts
-                              : t.versions.channelStable}
-                          </td>
-                          <td className="px-4 py-3 text-zinc-500">
-                            {rel.released_at ?? "-"}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {rel.installed ? (
-                              <span className="text-[11px] text-emerald-400">
-                                {t.versions.installedBadge}
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => void handleInstallRelease(rel)}
-                                disabled={installProgress !== null}
-                                className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
-                              >
-                                {t.versions.install}
-                              </button>
-                            )}
+                    </thead>
+                    <tbody
+                      className={`divide-y divide-zinc-800/60 transition-opacity duration-150 ${
+                        availableLoading && available.length > 0
+                          ? "opacity-50"
+                          : "opacity-100"
+                      }`}
+                    >
+                      {availableLoading && available.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-4 py-12 text-center text-zinc-500"
+                          >
+                            {t.loading}
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : available.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={4}
+                            className="px-4 py-12 text-center text-zinc-500"
+                          >
+                            -
+                          </td>
+                        </tr>
+                      ) : (
+                        available.map((rel) => (
+                          <tr key={`${rel.service_id}-${rel.version}`}>
+                            <td className="px-4 py-3 font-mono text-zinc-200">
+                              {rel.version}
+                            </td>
+                            <td className="px-4 py-3 text-zinc-400">
+                              {rel.lts
+                                ? t.versions.channelLts
+                                : t.versions.channelStable}
+                            </td>
+                            <td className="px-4 py-3 text-zinc-500">
+                              {rel.released_at ?? "-"}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              {rel.installed ? (
+                                <span className="text-[11px] text-emerald-400">
+                                  {t.versions.installedBadge}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => void handleInstallRelease(rel)}
+                                  disabled={installProgress !== null}
+                                  className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                                >
+                                  {t.versions.install}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             </div>
           )}
