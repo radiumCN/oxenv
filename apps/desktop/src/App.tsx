@@ -109,6 +109,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
   const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
+  const [showMissing, setShowMissing] = useState<boolean>(false);
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
@@ -283,14 +284,31 @@ export default function App() {
   }, [tab, selectedLogSvc, liveLogs]);
 
   const filteredServices = useMemo(() => {
-    if (category === "all") return services;
-    return services.filter((s) => s.category === category);
-  }, [services, category]);
+    return services.filter((s) => {
+      if (!showMissing && !s.installed && s.status === "not_installed") {
+        return false;
+      }
+      if (category === "all") return true;
+      return s.category === category;
+    });
+  }, [services, category, showMissing]);
 
   const daemonServices = useMemo(
-    () => services.filter((s) => s.is_daemon),
+    () =>
+      services.filter(
+        (s) => s.is_daemon && (s.installed || s.status === "running")
+      ),
     [services]
   );
+
+  useEffect(() => {
+    if (
+      daemonServices.length > 0 &&
+      !daemonServices.some((s) => s.id === selectedLogSvc)
+    ) {
+      setSelectedLogSvc(daemonServices[0].id);
+    }
+  }, [daemonServices, selectedLogSvc]);
 
   const handleToggleService = async (svc: DetectedService) => {
     setError(null);
@@ -748,38 +766,44 @@ export default function App() {
                   {t.overview.detectedDaemons}
                 </div>
                 <div className="divide-y divide-zinc-800/60">
-                  {daemonServices.map((svc) => (
-                    <div
-                      key={svc.id}
-                      className="flex items-center justify-between px-4 py-3"
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">
-                            {svc.name}
-                          </span>
-                          <OriginBadge origin={svc.origin} locale={locale} />
-                        </div>
-                        <div className="text-xs text-zinc-500">
-                          {svc.owner_pid
-                            ? `PID ${svc.owner_pid}${
-                                svc.owner_process
-                                  ? ` · ${svc.owner_process}`
-                                  : ""
-                              }`
-                            : (svc.version ?? serviceDesc(svc))}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        {svc.port && (
-                          <span className="font-mono text-xs text-zinc-400">
-                            :{svc.port}
-                          </span>
-                        )}
-                        <StatusBadge status={svc.status} locale={locale} />
-                      </div>
+                  {daemonServices.length === 0 ? (
+                    <div className="p-6 text-center text-xs text-zinc-500">
+                      {t.overview.noInstalledDaemons}
                     </div>
-                  ))}
+                  ) : (
+                    daemonServices.map((svc) => (
+                      <div
+                        key={svc.id}
+                        className="flex items-center justify-between px-4 py-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium">
+                              {svc.name}
+                            </span>
+                            <OriginBadge origin={svc.origin} locale={locale} />
+                          </div>
+                          <div className="text-xs text-zinc-500">
+                            {svc.owner_pid
+                              ? `PID ${svc.owner_pid}${
+                                  svc.owner_process
+                                    ? ` · ${svc.owner_process}`
+                                    : ""
+                                }`
+                              : (svc.version ?? serviceDesc(svc))}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          {svc.port && (
+                            <span className="font-mono text-xs text-zinc-400">
+                              :{svc.port}
+                            </span>
+                          )}
+                          <StatusBadge status={svc.status} locale={locale} />
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </section>
             </div>
@@ -805,7 +829,16 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
+                  <label className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
+                    <input
+                      type="checkbox"
+                      checked={showMissing}
+                      onChange={(e) => setShowMissing(e.target.checked)}
+                      className="accent-orange-500"
+                    />
+                    {t.services.showMissing}
+                  </label>
                   <button
                     onClick={() => void handleStartAll()}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400"
@@ -823,36 +856,47 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {filteredServices.map((svc) => (
-                  <div
-                    key={svc.id}
-                    className="flex flex-col justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold">
-                            {svc.name}
-                          </span>
-                          <OriginBadge origin={svc.origin} locale={locale} />
-                          <span className="text-[11px] uppercase tracking-wider text-zinc-500">
-                            {t.categories[svc.category]}
-                          </span>
+              {filteredServices.length === 0 ? (
+                <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-6 text-center text-xs text-zinc-500">
+                  {t.services.emptyFiltered}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {filteredServices.map((svc) => (
+                    <div
+                      key={svc.id}
+                      className="flex flex-col justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold">
+                              {svc.name}
+                            </span>
+                            <OriginBadge origin={svc.origin} locale={locale} />
+                            <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                              {t.categories[svc.category]}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-zinc-400">
+                            {serviceDesc(svc)}
+                          </p>
                         </div>
-                        <p className="mt-1 text-xs text-zinc-400">
-                          {serviceDesc(svc)}
-                        </p>
+                        <StatusBadge status={svc.status} locale={locale} />
                       </div>
-                      <StatusBadge status={svc.status} locale={locale} />
-                    </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
-                      <span className="truncate font-mono text-zinc-500">
-                        {svc.default_version
-                          ? t.services.defaultPrefix(svc.default_version)
-                          : (svc.version ?? t.services.notDetected)}
-                      </span>
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
+                        <span
+                          className="truncate font-mono text-zinc-500"
+                          title={svc.version ?? svc.binary_path ?? undefined}
+                        >
+                          {svc.default_version
+                            ? t.services.defaultPrefix(svc.default_version)
+                            : svc.version ??
+                              (svc.installed
+                                ? (svc.binary_path ?? t.status.installed)
+                                : t.services.notDetected)}
+                        </span>
                       {svc.is_daemon && (
                         <div className="flex shrink-0 items-center gap-1.5">
                           <button
@@ -903,9 +947,10 @@ export default function App() {
                         </div>
                       )}
                     </div>
-                  </div>
-                ))}
-              </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
