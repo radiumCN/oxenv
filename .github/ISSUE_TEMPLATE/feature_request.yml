@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new feature or improvement for OxEnv
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What workflow or pain point does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should OxEnv behave or expose this feature?
+    validations:
+      required: true

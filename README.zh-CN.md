@@ -1,0 +1,92 @@
+# OxEnv
+
+一个基于 **Rust** 构建的高性能、原生本地开发环境管理工具，灵感来源于 [FlyEnv](https://github.com/xpf0000/FlyEnv)。
+
+[English](./README.md) · [简体中文](./README.zh-CN.md)
+
+> **当前状态**：早期 MVP（`v0.1.0`），欢迎提 Issue、PR 与架构讨论。
+
+## 为什么做 OxEnv？
+
+相比依赖虚拟机/容器的 Docker 或体积较大的 Electron 桌面方案，OxEnv 采用更轻量的原生分层设计：
+
+- **Rust 核心引擎（`oxenv-core`）**：统一封装服务目录、宿主机环境检测、进程生命周期管理、端口探测、日志查看与项目配置解析。
+- **CLI 优先（`oxenv-cli`）**：轻量可脚本化命令行工具，支持 `--json` 输出，便于自动化与后续接入 AI/MCP。
+- **轻量桌面端（`apps/desktop`）**：基于 **Tauri 2 + React + TypeScript + Tailwind CSS**，直接调用 `oxenv-core`，无需打包 Chromium 与 Node。
+- **项目级隔离**：通过 `.oxenv.toml` 为每个项目声明所需的运行时版本、服务与本地域名。
+
+## 目录结构
+
+```text
+oxenv/
+├── crates/
+│   ├── oxenv-core/        # Rust 核心引擎（服务目录、检测、进程、端口、项目状态）
+│   └── oxenv-cli/         # `oxenv` 命令行工具
+├── apps/
+│   └── desktop/           # Tauri 2 + React + Vite + Tailwind CSS 桌面端
+├── docs/
+│   ├── architecture.md    # 架构设计与模块边界
+│   └── roadmap.md         # v0.1 到 v1.0 路线图
+└── .github/               # CI 工作流与 Issue/PR 模板
+```
+
+## 快速开始
+
+### 环境要求
+
+- Rust `1.85+`（edition `2024`）
+- Node.js `20+` 与 `npm`（仅桌面前端需要）
+- [Tauri 2 平台依赖](https://v2.tauri.app/start/prerequisites/)（仅打包/运行桌面端二进制时需要）
+
+### 构建与使用 CLI
+
+```bash
+# 运行测试
+cargo test --workspace
+
+# 查看宿主机与已安装环境
+cargo run -p oxenv-cli -- doctor
+cargo run -p oxenv-cli -- services
+cargo run -p oxenv-cli -- ports
+
+# JSON 输出
+cargo run -p oxenv-cli -- --json services
+
+# 初始化项目配置（.oxenv.toml）
+cargo run -p oxenv-cli -- project init ./my-app
+cargo run -p oxenv-cli -- project list
+```
+
+### 运行桌面端 UI
+
+```bash
+cd apps/desktop
+npm install
+
+# 浏览器预览（非 Tauri 环境自动切换预览数据）
+npm run dev
+
+# 启动原生 Tauri 2 桌面应用
+npm run tauri dev
+```
+
+## 路线图
+
+完整计划见 [docs/roadmap.md](./docs/roadmap.md)，后续重点包括：
+
+- 多版本二进制下载与 SHA256 校验管理
+- 本地反向代理与自动 HTTPS（`mkcert`）
+- 最小权限助手进程（用于 `80`/`443` 端口与本地域名/hosts 管理）
+- Shell 集成（按目录自动切换 `PATH`）
+- 内置 **MCP Server**，让 AI 编程助手可安全查询/控制本地环境
+
+## 参与贡献
+
+欢迎贡献代码与想法，请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md)。
+
+## 开源协议
+
+采用双协议许可（任选其一）：
+
+- [MIT License](./LICENSE-MIT)
+- [Apache License, Version 2.0](./LICENSE-APACHE)
