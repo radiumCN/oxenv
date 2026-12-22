@@ -1,4 +1,6 @@
 import { Copy, ExternalLink, ShieldCheck } from "lucide-react";
+import { Select } from "../components/Select";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type { ProxyEngine, ProxySyncResult, SiteRecord } from "../types";
 
@@ -72,14 +74,23 @@ export function SitesTab({
           placeholder={t.sites.upstreamPlaceholder}
           className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
         />
-        <select
+        <Select<ProxyEngine>
           value={siteEngine}
-          onChange={(e) => onSiteEngineChange(e.target.value as ProxyEngine)}
-          className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none"
-        >
-          <option value="caddy">Caddy</option>
-          <option value="nginx">Nginx</option>
-        </select>
+          onChange={onSiteEngineChange}
+          className="min-w-[120px]"
+          options={[
+            {
+              value: "caddy",
+              label: "Caddy",
+              icon: <ServiceIcon id="caddy" size="xs" />,
+            },
+            {
+              value: "nginx",
+              label: "Nginx",
+              icon: <ServiceIcon id="nginx" size="xs" />,
+            },
+          ]}
+        />
         <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
           <input
             type="checkbox"

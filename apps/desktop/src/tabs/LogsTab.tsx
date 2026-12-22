@@ -1,4 +1,6 @@
 import { Copy, FolderOpen } from "lucide-react";
+import { Select } from "../components/Select";
+import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type { DetectedService } from "../types";
 
@@ -31,17 +33,16 @@ export function LogsTab({
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-3">
-        <select
+        <Select
           value={selectedLogSvc}
-          onChange={(e) => onSelectLogSvc(e.target.value)}
-          className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-100 outline-none"
-        >
-          {daemonServices.map((svc) => (
-            <option key={svc.id} value={svc.id}>
-              {svc.name}
-            </option>
-          ))}
-        </select>
+          onChange={onSelectLogSvc}
+          className="min-w-[160px]"
+          options={daemonServices.map((svc) => ({
+            value: svc.id,
+            label: svc.name,
+            icon: <ServiceIcon id={svc.id} size="xs" />,
+          }))}
+        />
         <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
           <input
             type="checkbox"
