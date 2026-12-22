@@ -1,191 +1,205 @@
 import type { ReactNode } from "react";
+import { Globe, Mail, ShieldCheck } from "lucide-react";
 import {
-  Box,
-  Coffee,
-  Cpu,
-  Database,
-  Feather,
-  Gem,
-  Globe,
-  Hexagon,
-  Layers,
-  Leaf,
-  Lock,
-  Mail,
-  Rabbit,
-  ShieldCheck,
-  Terminal,
-  Zap,
-} from "lucide-react";
+  siApache,
+  siApachetomcat,
+  siBun,
+  siCaddy,
+  siDeno,
+  siFlutter,
+  siGo,
+  siMariadb,
+  siMongodb,
+  siMysql,
+  siNginx,
+  siNodedotjs,
+  siOpenjdk,
+  siPhp,
+  siPostgresql,
+  siPython,
+  siRabbitmq,
+  siRedis,
+  siRuby,
+  siRust,
+  type SimpleIcon,
+} from "simple-icons";
 
 interface BrandMeta {
   label: string;
   bg: string;
   ring: string;
-  text: string;
+  color: string;
+  si?: SimpleIcon;
   icon?: ReactNode;
 }
 
 const BRAND_MAP: Record<string, BrandMeta> = {
   node: {
     label: "JS",
-    bg: "bg-emerald-500/15",
-    ring: "ring-emerald-500/30",
-    text: "text-emerald-400",
-    icon: <Hexagon className="h-3/5 w-3/5" />,
+    bg: "bg-[#5FA04E]/15",
+    ring: "ring-[#5FA04E]/35",
+    color: "#68B555",
+    si: siNodedotjs,
   },
   bun: {
     label: "Bun",
-    bg: "bg-amber-100/15",
-    ring: "ring-amber-200/30",
-    text: "text-amber-100",
-    icon: <Zap className="h-3/5 w-3/5" />,
+    bg: "bg-[#FBF0DF]/12",
+    ring: "ring-[#FBF0DF]/30",
+    color: "#FBF0DF",
+    si: siBun,
   },
   deno: {
     label: "Dn",
-    bg: "bg-zinc-200/15",
+    bg: "bg-zinc-200/12",
     ring: "ring-zinc-300/30",
-    text: "text-zinc-100",
-    icon: <Terminal className="h-3/5 w-3/5" />,
+    color: "#F4F4F5",
+    si: siDeno,
   },
   rust: {
     label: "Rs",
     bg: "bg-orange-500/15",
-    ring: "ring-orange-500/30",
-    text: "text-orange-400",
-    icon: <Cpu className="h-3/5 w-3/5" />,
+    ring: "ring-orange-500/35",
+    color: "#F97316",
+    si: siRust,
   },
   go: {
     label: "Go",
-    bg: "bg-cyan-500/15",
-    ring: "ring-cyan-500/30",
-    text: "text-cyan-300",
+    bg: "bg-[#00ADD8]/15",
+    ring: "ring-[#00ADD8]/35",
+    color: "#00ADD8",
+    si: siGo,
   },
   python: {
     label: "Py",
-    bg: "bg-blue-500/15",
-    ring: "ring-yellow-400/35",
-    text: "text-yellow-300",
+    bg: "bg-[#3776AB]/18",
+    ring: "ring-[#FFD43B]/35",
+    color: "#5EA4E0",
+    si: siPython,
   },
   php: {
     label: "PHP",
-    bg: "bg-indigo-500/15",
-    ring: "ring-indigo-400/35",
-    text: "text-indigo-300",
+    bg: "bg-[#777BB4]/18",
+    ring: "ring-[#8B8FD1]/35",
+    color: "#989CD6",
+    si: siPhp,
   },
   java: {
     label: "Jv",
-    bg: "bg-orange-500/15",
-    ring: "ring-orange-400/35",
-    text: "text-orange-300",
-    icon: <Coffee className="h-3/5 w-3/5" />,
+    bg: "bg-amber-500/15",
+    ring: "ring-amber-400/35",
+    color: "#F59E0B",
+    si: siOpenjdk,
   },
   ruby: {
     label: "Rb",
-    bg: "bg-rose-500/15",
-    ring: "ring-rose-500/35",
-    text: "text-rose-400",
-    icon: <Gem className="h-3/5 w-3/5" />,
+    bg: "bg-[#CC342D]/18",
+    ring: "ring-[#E5484D]/35",
+    color: "#F0564F",
+    si: siRuby,
   },
   flutter: {
     label: "Fl",
-    bg: "bg-sky-500/15",
-    ring: "ring-sky-400/35",
-    text: "text-sky-300",
-    icon: <Layers className="h-3/5 w-3/5" />,
+    bg: "bg-[#02569B]/20",
+    ring: "ring-[#54C5F8]/35",
+    color: "#54C5F8",
+    si: siFlutter,
   },
   nginx: {
     label: "N",
-    bg: "bg-green-500/15",
-    ring: "ring-green-500/35",
-    text: "text-green-400",
+    bg: "bg-[#009639]/15",
+    ring: "ring-[#00B44B]/35",
+    color: "#22C55E",
+    si: siNginx,
   },
   apache: {
     label: "A",
-    bg: "bg-red-500/15",
-    ring: "ring-red-400/35",
-    text: "text-red-300",
-    icon: <Feather className="h-3/5 w-3/5" />,
+    bg: "bg-[#7C297D]/20",
+    ring: "ring-[#C084FC]/35",
+    color: "#C86DD7",
+    si: siApache,
   },
   caddy: {
     label: "C",
-    bg: "bg-sky-500/15",
-    ring: "ring-sky-500/35",
-    text: "text-sky-300",
-    icon: <Lock className="h-3/5 w-3/5" />,
+    bg: "bg-[#1F88C0]/18",
+    ring: "ring-[#38BDF8]/35",
+    color: "#38BDF8",
+    si: siCaddy,
   },
   tomcat: {
     label: "Tc",
-    bg: "bg-yellow-500/15",
-    ring: "ring-yellow-500/35",
-    text: "text-yellow-300",
+    bg: "bg-[#F8DC75]/15",
+    ring: "ring-[#F8DC75]/35",
+    color: "#F8DC75",
+    si: siApachetomcat,
   },
   http_server: {
     label: "H",
     bg: "bg-zinc-500/15",
     ring: "ring-zinc-400/30",
-    text: "text-zinc-200",
-    icon: <Globe className="h-3/5 w-3/5" />,
+    color: "#E4E4E7",
+    icon: <Globe className="h-[58%] w-[58%]" />,
   },
   postgres: {
     label: "PG",
-    bg: "bg-blue-500/15",
-    ring: "ring-blue-400/35",
-    text: "text-blue-300",
-    icon: <Database className="h-3/5 w-3/5" />,
+    bg: "bg-[#4169E1]/18",
+    ring: "ring-[#60A5FA]/35",
+    color: "#6A95FF",
+    si: siPostgresql,
   },
   mysql: {
     label: "My",
-    bg: "bg-sky-500/15",
-    ring: "ring-amber-400/35",
-    text: "text-sky-300",
+    bg: "bg-[#4479A1]/18",
+    ring: "ring-[#F29111]/35",
+    color: "#4FA4D8",
+    si: siMysql,
   },
   mariadb: {
     label: "Ma",
-    bg: "bg-teal-500/15",
+    bg: "bg-[#003545]/40",
     ring: "ring-teal-400/35",
-    text: "text-teal-300",
+    color: "#5EEAD4",
+    si: siMariadb,
   },
   mongodb: {
     label: "Mg",
-    bg: "bg-emerald-500/15",
-    ring: "ring-emerald-400/35",
-    text: "text-emerald-400",
-    icon: <Leaf className="h-3/5 w-3/5" />,
+    bg: "bg-[#47A248]/15",
+    ring: "ring-[#47A248]/35",
+    color: "#4ADE80",
+    si: siMongodb,
   },
   redis: {
     label: "Rd",
-    bg: "bg-red-500/15",
-    ring: "ring-red-500/35",
-    text: "text-red-400",
-    icon: <Box className="h-3/5 w-3/5" />,
+    bg: "bg-[#FF4438]/15",
+    ring: "ring-[#FF4438]/35",
+    color: "#FF5A4E",
+    si: siRedis,
   },
   memcached: {
     label: "Mc",
     bg: "bg-teal-500/15",
-    ring: "ring-teal-500/30",
-    text: "text-teal-300",
+    ring: "ring-teal-400/35",
+    color: "#5EEAD4",
   },
   rabbitmq: {
     label: "MQ",
-    bg: "bg-orange-500/15",
-    ring: "ring-orange-500/35",
-    text: "text-orange-400",
-    icon: <Rabbit className="h-3/5 w-3/5" />,
+    bg: "bg-[#FF6600]/15",
+    ring: "ring-[#FF6600]/35",
+    color: "#FF7A1F",
+    si: siRabbitmq,
   },
   mailpit: {
     label: "Mp",
     bg: "bg-violet-500/15",
     ring: "ring-violet-400/35",
-    text: "text-violet-300",
-    icon: <Mail className="h-3/5 w-3/5" />,
+    color: "#C4B5FD",
+    icon: <Mail className="h-[58%] w-[58%]" />,
   },
   mkcert: {
     label: "CA",
     bg: "bg-emerald-500/15",
-    ring: "ring-emerald-500/35",
-    text: "text-emerald-300",
-    icon: <ShieldCheck className="h-3/5 w-3/5" />,
+    ring: "ring-emerald-400/35",
+    color: "#6EE7B7",
+    icon: <ShieldCheck className="h-[58%] w-[58%]" />,
   },
 };
 
@@ -206,13 +220,27 @@ export function ServiceIcon({
     label: id.slice(0, 2).toUpperCase(),
     bg: "bg-zinc-800",
     ring: "ring-zinc-700",
-    text: "text-zinc-300",
+    color: "#D4D4D8",
   };
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ring-1 ${SIZE_CLASSES[size]} ${meta.bg} ${meta.ring} ${meta.text}`}
+      className={`inline-flex shrink-0 items-center justify-center font-bold tracking-tight ring-1 ${SIZE_CLASSES[size]} ${meta.bg} ${meta.ring}`}
+      style={{ color: meta.color }}
+      aria-hidden="true"
     >
-      {meta.icon ?? meta.label}
+      {meta.si ? (
+        <svg
+          viewBox="0 0 24 24"
+          className="h-[62%] w-[62%]"
+          fill="currentColor"
+          role="img"
+          aria-label={meta.si.title}
+        >
+          <path d={meta.si.path} />
+        </svg>
+      ) : (
+        (meta.icon ?? meta.label)
+      )}
     </span>
   );
 }
