@@ -16,6 +16,10 @@ import { OverviewTab } from "./tabs/OverviewTab";
 import { PortsTab } from "./tabs/PortsTab";
 import { ProjectsTab } from "./tabs/ProjectsTab";
 import { ServicesTab } from "./tabs/ServicesTab";
+import {
+  ServiceWorkspaceTab,
+  type WorkspaceSubTab,
+} from "./tabs/ServiceWorkspaceTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { SitesTab } from "./tabs/SitesTab";
 import { VersionsTab } from "./tabs/VersionsTab";
@@ -39,6 +43,9 @@ import type {
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
+  const [activeServiceId, setActiveServiceId] = useState<string | null>(null);
+  const [workspaceSubTab, setWorkspaceSubTab] =
+    useState<WorkspaceSubTab>("service");
   const [locale, setLocale] = useState<Locale>(loadInitialLocale);
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [showMissing, setShowMissing] = useState<boolean>(false);
@@ -274,7 +281,7 @@ export default function App() {
   }, [tab]);
 
   useEffect(() => {
-    if (tab !== "versions") return;
+    if (tab !== "versions" && tab !== "workspace") return;
     let active = true;
     api
       .listSupportedReleaseServices()
@@ -950,6 +957,20 @@ export default function App() {
     });
   };
 
+  const handleOpenWorkspace = useCallback(
+    (serviceId: string) => {
+      setActiveServiceId(serviceId);
+      setWorkspaceSubTab("service");
+      setTab("workspace");
+    },
+    []
+  );
+
+  const activeService = useMemo(
+    () => services.find((s) => s.id === activeServiceId) ?? null,
+    [services, activeServiceId]
+  );
+
   return (
     <div
       className={`flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 ${
@@ -965,7 +986,17 @@ export default function App() {
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar
           tab={tab}
+          activeServiceId={activeServiceId}
           onSelectTab={setTab}
+          onSelectService={handleOpenWorkspace}
+          onToggleService={(svc) => void handleToggleService(svc)}
+          onStartAll={() => void handleStartAll()}
+          onStopAll={() => void handleStopAll()}
+          onRefresh={() => void refreshAll()}
+          onOpenLogsDir={() => void api.openLogsDir()}
+          loading={loading}
+          isBusy={isBusy}
+          services={services}
           locale={locale}
           isDesktop={api.isDesktop()}
           appVersion={updateInfo?.current_version ?? appVersion}
@@ -976,7 +1007,9 @@ export default function App() {
           <header className="flex items-center justify-between border-b border-zinc-800/80 px-6 py-4">
             <div>
               <h1 className="text-lg font-semibold tracking-tight">
-                {t.nav[tab]}
+                {tab === "workspace"
+                  ? (activeService?.name ?? t.nav.services)
+                  : t.nav[tab]}
               </h1>
               <p className="text-xs text-zinc-400">
                 {summary
@@ -1038,6 +1071,38 @@ export default function App() {
                 daemonServices={daemonServices}
                 currentEnv={currentEnv}
                 serviceDesc={serviceDesc}
+              />
+            )}
+
+            {tab === "workspace" && activeService && (
+              <ServiceWorkspaceTab
+                service={activeService}
+                subTab={workspaceSubTab}
+                onSelectSubTab={setWorkspaceSubTab}
+                locale={locale}
+                serviceDesc={serviceDesc}
+                versions={versions}
+                userEnv={userEnv}
+                settings={settings}
+                supportedReleaseServices={supportedReleaseServices}
+                installProgress={installProgress}
+                isBusy={isBusy}
+                onToggleEnabled={(svc) => void handleToggleEnabled(svc)}
+                onToggleService={(svc) => void handleToggleService(svc)}
+                onRestartService={(svc) => void handleRestartService(svc)}
+                onOpenConfigDir={(id) => void handleOpenConfigDir(id)}
+                onInitPostgres={() => void handleInitPostgres()}
+                onUninstallService={(svc) => void handleUninstallService(svc)}
+                onOpenSystemApps={() => void handleOpenSystemApps()}
+                onRevealPath={(p) => void handleRevealPath(p)}
+                onUseVersion={(v) => void handleUseVersion(v)}
+                onAddUserPath={(dir) => void handleAddUserPath(dir)}
+                onUninstallVersion={(v) => void handleUninstallVersion(v)}
+                onToggleAutoWriteEnv={(en) => void handleToggleAutoWriteEnv(en)}
+                onInstallRelease={(rel) => void handleInstallRelease(rel)}
+                onCopyText={(txt) => void handleCopyText(txt)}
+                onNotice={setNotice}
+                onError={setError}
               />
             )}
 

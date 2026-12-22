@@ -1,0 +1,626 @@
+import { useEffect, useState } from "react";
+import {
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  Play,
+  RotateCw,
+  Square,
+  Trash2,
+} from "lucide-react";
+import { OriginBadge, StatusBadge } from "../components/Badges";
+import { ConfigEditor } from "../components/ConfigEditor";
+import { ServiceIcon } from "../components/ServiceIcon";
+import { MESSAGES, type Locale } from "../i18n";
+import { api } from "../lib/api";
+import type {
+  AvailableRelease,
+  DetectedService,
+  InstalledVersion,
+  InstallProgress,
+  OxEnvSettings,
+  UserEnvSnapshot,
+} from "../types";
+
+export type WorkspaceSubTab = "service" | "versions" | "config" | "logs";
+
+export function ServiceWorkspaceTab({
+  service,
+  subTab,
+  onSelectSubTab,
+  locale,
+  serviceDesc,
+  versions,
+  userEnv,
+  settings,
+  supportedReleaseServices,
+  installProgress,
+  isBusy,
+  onToggleEnabled,
+  onToggleService,
+  onRestartService,
+  onOpenConfigDir,
+  onInitPostgres,
+  onUninstallService,
+  onOpenSystemApps,
+  onRevealPath,
+  onUseVersion,
+  onAddUserPath,
+  onUninstallVersion,
+  onToggleAutoWriteEnv,
+  onInstallRelease,
+  onCopyText,
+  onNotice,
+  onError,
+}: {
+  service: DetectedService;
+  subTab: WorkspaceSubTab;
+  onSelectSubTab: (t: WorkspaceSubTab) => void;
+  locale: Locale;
+  serviceDesc: (svc: DetectedService) => string;
+  versions: InstalledVersion[];
+  userEnv: UserEnvSnapshot | null;
+  settings: OxEnvSettings | null;
+  supportedReleaseServices: string[];
+  installProgress: InstallProgress | null;
+  isBusy: (key: string) => boolean;
+  onToggleEnabled: (svc: DetectedService) => void;
+  onToggleService: (svc: DetectedService) => void;
+  onRestartService: (svc: DetectedService) => void;
+  onOpenConfigDir: (svcId: string) => void;
+  onInitPostgres: () => void;
+  onUninstallService: (svc: DetectedService) => void;
+  onOpenSystemApps: () => void;
+  onRevealPath: (path: string) => void;
+  onUseVersion: (v: InstalledVersion) => void;
+  onAddUserPath: (dir: string) => void;
+  onUninstallVersion: (v: InstalledVersion) => void;
+  onToggleAutoWriteEnv: (enabled: boolean) => void;
+  onInstallRelease: (rel: AvailableRelease) => void;
+  onCopyText: (text: string) => void;
+  onNotice: (msg: string | null) => void;
+  onError: (msg: string | null) => void;
+}) {
+  const t = MESSAGES[locale];
+  const tw = t.workspace;
+
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const [confirmUninstallVerKey, setConfirmUninstallVerKey] = useState<
+    string | null
+  >(null);
+  const [releases, setReleases] = useState<AvailableRelease[]>([]);
+  const [releasesLoading, setReleasesLoading] = useState(false);
+  const [logs, setLogs] = useState<string[]>([]);
+  const [liveLogs, setLiveLogs] = useState(false);
+  const [confirmClearLogs, setConfirmClearLogs] = useState(false);
+
+  const serviceVersions = versions.filter((v) => v.service_id === service.id);
+  const hasConfig = [
+    "nginx",
+    "caddy",
+    "redis",
+    "mysql",
+    "mariadb",
+    "mongodb",
+  ].includes(service.id);
+  const hasReleases = supportedReleaseServices.includes(service.id);
+
+  useEffect(() => {
+    setConfirmUninstall(false);
+    setConfirmUninstallVerKey(null);
+    setConfirmClearLogs(false);
+  }, [service.id]);
+
+  // Fetch downloadable releases for this service when the Versions sub-tab is active.
+  useEffect(() => {
+    if (subTab !== "versions" || !hasReleases) {
+      setReleases([]);
+      return;
+    }
+    let active = true;
+    setReleasesLoading(true);
+    api
+      .listAvailableVersions(service.id, false, 12)
+      .then((rows) => {
+        if (active) setReleases(rows);
+      })
+      .catch((err) => {
+        if (active) onError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (active) setReleasesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [subTab, service.id, hasReleases, versions, onError]);
+
+  // Load/stream logs when the Logs sub-tab is active.
+  useEffect(() => {
+    if (subTab !== "logs" || !service.is_daemon) return;
+    let active = true;
+    api
+      .getServiceLogs(service.id, 120)
+      .then((lines) => {
+        if (active) setLogs(lines);
+      })
+      .catch((err) => {
+        if (active) onError(err instanceof Error ? err.message : String(err));
+      });
+    let unlisten: (() => void) | undefined;
+    if (liveLogs) {
+      void api.startLogStream(service.id, 120);
+      api
+        .onLogLines((payload) => {
+          if (active && payload.service_id === service.id) {
+            setLogs(payload.lines);
+          }
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+      unlisten?.();
+      if (liveLogs) {
+        void api.stopLogStream();
+      }
+    };
+  }, [subTab, service.id, service.is_daemon, liveLogs, onError]);
+
+  const handleClearLogs = async () => {
+    if (!confirmClearLogs) {
+      setConfirmClearLogs(true);
+      window.setTimeout(() => setConfirmClearLogs(false), 3000);
+      return;
+    }
+    setConfirmClearLogs(false);
+    try {
+      await api.clearServiceLogs(service.id);
+      setLogs([]);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const tabs: { id: WorkspaceSubTab; label: string; show: boolean }[] = [
+    { id: "service", label: tw.tabService, show: true },
+    { id: "versions", label: tw.tabVersions, show: true },
+    { id: "config", label: tw.tabConfig, show: hasConfig },
+    { id: "logs", label: tw.tabLogs, show: service.is_daemon },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* Top FlyEnv-style pill switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-1">
+          {tabs
+            .filter((item) => item.show)
+            .map((item) => (
+              <button
+                key={item.id}
+                onClick={() => onSelectSubTab(item.id)}
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                  subTab === item.id
+                    ? "bg-orange-500 text-zinc-950"
+                    : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <ServiceIcon id={service.id} size="sm" />
+          <span className="text-sm font-semibold">{service.name}</span>
+          <OriginBadge origin={service.origin} locale={locale} />
+          <StatusBadge status={service.status} locale={locale} />
+        </div>
+      </div>
+
+      {subTab === "service" && (
+        <div className="space-y-4">
+          <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <ServiceIcon id={service.id} size="md" />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-semibold">{service.name}</h2>
+                    <span className="text-[11px] uppercase tracking-wider text-zinc-500">
+                      {t.categories[service.category]}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {serviceDesc(service)}
+                  </p>
+                  <div className="mt-3 space-y-1 font-mono text-xs text-zinc-500">
+                    <div>
+                      {service.version ??
+                        (service.installed
+                          ? t.status.installed
+                          : t.services.notDetected)}
+                    </div>
+                    {service.binary_path && (
+                      <div className="flex items-center gap-2">
+                        <span className="truncate">{service.binary_path}</span>
+                        <button
+                          onClick={() => onRevealPath(service.binary_path!)}
+                          className="shrink-0 rounded border border-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                        >
+                          {t.services.openLocation}
+                        </button>
+                      </div>
+                    )}
+                    {service.port && (
+                      <div>
+                        Port: :{service.port}
+                        {service.owner_pid ? ` · PID ${service.owner_pid}` : ""}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {service.is_daemon && (
+                  <>
+                    <button
+                      onClick={() => onToggleEnabled(service)}
+                      disabled={isBusy(`svc:${service.id}:enable`)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+                        service.enabled
+                          ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                          : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {service.enabled ? t.services.enabled : t.services.enable}
+                    </button>
+                    {service.installed && service.managed_pid && (
+                      <button
+                        onClick={() => onRestartService(service)}
+                        disabled={isBusy(`svc:${service.id}:restart`)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:opacity-60"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        {t.services.restart}
+                      </button>
+                    )}
+                    {service.installed && (
+                      <button
+                        onClick={() => onToggleService(service)}
+                        disabled={
+                          service.origin === "external" ||
+                          isBusy(`svc:${service.id}:toggle`)
+                        }
+                        title={
+                          service.origin === "external"
+                            ? t.services.externalTooltip
+                            : undefined
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {service.managed_pid ? (
+                          <>
+                            <Square className="h-3.5 w-3.5" />
+                            {t.services.stop}
+                          </>
+                        ) : (
+                          <>
+                            <Play className="h-3.5 w-3.5" />
+                            {t.services.start}
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {service.installed && (
+                      <button
+                        onClick={() => onOpenConfigDir(service.id)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700"
+                      >
+                        <FolderOpen className="h-3.5 w-3.5" />
+                        {t.services.openConfig}
+                      </button>
+                    )}
+                    {service.id === "postgres" && service.installed && (
+                      <button
+                        onClick={onInitPostgres}
+                        disabled={isBusy("svc:postgres:initdb")}
+                        className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-60"
+                      >
+                        {t.services.initDb}
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {service.installed && (
+                  <button
+                    onClick={() => setConfirmUninstall((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t.services.uninstall}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {confirmUninstall && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-500/25 bg-red-950/20 px-3 py-2 text-xs">
+                {service.default_version ? (
+                  <>
+                    <span className="text-red-200">
+                      {t.services.confirmUninstallManaged(
+                        service.name,
+                        service.default_version
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => onUninstallService(service)}
+                        className="rounded-md bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-500"
+                      >
+                        {t.services.confirmUninstall}
+                      </button>
+                      <button
+                        onClick={() => setConfirmUninstall(false)}
+                        className="rounded-md border border-zinc-700 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
+                      >
+                        {t.services.cancel}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-zinc-300">
+                      {t.services.externalUninstallHint}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={onOpenSystemApps}
+                        className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1 text-zinc-100 hover:bg-zinc-700"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        {t.services.systemUninstall}
+                      </button>
+                      <button
+                        onClick={() => setConfirmUninstall(false)}
+                        className="rounded-md border border-zinc-800 px-2 py-1 text-zinc-400 hover:text-zinc-200"
+                      >
+                        {t.services.cancel}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {subTab === "versions" && (
+        <div className="space-y-5">
+          <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+            <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
+              {t.versions.installedLocal}
+            </div>
+            {serviceVersions.length === 0 ? (
+              <div className="p-6 text-center text-xs text-zinc-500">
+                {t.versions.emptyLocal}{" "}
+                <code className="text-zinc-300">
+                  OXENV_HOME/apps/{service.id}
+                </code>
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <tbody className="divide-y divide-zinc-800/60">
+                  {serviceVersions.map((v) => {
+                    const key = `${v.service_id}-${v.version}`;
+                    return (
+                      <tr key={key}>
+                        <td className="px-4 py-3 font-mono text-zinc-200">
+                          {v.version}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-zinc-500">
+                          {v.bin_dir}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-2">
+                            {v.is_default ? (
+                              <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] text-orange-300">
+                                {t.versions.defaultBadge}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => onUseVersion(v)}
+                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+                              >
+                                {t.versions.setDefault}
+                              </button>
+                            )}
+                            {(userEnv?.managed_paths ?? []).includes(
+                              v.bin_dir
+                            ) ? (
+                              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                                {t.versions.inPathBadge}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => onAddUserPath(v.bin_dir)}
+                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+                              >
+                                {t.settings.envAddPath}
+                              </button>
+                            )}
+                            {confirmUninstallVerKey === key ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => onUninstallVersion(v)}
+                                  className="rounded-md bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-500"
+                                >
+                                  {t.versions.confirmUninstall}
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    setConfirmUninstallVerKey(null)
+                                  }
+                                  className="rounded-md border border-zinc-700 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
+                                >
+                                  {t.versions.cancel}
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmUninstallVerKey(key)}
+                                className="rounded-md border border-zinc-800 px-2.5 py-1 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                              >
+                                {t.versions.uninstall}
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
+              <span className="text-sm font-medium">
+                {t.versions.availableReleases}
+              </span>
+              <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={settings?.auto_write_env ?? true}
+                  onChange={(e) => onToggleAutoWriteEnv(e.target.checked)}
+                  className="accent-orange-500"
+                />
+                {t.versions.autoEnvInstall}
+              </label>
+            </div>
+            {!hasReleases ? (
+              <div className="p-6 text-center text-xs text-zinc-500">
+                {tw.noVersionsForService(service.name)}
+              </div>
+            ) : releasesLoading ? (
+              <div className="p-6 text-center text-xs text-zinc-500">
+                {t.loading}
+              </div>
+            ) : (
+              <table className="w-full text-left text-xs">
+                <tbody className="divide-y divide-zinc-800/60">
+                  {releases.map((rel) => (
+                    <tr key={`${rel.service_id}-${rel.version}`}>
+                      <td className="px-4 py-3 font-mono text-zinc-200">
+                        {rel.version}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-400">
+                        {rel.lts
+                          ? t.versions.channelLts
+                          : t.versions.channelStable}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-500">
+                        {rel.released_at ?? "-"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {rel.installed ? (
+                          <span className="text-[11px] text-emerald-400">
+                            {t.versions.installedBadge}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => onInstallRelease(rel)}
+                            disabled={installProgress !== null}
+                            className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                          >
+                            {t.versions.install}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </div>
+      )}
+
+      {subTab === "config" && (
+        <ConfigEditor
+          serviceId={service.id}
+          serviceName={service.name}
+          locale={locale}
+          onNotice={onNotice}
+          onError={onError}
+          onOpenConfigDir={onOpenConfigDir}
+        />
+      )}
+
+      {subTab === "logs" && (
+        <div className="space-y-3">
+          {!service.is_daemon ? (
+            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-8 text-center text-xs text-zinc-400">
+              {tw.noLogsForService(service.name)}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={liveLogs}
+                    onChange={(e) => setLiveLogs(e.target.checked)}
+                    className="accent-orange-500"
+                  />
+                  {t.logs.liveStream}
+                </label>
+                <div className="ml-auto flex items-center gap-2">
+                  <button
+                    onClick={() => onCopyText(logs.join("\n"))}
+                    disabled={logs.length === 0}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {t.logs.copyLogs}
+                  </button>
+                  <button
+                    onClick={() => void api.openLogsDir()}
+                    className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                  >
+                    <FolderOpen className="h-3 w-3" />
+                    {t.logs.openFolder}
+                  </button>
+                  <button
+                    onClick={() => void handleClearLogs()}
+                    className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+                      confirmClearLogs
+                        ? "border-red-500/60 bg-red-500/20 text-red-200"
+                        : "border-zinc-800 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                    }`}
+                  >
+                    {confirmClearLogs ? t.logs.confirmClear : t.logs.clearLogs}
+                  </button>
+                </div>
+              </div>
+              <pre className="oxenv-scroll min-h-[340px] overflow-x-auto rounded-xl border border-zinc-800/80 bg-zinc-950 p-4 font-mono text-xs leading-relaxed text-zinc-300">
+                {logs.length > 0
+                  ? logs.join("\n")
+                  : t.logs.emptyLogs(service.id)}
+              </pre>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

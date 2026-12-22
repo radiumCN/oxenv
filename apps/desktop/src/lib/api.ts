@@ -20,6 +20,7 @@ import type {
   ProxyEngine,
   ProxySyncResult,
   ResolvedEnv,
+  ServiceConfigFile,
   SiteRecord,
   UpdateInfo,
   UserEnvSnapshot,
@@ -949,6 +950,48 @@ export const api = {
   async openLogsDir(): Promise<void> {
     if (!isTauriRuntime()) return;
     await invoke("open_logs_dir");
+  },
+
+  async readServiceConfig(serviceId: string): Promise<ServiceConfigFile> {
+    if (!isTauriRuntime()) {
+      const supported = ["nginx", "caddy", "redis", "mysql", "mariadb", "mongodb"].includes(
+        serviceId
+      );
+      return {
+        service_id: serviceId,
+        path: supported ? `~/.oxenv/config/${serviceId}/conf` : null,
+        supported,
+        content: supported
+          ? `# Preview ${serviceId} config\n# Edit and click Save in desktop mode.\n`
+          : "",
+      };
+    }
+    return invoke<ServiceConfigFile>("read_service_config", { serviceId });
+  },
+
+  async saveServiceConfig(
+    serviceId: string,
+    content: string
+  ): Promise<ServiceConfigFile> {
+    if (!isTauriRuntime()) {
+      return {
+        service_id: serviceId,
+        path: `~/.oxenv/config/${serviceId}/conf`,
+        supported: true,
+        content,
+      };
+    }
+    return invoke<ServiceConfigFile>("save_service_config", {
+      serviceId,
+      content,
+    });
+  },
+
+  async resetServiceConfig(serviceId: string): Promise<ServiceConfigFile> {
+    if (!isTauriRuntime()) {
+      return api.readServiceConfig(serviceId);
+    }
+    return invoke<ServiceConfigFile>("reset_service_config", { serviceId });
   },
 
   async openServiceDir(

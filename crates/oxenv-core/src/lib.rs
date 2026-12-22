@@ -72,7 +72,9 @@ pub use sysenv::{
     validate_env_value, write_user_env_var,
 };
 pub use template::{
-    ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch, render_base_nginx_conf,
+    ServiceConfigFile, ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch,
+    primary_config_path, read_service_config, render_base_nginx_conf, reset_service_config,
+    save_service_config,
 };
 pub use updater::{CURRENT_VERSION, OXENV_REPO, UpdateInfo, check_for_update, is_newer_version};
 pub use version::{

@@ -249,6 +249,32 @@ export const MESSAGES = {
         `Removed '${dir}' from user PATH.`,
       removeBtn: "Remove",
     },
+    workspace: {
+      tabService: "Service",
+      tabVersions: "Versions",
+      tabConfig: "Config File",
+      tabLogs: "Logs",
+      configSave: "Save",
+      configReload: "Reload",
+      configReset: "Reset Default",
+      configOpenDir: "Open Folder",
+      configUnsaved: "Unsaved changes",
+      configSavedNotice: (svc: string) =>
+        `Saved ${svc} configuration. Restart the service to apply changes.`,
+      configResetNotice: (svc: string) =>
+        `Restored default ${svc} configuration.`,
+      configUnsupported: (svc: string) =>
+        `${svc} does not have a managed configuration file template yet.`,
+      noLogsForService: (svc: string) =>
+        `Logs are available for daemon services (${svc} runs on demand).`,
+      sidebarInstalled: "Installed Services",
+      sidebarQuickStart: "Start all enabled",
+      sidebarQuickStop: "Stop all managed",
+      sidebarQuickRefresh: "Refresh status",
+      sidebarQuickLogs: "Open logs folder",
+      noVersionsForService: (svc: string) =>
+        `No downloadable releases listed for ${svc} yet.`,
+    },
   },
   zh: {
     brandSubtitle: "Rust 本地开发环境",
@@ -496,6 +522,31 @@ export const MESSAGES = {
       envPathRemovedNotice: (dir: string) =>
         `已将 '${dir}' 从用户 PATH 移除。`,
       removeBtn: "移除",
+    },
+    workspace: {
+      tabService: "服务",
+      tabVersions: "版本管理",
+      tabConfig: "配置文件",
+      tabLogs: "日志",
+      configSave: "保存",
+      configReload: "重新加载",
+      configReset: "恢复默认",
+      configOpenDir: "打开目录",
+      configUnsaved: "未保存修改",
+      configSavedNotice: (svc: string) =>
+        `已保存 ${svc} 配置文件，重启服务后生效。`,
+      configResetNotice: (svc: string) => `已恢复 ${svc} 默认配置文件。`,
+      configUnsupported: (svc: string) =>
+        `${svc} 暂无内置托管配置文件模板。`,
+      noLogsForService: (svc: string) =>
+        `仅守护进程服务提供运行日志（${svc} 为按需运行工具）。`,
+      sidebarInstalled: "已安装服务",
+      sidebarQuickStart: "一键启用全部",
+      sidebarQuickStop: "停止全部托管",
+      sidebarQuickRefresh: "刷新状态",
+      sidebarQuickLogs: "打开日志目录",
+      noVersionsForService: (svc: string) =>
+        `当前清单中暂无 ${svc} 的可下载版本。`,
     },
   },
 } as const;

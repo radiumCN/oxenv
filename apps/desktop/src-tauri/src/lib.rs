@@ -8,8 +8,8 @@ use std::time::Duration;
 use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
     OxEnvBackup, OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord,
-    ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UpdateInfo,
-    UserEnvSnapshot,
+    ProjectUpReport, ProxyEngine, ProxySyncResult, ResolvedEnv, ServiceConfigFile, SiteRecord,
+    UpdateInfo, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -1021,6 +1021,44 @@ async fn init_postgres_db() -> Result<String, String> {
 }
 
 #[tauri::command]
+async fn read_service_config(service_id: String) -> Result<ServiceConfigFile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let sites = engine.list_sites().map_err(|e| e.to_string())?;
+        oxenv_core::read_service_config(&engine.paths, &service_id, &sites)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_service_config(
+    service_id: String,
+    content: String,
+) -> Result<ServiceConfigFile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        oxenv_core::save_service_config(&engine.paths, &service_id, &content)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn reset_service_config(service_id: String) -> Result<ServiceConfigFile, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let engine = open_engine()?;
+        let sites = engine.list_sites().map_err(|e| e.to_string())?;
+        oxenv_core::reset_service_config(&engine.paths, &service_id, &sites)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn open_service_dir(service_id: String, kind: String) -> Result<String, String> {
     if oxenv_core::find_spec(&service_id).is_none() {
         return Err(format!("unknown service id: {service_id}"));
@@ -1223,6 +1261,9 @@ pub fn run() {
             remove_user_path,
             open_logs_dir,
             open_service_dir,
+            read_service_config,
+            save_service_config,
+            reset_service_config,
             init_postgres_db,
             kill_port_process,
             set_tray_locale,

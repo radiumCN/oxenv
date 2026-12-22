@@ -1,10 +1,103 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use serde::{Deserialize, Serialize};
+
 use crate::config::OxEnvPaths;
 use crate::detector::find_binary;
 use crate::error::{OxEnvError, Result};
 use crate::proxy::{SiteRecord, sync_proxy_configs};
+
+/// Structured view of a daemon's primary managed configuration file.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ServiceConfigFile {
+    pub service_id: String,
+    pub path: Option<String>,
+    pub supported: bool,
+    pub content: String,
+}
+
+/// Return the strictly allowlisted primary configuration file path for a supported service.
+pub fn primary_config_path(paths: &OxEnvPaths, service_id: &str) -> Option<PathBuf> {
+    let cfg_dir = paths.service_config_dir(service_id);
+    match service_id {
+        "caddy" => Some(cfg_dir.join("Caddyfile")),
+        "nginx" => Some(cfg_dir.join("nginx.conf")),
+        "redis" => Some(cfg_dir.join("redis.conf")),
+        "mysql" | "mariadb" => Some(cfg_dir.join("my.cnf")),
+        "mongodb" => Some(cfg_dir.join("mongod.conf")),
+        _ => None,
+    }
+}
+
+/// Read a service's primary managed configuration file, generating the default template if absent.
+pub fn read_service_config(
+    paths: &OxEnvPaths,
+    service_id: &str,
+    sites: &[SiteRecord],
+) -> Result<ServiceConfigFile> {
+    let Some(path) = primary_config_path(paths, service_id) else {
+        return Ok(ServiceConfigFile {
+            service_id: service_id.to_string(),
+            path: None,
+            supported: false,
+            content: String::new(),
+        });
+    };
+    if !path.is_file() {
+        let _ = prepare_service_launch(paths, service_id, sites)?;
+    }
+    let content = std::fs::read_to_string(&path).unwrap_or_default();
+    Ok(ServiceConfigFile {
+        service_id: service_id.to_string(),
+        path: Some(path.display().to_string()),
+        supported: true,
+        content,
+    })
+}
+
+/// Overwrite a service's allowlisted primary configuration file.
+pub fn save_service_config(
+    paths: &OxEnvPaths,
+    service_id: &str,
+    content: &str,
+) -> Result<ServiceConfigFile> {
+    let Some(path) = primary_config_path(paths, service_id) else {
+        return Err(OxEnvError::Process(format!(
+            "service '{service_id}' does not have an editable configuration template"
+        )));
+    };
+    if let Some(parent) = path.parent() {
+        ensure_dir(parent)?;
+    }
+    write_file(&path, content)?;
+    Ok(ServiceConfigFile {
+        service_id: service_id.to_string(),
+        path: Some(path.display().to_string()),
+        supported: true,
+        content: content.to_string(),
+    })
+}
+
+/// Restore a service's primary configuration file to its default OxEnv template.
+pub fn reset_service_config(
+    paths: &OxEnvPaths,
+    service_id: &str,
+    sites: &[SiteRecord],
+) -> Result<ServiceConfigFile> {
+    let Some(path) = primary_config_path(paths, service_id) else {
+        return Err(OxEnvError::Process(format!(
+            "service '{service_id}' does not have an editable configuration template"
+        )));
+    };
+    if path.exists() {
+        std::fs::remove_file(&path).map_err(|source| OxEnvError::Io {
+            path: path.display().to_string(),
+            source,
+        })?;
+    }
+    read_service_config(paths, service_id, sites)
+}
 
 /// Concrete launch command, arguments, and prepared config/data paths for a daemon service.
 #[derive(Debug, Clone)]
@@ -328,6 +421,16 @@ mod tests {
 
         let rabbit = prepare_service_launch(&paths, "rabbitmq", &[]).expect("rabbitmq");
         assert!(rabbit.data_dir.as_ref().unwrap().is_dir());
+
+        let loaded = read_service_config(&paths, "nginx", &[]).expect("read nginx cfg");
+        assert!(loaded.supported && loaded.content.contains("oxenv.conf"));
+        let saved = save_service_config(&paths, "nginx", "# custom nginx\n").expect("save");
+        assert_eq!(saved.content, "# custom nginx\n");
+        let reset = reset_service_config(&paths, "nginx", &[]).expect("reset");
+        assert!(reset.content.contains("oxenv.conf"));
+
+        let unsupported = read_service_config(&paths, "node", &[]).expect("unsupported");
+        assert!(!unsupported.supported);
 
         let _ = std::fs::remove_dir_all(&temp);
     }

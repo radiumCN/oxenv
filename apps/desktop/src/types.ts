@@ -178,3 +178,10 @@ export interface UpdateInfo {
   notes: string | null;
   has_published_release: boolean;
 }
+
+export interface ServiceConfigFile {
+  service_id: string;
+  path: string | null;
+  supported: boolean;
+  content: string;
+}
