@@ -807,6 +807,7 @@ pub fn validate_download_url(url: &str) -> Result<()> {
 }
 
 fn fetch_cached_text(cache_path: &PathBuf, url: &str, use_cache: bool) -> Result<String> {
+    let stale_cache = std::fs::read_to_string(cache_path).ok();
     if use_cache
         && cache_path.is_file()
         && let Ok(meta) = std::fs::metadata(cache_path)
@@ -814,17 +815,23 @@ fn fetch_cached_text(cache_path: &PathBuf, url: &str, use_cache: bool) -> Result
         && SystemTime::now()
             .duration_since(modified)
             .is_ok_and(|age| age < CACHE_TTL)
-        && let Ok(cached) = std::fs::read_to_string(cache_path)
+        && let Some(cached) = stale_cache.clone()
     {
         return Ok(cached);
     }
 
-    let body = http_get_text(url)?;
-    if let Some(parent) = cache_path.parent() {
-        let _ = std::fs::create_dir_all(parent);
+    match http_get_text(url) {
+        Ok(body) => {
+            if let Some(parent) = cache_path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(cache_path, &body);
+            Ok(body)
+        }
+        // Gracefully serve stale cached manifest when upstream is rate-limited or temporarily offline.
+        Err(_) if stale_cache.is_some() => Ok(stale_cache.unwrap()),
+        Err(err) => Err(err),
     }
-    let _ = std::fs::write(cache_path, &body);
-    Ok(body)
 }
 
 fn http_get_text(url: &str) -> Result<String> {
@@ -856,9 +863,9 @@ fn http_get_text(url: &str) -> Result<String> {
         if url.starts_with("https://api.github.com/")
             && (msg.contains("403") || msg.contains("429"))
         {
-            OxEnvError::Network(format!(
-                "GitHub API rate limit reached for {url}. Set GITHUB_TOKEN or configure a custom mirror via `oxenv config set-manifest-url <url>`. ({msg})"
-            ))
+            OxEnvError::Network(
+                "GitHub API rate limit reached (HTTP 403/429). Set GITHUB_TOKEN env var or configure a custom mirror URL in Settings.".to_string()
+            )
         } else {
             OxEnvError::Network(format!("GET {url} failed: {msg}"))
         }

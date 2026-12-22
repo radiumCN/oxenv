@@ -16,6 +16,7 @@ import {
   Square,
   Terminal,
   Trash2,
+  X,
 } from "lucide-react";
 import {
   loadInitialLocale,
@@ -112,6 +113,7 @@ export default function App() {
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
+  const [availableLoading, setAvailableLoading] = useState<boolean>(false);
   const [releaseService, setReleaseService] = useState<
     "node" | "go" | "bun" | "deno" | "caddy" | "mailpit" | "mkcert"
   >("node");
@@ -207,8 +209,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setError(null);
+    setNotice(null);
+  }, [tab]);
+
+  useEffect(() => {
     if (tab !== "versions") return;
     let active = true;
+    setError(null);
+    setAvailable([]);
+    setAvailableLoading(true);
     api
       .listAvailableVersions(
         releaseService,
@@ -220,6 +230,9 @@ export default function App() {
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => {
+        if (active) setAvailableLoading(false);
       });
     return () => {
       active = false;
@@ -573,7 +586,10 @@ export default function App() {
             <Activity className="h-3.5 w-3.5 text-orange-400" />
             {api.isDesktop() ? t.nativeEngine : t.browserPreview}
           </div>
-          <div className="mt-1 truncate text-[11px] text-zinc-500">
+          <div
+            className="mt-1 truncate text-[11px] text-zinc-500"
+            title={summary?.oxenv_home}
+          >
             {summary?.oxenv_home ?? t.loading}
           </div>
         </div>
@@ -613,13 +629,27 @@ export default function App() {
 
         <div className="flex-1 overflow-y-auto p-6">
           {error && (
-            <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
-              {error}
+            <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
+              <span className="break-words">{error}</span>
+              <button
+                onClick={() => setError(null)}
+                aria-label="Dismiss error"
+                className="shrink-0 rounded p-0.5 text-red-300 hover:bg-red-500/20"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
           {notice && (
-            <div className="mb-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-              {notice}
+            <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
+              <span className="break-words">{notice}</span>
+              <button
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss notice"
+                className="shrink-0 rounded p-0.5 text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 
@@ -1061,36 +1091,56 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60">
-                    {available.map((rel) => (
-                      <tr key={`${rel.service_id}-${rel.version}`}>
-                        <td className="px-4 py-3 font-mono text-zinc-200">
-                          {rel.version}
-                        </td>
-                        <td className="px-4 py-3 text-zinc-400">
-                          {rel.lts
-                            ? t.versions.channelLts
-                            : t.versions.channelStable}
-                        </td>
-                        <td className="px-4 py-3 text-zinc-500">
-                          {rel.released_at ?? "-"}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {rel.installed ? (
-                            <span className="text-[11px] text-emerald-400">
-                              {t.versions.installedBadge}
-                            </span>
-                          ) : (
-                            <button
-                              onClick={() => void handleInstallRelease(rel)}
-                              disabled={installProgress !== null}
-                              className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
-                            >
-                              {t.versions.install}
-                            </button>
-                          )}
+                    {availableLoading ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-4 py-6 text-center text-zinc-500"
+                        >
+                          {t.loading}
                         </td>
                       </tr>
-                    ))}
+                    ) : available.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="px-4 py-6 text-center text-zinc-500"
+                        >
+                          -
+                        </td>
+                      </tr>
+                    ) : (
+                      available.map((rel) => (
+                        <tr key={`${rel.service_id}-${rel.version}`}>
+                          <td className="px-4 py-3 font-mono text-zinc-200">
+                            {rel.version}
+                          </td>
+                          <td className="px-4 py-3 text-zinc-400">
+                            {rel.lts
+                              ? t.versions.channelLts
+                              : t.versions.channelStable}
+                          </td>
+                          <td className="px-4 py-3 text-zinc-500">
+                            {rel.released_at ?? "-"}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            {rel.installed ? (
+                              <span className="text-[11px] text-emerald-400">
+                                {t.versions.installedBadge}
+                              </span>
+                            ) : (
+                              <button
+                                onClick={() => void handleInstallRelease(rel)}
+                                disabled={installProgress !== null}
+                                className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                              >
+                                {t.versions.install}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </section>
