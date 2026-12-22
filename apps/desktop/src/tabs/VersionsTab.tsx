@@ -228,13 +228,13 @@ export function VersionsTab({
                 <button
                   key={svc}
                   onClick={() => onSelectReleaseService(svc)}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition-colors ${
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 font-medium transition-colors ${
                     releaseService === svc
-                      ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                      : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                      ? "border-[var(--ox-input-border)] bg-zinc-800 text-zinc-100 shadow-sm"
+                      : "border-transparent bg-transparent text-zinc-400 hover:bg-[var(--ox-hover)] hover:text-zinc-100"
                   }`}
                 >
-                  <ServiceIcon id={svc} size="xs" />
+                  <ServiceIcon id={svc} size="xs" variant="plain" />
                   {label}
                 </button>
               );
@@ -333,7 +333,7 @@ export function VersionsTab({
                         <button
                           onClick={() => onInstallRelease(rel)}
                           disabled={installProgress !== null}
-                          className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                          className="oxenv-btn-quiet"
                         >
                           {t.versions.install}
                         </button>

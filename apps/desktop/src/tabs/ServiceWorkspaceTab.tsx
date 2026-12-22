@@ -703,7 +703,7 @@ export function ServiceWorkspaceTab({
                           <button
                             onClick={() => onInstallRelease(rel)}
                             disabled={installProgress !== null}
-                            className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
+                            className="oxenv-btn-quiet"
                           >
                             {t.versions.install}
                           </button>
