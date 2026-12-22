@@ -215,91 +215,139 @@ async fn install_version(
 }
 
 #[tauri::command]
-fn uninstall_version(service_id: String, version: String) -> Result<String, String> {
-    open_engine()?
-        .uninstall_version(&service_id, &version)
-        .map(|p| p.display().to_string())
-        .map_err(|e| e.to_string())
+async fn uninstall_version(service_id: String, version: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .uninstall_version(&service_id, &version)
+            .map(|p| p.display().to_string())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn use_version(service_id: String, version: String) -> Result<InstalledVersion, String> {
-    open_engine()?
-        .use_version(&service_id, &version)
-        .map_err(|e| e.to_string())
+async fn use_version(service_id: String, version: String) -> Result<InstalledVersion, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .use_version(&service_id, &version)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn resolve_current_env(path: Option<String>) -> Result<ResolvedEnv, String> {
-    let target = match path {
-        Some(p) => PathBuf::from(p),
-        None => std::env::current_dir().map_err(|e| e.to_string())?,
-    };
-    open_engine()?
-        .resolve_env(&target)
-        .map_err(|e| e.to_string())
+async fn resolve_current_env(path: Option<String>) -> Result<ResolvedEnv, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let target = match path {
+            Some(p) => PathBuf::from(p),
+            None => std::env::current_dir().map_err(|e| e.to_string())?,
+        };
+        open_engine()?
+            .resolve_env(&target)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn list_projects() -> Result<Vec<ProjectRecord>, String> {
-    open_engine()?.list_projects().map_err(|e| e.to_string())
+async fn list_projects() -> Result<Vec<ProjectRecord>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.list_projects().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn init_project(path: String, name: Option<String>) -> Result<ProjectRecord, String> {
-    let (record, _) = open_engine()?
-        .init_project(&PathBuf::from(path), name)
-        .map_err(|e| e.to_string())?;
-    Ok(record)
+async fn init_project(path: String, name: Option<String>) -> Result<ProjectRecord, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (record, _) = open_engine()?
+            .init_project(&PathBuf::from(path), name)
+            .map_err(|e| e.to_string())?;
+        Ok(record)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn start_service(service_id: String) -> Result<(), String> {
-    open_engine()?
-        .start_service(&service_id, None, Vec::new())
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+async fn start_service(service_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .start_service(&service_id, None, Vec::new())
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn stop_service(service_id: String) -> Result<u32, String> {
-    open_engine()?
-        .stop_service(&service_id)
-        .map_err(|e| e.to_string())
+async fn stop_service(service_id: String) -> Result<u32, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .stop_service(&service_id)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn restart_service(service_id: String) -> Result<(), String> {
-    open_engine()?
-        .restart_service(&service_id)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+async fn restart_service(service_id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .restart_service(&service_id)
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn set_service_enabled(service_id: String, enabled: bool) -> Result<Vec<String>, String> {
-    open_engine()?
-        .set_service_enabled(&service_id, enabled)
-        .map_err(|e| e.to_string())
+async fn set_service_enabled(service_id: String, enabled: bool) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .set_service_enabled(&service_id, enabled)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn start_enabled_services() -> Result<BatchServiceReport, String> {
-    open_engine()?
-        .start_enabled_services()
-        .map_err(|e| e.to_string())
+async fn start_enabled_services() -> Result<BatchServiceReport, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?
+            .start_enabled_services()
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn stop_all_managed() -> Result<BatchServiceReport, String> {
-    open_engine()?.stop_all_managed().map_err(|e| e.to_string())
+async fn stop_all_managed() -> Result<BatchServiceReport, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.stop_all_managed().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn get_service_logs(service_id: String, lines: usize) -> Result<Vec<String>, String> {
-    open_engine()?
-        .service_logs(&service_id, lines)
-        .map_err(|e| e.to_string())
+async fn get_service_logs(service_id: String, lines: usize) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .service_logs(&service_id, lines)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -390,22 +438,34 @@ fn toggle_site(id_or_domain: String, enabled: bool) -> Result<SiteRecord, String
 }
 
 #[tauri::command]
-fn issue_site_cert(id_or_domain: String) -> Result<SiteRecord, String> {
-    open_engine()?
-        .issue_site_cert(&id_or_domain)
-        .map_err(|e| e.to_string())
+async fn issue_site_cert(id_or_domain: String) -> Result<SiteRecord, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .issue_site_cert(&id_or_domain)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn sync_proxy_configs() -> Result<ProxySyncResult, String> {
-    open_engine()?
-        .sync_proxy_configs()
-        .map_err(|e| e.to_string())
+async fn sync_proxy_configs() -> Result<ProxySyncResult, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?
+            .sync_proxy_configs()
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn preview_hosts() -> Result<String, String> {
-    open_engine()?.preview_hosts().map_err(|e| e.to_string())
+async fn preview_hosts() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.preview_hosts().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -626,62 +686,98 @@ fn set_auto_write_env(enabled: bool) -> Result<OxEnvSettings, String> {
 }
 
 #[tauri::command]
-fn clean_cache() -> Result<u64, String> {
-    open_engine()?.clean_cache().map_err(|e| e.to_string())
+async fn clean_cache() -> Result<u64, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.clean_cache().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn remove_project(id_or_name: String) -> Result<ProjectRecord, String> {
-    open_engine()?
-        .remove_project(&id_or_name)
-        .map_err(|e| e.to_string())
+async fn remove_project(id_or_name: String) -> Result<ProjectRecord, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .remove_project(&id_or_name)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn project_up(path: String) -> Result<ProjectUpReport, String> {
-    open_engine()?
-        .project_up(&PathBuf::from(path))
-        .map_err(|e| e.to_string())
+async fn project_up(path: String) -> Result<ProjectUpReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .project_up(&PathBuf::from(path))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn project_down(path: String) -> Result<ProjectDownReport, String> {
-    open_engine()?
-        .project_down(&PathBuf::from(path))
-        .map_err(|e| e.to_string())
+async fn project_down(path: String) -> Result<ProjectDownReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .project_down(&PathBuf::from(path))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn get_user_env() -> Result<UserEnvSnapshot, String> {
-    open_engine()?.get_user_env().map_err(|e| e.to_string())
+async fn get_user_env() -> Result<UserEnvSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.get_user_env().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn set_user_env_var(key: String, value: String) -> Result<UserEnvSnapshot, String> {
-    open_engine()?
-        .set_user_env_var(&key, &value)
-        .map_err(|e| e.to_string())
+async fn set_user_env_var(key: String, value: String) -> Result<UserEnvSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .set_user_env_var(&key, &value)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn remove_user_env_var(key: String) -> Result<UserEnvSnapshot, String> {
-    open_engine()?
-        .remove_user_env_var(&key)
-        .map_err(|e| e.to_string())
+async fn remove_user_env_var(key: String) -> Result<UserEnvSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .remove_user_env_var(&key)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn add_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
-    open_engine()?
-        .add_user_path(&PathBuf::from(dir))
-        .map_err(|e| e.to_string())
+async fn add_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .add_user_path(&PathBuf::from(dir))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn remove_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
-    open_engine()?
-        .remove_user_path(&PathBuf::from(dir))
-        .map_err(|e| e.to_string())
+async fn remove_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .remove_user_path(&PathBuf::from(dir))
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

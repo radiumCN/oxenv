@@ -8,6 +8,13 @@ export const MESSAGES = {
     inspectingHost: "Inspecting local host...",
     refresh: "Refresh",
     loading: "Loading...",
+    dismissError: "Dismiss error",
+    dismissNotice: "Dismiss notice",
+    window: {
+      minimize: "Minimize",
+      maximize: "Maximize",
+      close: "Close",
+    },
     nav: {
       overview: "Overview",
       services: "Services",
@@ -226,6 +233,13 @@ export const MESSAGES = {
     inspectingHost: "正在检测本机环境...",
     refresh: "刷新",
     loading: "加载中...",
+    dismissError: "关闭错误提示",
+    dismissNotice: "关闭通知",
+    window: {
+      minimize: "最小化",
+      maximize: "最大化",
+      close: "关闭",
+    },
     nav: {
       overview: "概览",
       services: "服务",

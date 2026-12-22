@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Activity,
@@ -179,7 +180,28 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [busyKeys, setBusyKeys] = useState<Record<string, boolean>>({});
+  const [appVersion, setAppVersion] = useState<string>("0.1.0");
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
+
+  const isBusy = useCallback((key: string) => Boolean(busyKeys[key]), [busyKeys]);
+
+  const runBusy = useCallback(
+    async (key: string, fn: () => Promise<void>) => {
+      setBusyKeys((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+      try {
+        await fn();
+      } finally {
+        setBusyKeys((prev) => {
+          if (!prev[key]) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+    },
+    []
+  );
 
   const t = MESSAGES[locale];
 
@@ -230,6 +252,9 @@ export default function App() {
   // Track maximized state for custom titlebar icon in desktop mode.
   useEffect(() => {
     if (!api.isDesktop()) return;
+    getVersion()
+      .then((v) => setAppVersion(v))
+      .catch(() => {});
     const win = getCurrentWindow();
     let unlisten: (() => void) | undefined;
     win
@@ -433,73 +458,95 @@ export default function App() {
   }, [daemonServices, selectedLogSvc]);
 
   const handleToggleService = async (svc: DetectedService) => {
+    const key = `svc:${svc.id}:toggle`;
+    if (isBusy(key)) return;
     setError(null);
-    try {
-      if (svc.managed_pid) {
-        await api.stopService(svc.id);
-      } else {
-        await api.startService(svc.id);
+    await runBusy(key, async () => {
+      try {
+        if (svc.managed_pid) {
+          await api.stopService(svc.id);
+        } else {
+          await api.startService(svc.id);
+        }
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
       }
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    });
   };
 
   const handleRestartService = async (svc: DetectedService) => {
+    const key = `svc:${svc.id}:restart`;
+    if (isBusy(key)) return;
     setError(null);
-    try {
-      await api.restartService(svc.id);
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy(key, async () => {
+      try {
+        await api.restartService(svc.id);
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleToggleEnabled = async (svc: DetectedService) => {
+    const key = `svc:${svc.id}:enable`;
+    if (isBusy(key)) return;
     setError(null);
-    try {
-      await api.setServiceEnabled(svc.id, !svc.enabled);
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy(key, async () => {
+      try {
+        await api.setServiceEnabled(svc.id, !svc.enabled);
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleStartAll = async () => {
+    if (isBusy("batch:start-all")) return;
     setError(null);
     setNotice(null);
-    try {
-      const rep = await api.startEnabledServices();
-      setNotice(
-        t.services.startAllNotice(rep.affected.length, rep.skipped.length)
-      );
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy("batch:start-all", async () => {
+      try {
+        const rep = await api.startEnabledServices();
+        setNotice(
+          t.services.startAllNotice(rep.affected.length, rep.skipped.length)
+        );
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleStopAll = async () => {
+    if (isBusy("batch:stop-all")) return;
     setError(null);
     setNotice(null);
-    try {
-      const rep = await api.stopAllManaged();
-      setNotice(t.services.stopAllNotice(rep.affected.length));
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy("batch:stop-all", async () => {
+      try {
+        const rep = await api.stopAllManaged();
+        setNotice(t.services.stopAllNotice(rep.affected.length));
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleUseVersion = async (v: InstalledVersion) => {
+    const key = `ver:${v.service_id}-${v.version}:use`;
+    if (isBusy(key)) return;
     setError(null);
-    try {
-      await api.useVersion(v.service_id, v.version);
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy(key, async () => {
+      try {
+        await api.useVersion(v.service_id, v.version);
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleInstallRelease = async (rel: AvailableRelease) => {
@@ -636,51 +683,64 @@ export default function App() {
   };
 
   const handleIssueCert = async (site: SiteRecord) => {
+    const key = `site:${site.id}:cert`;
+    if (isBusy(key)) return;
     setError(null);
-    try {
-      await api.issueSiteCert(site.id);
-      await refreshAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy(key, async () => {
+      try {
+        await api.issueSiteCert(site.id);
+        await refreshAll();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleSyncProxy = async () => {
+    if (isBusy("sites:sync")) return;
     setError(null);
-    try {
-      const [res, hosts] = await Promise.all([
-        api.syncProxyConfigs(),
-        api.previewHosts(),
-      ]);
-      setSyncResult(res);
-      setHostsPreview(hosts);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy("sites:sync", async () => {
+      try {
+        const [res, hosts] = await Promise.all([
+          api.syncProxyConfigs(),
+          api.previewHosts(),
+        ]);
+        setSyncResult(res);
+        setHostsPreview(hosts);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleWriteHosts = async () => {
+    if (isBusy("sites:write-hosts")) return;
     setError(null);
     setNotice(null);
-    try {
-      const res = await api.syncSystemHostsElevated();
-      setNotice(t.sites.hostsWrittenNotice(res.domains.length, res.path));
-      const hosts = await api.previewHosts();
-      setHostsPreview(hosts);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy("sites:write-hosts", async () => {
+      try {
+        const res = await api.syncSystemHostsElevated();
+        setNotice(t.sites.hostsWrittenNotice(res.domains.length, res.path));
+        const hosts = await api.previewHosts();
+        setHostsPreview(hosts);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleTrustCa = async () => {
+    if (isBusy("sites:trust-ca")) return;
     setError(null);
     setNotice(null);
-    try {
-      await api.installLocalCaElevated();
-      setNotice(t.sites.caInstalledNotice);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
+    await runBusy("sites:trust-ca", async () => {
+      try {
+        await api.installLocalCaElevated();
+        setNotice(t.sites.caInstalledNotice);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    });
   };
 
   const handleSaveManifestUrl = async (e: React.FormEvent) => {
@@ -896,14 +956,14 @@ export default function App() {
           <div className="flex h-full items-center">
             <button
               onClick={() => void getCurrentWindow().minimize()}
-              aria-label="Minimize"
+              aria-label={t.window.minimize}
               className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
             >
               <Minus className="h-3.5 w-3.5" />
             </button>
             <button
               onClick={() => void getCurrentWindow().toggleMaximize()}
-              aria-label="Maximize"
+              aria-label={t.window.maximize}
               className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
             >
               {isMaximized ? (
@@ -914,7 +974,7 @@ export default function App() {
             </button>
             <button
               onClick={() => void getCurrentWindow().close()}
-              aria-label="Close"
+              aria-label={t.window.close}
               className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-red-600 hover:text-white"
             >
               <X className="h-3.5 w-3.5" />
@@ -962,7 +1022,7 @@ export default function App() {
               {api.isDesktop() ? t.nativeEngine : t.browserPreview}
             </span>
             <span className="font-mono text-[10px] text-zinc-500">
-              v{updateInfo?.current_version ?? "0.1.0"}
+              v{updateInfo?.current_version ?? appVersion}
             </span>
           </div>
           <div className="mt-1 text-[11px] text-zinc-500">
@@ -1011,7 +1071,7 @@ export default function App() {
               <span className="break-words">{error}</span>
               <button
                 onClick={() => setError(null)}
-                aria-label="Dismiss error"
+                aria-label={t.dismissError}
                 className="shrink-0 rounded p-0.5 text-red-300 hover:bg-red-500/20"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1023,7 +1083,7 @@ export default function App() {
               <span className="break-words">{notice}</span>
               <button
                 onClick={() => setNotice(null)}
-                aria-label="Dismiss notice"
+                aria-label={t.dismissNotice}
                 className="shrink-0 rounded p-0.5 text-emerald-300 hover:bg-emerald-500/20"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1207,14 +1267,16 @@ export default function App() {
                   </label>
                   <button
                     onClick={() => void handleStartAll()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400"
+                    disabled={isBusy("batch:start-all")}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-orange-400 disabled:cursor-wait disabled:opacity-60"
                   >
                     <Play className="h-3.5 w-3.5" />
                     {t.services.startAll}
                   </button>
                   <button
                     onClick={() => void handleStopAll()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-700"
+                    disabled={isBusy("batch:stop-all")}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
                   >
                     <Square className="h-3.5 w-3.5" />
                     {t.services.stopAll}
@@ -1274,7 +1336,8 @@ export default function App() {
                             <>
                               <button
                                 onClick={() => void handleToggleEnabled(svc)}
-                                className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                                disabled={isBusy(`svc:${svc.id}:enable`)}
+                                className={`rounded-md border px-2 py-1 text-xs font-medium transition-colors disabled:cursor-wait disabled:opacity-60 ${
                                   svc.enabled
                                     ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
                                     : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
@@ -1287,7 +1350,8 @@ export default function App() {
                               {svc.installed && svc.managed_pid && (
                                 <button
                                   onClick={() => void handleRestartService(svc)}
-                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                                  disabled={isBusy(`svc:${svc.id}:restart`)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
                                 >
                                   <RotateCw className="h-3 w-3" />{" "}
                                   {t.services.restart}
@@ -1296,7 +1360,10 @@ export default function App() {
                               {svc.installed && (
                                 <button
                                   onClick={() => void handleToggleService(svc)}
-                                  disabled={svc.origin === "external"}
+                                  disabled={
+                                    svc.origin === "external" ||
+                                    isBusy(`svc:${svc.id}:toggle`)
+                                  }
                                   title={
                                     svc.origin === "external"
                                       ? t.services.externalTooltip
@@ -1749,20 +1816,23 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => void handleTrustCa()}
-                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                      disabled={isBusy("sites:trust-ca")}
+                      className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
                     >
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
                       {t.sites.trustCa}
                     </button>
                     <button
                       onClick={() => void handleWriteHosts()}
-                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-3 py-1 text-xs font-medium text-orange-300 hover:bg-orange-500/25"
+                      disabled={isBusy("sites:write-hosts")}
+                      className="rounded-md border border-orange-500/40 bg-orange-500/15 px-3 py-1 text-xs font-medium text-orange-300 hover:bg-orange-500/25 disabled:cursor-wait disabled:opacity-60"
                     >
                       {t.sites.writeHosts}
                     </button>
                     <button
                       onClick={() => void handleSyncProxy()}
-                      className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                      disabled={isBusy("sites:sync")}
+                      className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
                     >
                       {t.sites.syncAndPreview}
                     </button>
@@ -1812,7 +1882,8 @@ export default function App() {
                           </button>
                           <button
                             onClick={() => void handleIssueCert(site)}
-                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                            disabled={isBusy(`site:${site.id}:cert`)}
+                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:cursor-wait disabled:opacity-60"
                           >
                             {t.sites.issueCert}
                           </button>

@@ -292,6 +292,21 @@ impl OxEnvEngine {
     where
         F: FnMut(InstallProgress),
     {
+        let auto_env = self.get_settings()?.auto_write_env;
+        self.install_version_with_options(service_id, requested_version, use_cache, auto_env, on_progress)
+    }
+
+    pub fn install_version_with_options<F>(
+        &self,
+        service_id: &str,
+        requested_version: &str,
+        use_cache: bool,
+        auto_env: bool,
+        on_progress: F,
+    ) -> Result<InstalledVersion>
+    where
+        F: FnMut(InstallProgress),
+    {
         let state = self.load_state()?;
         let platform = current_platform();
         let entries = fetch_available_releases_with_url(
@@ -351,32 +366,10 @@ impl OxEnvEngine {
             &asset,
             on_progress,
         )?;
-        if state.auto_write_env {
-            let _ = self.apply_version_to_user_env(&installed);
+        if auto_env {
+            self.apply_version_to_user_env(&installed)?;
         }
         Ok(installed)
-    }
-
-    pub fn install_version_with_options<F>(
-        &self,
-        service_id: &str,
-        requested_version: &str,
-        use_cache: bool,
-        auto_env: bool,
-        on_progress: F,
-    ) -> Result<InstalledVersion>
-    where
-        F: FnMut(InstallProgress),
-    {
-        let prev = self.get_settings()?.auto_write_env;
-        if prev != auto_env {
-            self.set_auto_write_env(auto_env)?;
-        }
-        let res = self.install_version(service_id, requested_version, use_cache, on_progress);
-        if prev != auto_env {
-            let _ = self.set_auto_write_env(prev);
-        }
-        res
     }
 
     /// Add an installed version's `bin_dir` to user PATH and write its standard home env var.
@@ -400,19 +393,23 @@ impl OxEnvEngine {
             .iter()
             .any(|p| p == &old_bin || p == &old_dir)
         {
-            let _ = self.remove_user_path(&old_bin);
-            let _ = self.remove_user_path(&old_dir);
+            if state.user_path_entries.iter().any(|p| p == &old_bin) {
+                let _ = self.remove_user_path(&old_bin)?;
+            }
+            if state.user_path_entries.iter().any(|p| p == &old_dir) {
+                let _ = self.remove_user_path(&old_dir)?;
+            }
         }
         if let Some(home_key) = recommended_home_env(service_id) {
             let latest_state = self.load_state()?;
             if let Some(next_ver) = latest_state.default_versions.get(service_id) {
                 let next_dir = self.paths.service_version_dir(service_id, next_ver);
                 if next_dir.exists() && latest_state.auto_write_env {
-                    let _ = self.set_user_env_var(home_key, &next_dir.display().to_string());
-                    let _ = self.add_user_path(&detect_bin_dir(&next_dir));
+                    let _ = self.set_user_env_var(home_key, &next_dir.display().to_string())?;
+                    let _ = self.add_user_path(&detect_bin_dir(&next_dir))?;
                 }
             } else if latest_state.user_env.contains_key(home_key) {
-                let _ = self.remove_user_env_var(home_key);
+                let _ = self.remove_user_env_var(home_key)?;
             }
         }
         Ok(removed)
@@ -443,10 +440,15 @@ impl OxEnvEngine {
                 && old_ver != matched.version
             {
                 let old_dir = self.paths.service_version_dir(service_id, &old_ver);
-                let _ = self.remove_user_path(&detect_bin_dir(&old_dir));
-                let _ = self.remove_user_path(&old_dir);
+                let old_bin = detect_bin_dir(&old_dir);
+                if state.user_path_entries.iter().any(|p| p == &old_bin) {
+                    let _ = self.remove_user_path(&old_bin)?;
+                }
+                if state.user_path_entries.iter().any(|p| p == &old_dir) {
+                    let _ = self.remove_user_path(&old_dir)?;
+                }
             }
-            let _ = self.apply_version_to_user_env(&matched);
+            self.apply_version_to_user_env(&matched)?;
         }
 
         Ok(InstalledVersion {

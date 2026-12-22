@@ -1132,8 +1132,8 @@ fn fetch_cached_text(cache_path: &PathBuf, url: &str, use_cache: bool) -> Result
         return Ok(cached);
     }
 
-    match http_get_text(url) {
-        Ok(body) => {
+    match (http_get_text(url), stale_cache) {
+        (Ok(body), _) => {
             if let Some(parent) = cache_path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
@@ -1141,8 +1141,8 @@ fn fetch_cached_text(cache_path: &PathBuf, url: &str, use_cache: bool) -> Result
             Ok(body)
         }
         // Gracefully serve stale cached manifest when upstream is rate-limited or temporarily offline.
-        Err(_) if stale_cache.is_some() => Ok(stale_cache.unwrap()),
-        Err(err) => Err(err),
+        (Err(_), Some(cached)) => Ok(cached),
+        (Err(err), None) => Err(err),
     }
 }
 

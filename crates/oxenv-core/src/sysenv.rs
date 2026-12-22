@@ -162,7 +162,9 @@ pub fn sync_unix_rc_env(
 ) -> Result<PathBuf> {
     let home = dirs::home_dir()
         .ok_or_else(|| OxEnvError::InvalidPath("cannot determine home directory".into()))?;
-    let rc_path = if home.join(".zshrc").exists() {
+    let shell_env = std::env::var("SHELL").unwrap_or_default();
+    let prefers_zsh = cfg!(target_os = "macos") || shell_env.contains("zsh");
+    let rc_path = if home.join(".zshrc").exists() || prefers_zsh {
         home.join(".zshrc")
     } else if home.join(".bashrc").exists() {
         home.join(".bashrc")
