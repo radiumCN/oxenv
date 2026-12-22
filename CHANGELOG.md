@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
+### Changed
+- **Redesigned transparent OxEnv brand logo & multi-resolution icons**: replaced the boxy dark-background ring icon with a crisp transparent orange-to-rust rounded squircle featuring a symmetric hexagon container and `>_` mark; regenerated `32x32.png`, `128x128.png`, `128x128@2x.png`, `icon.png` (512px), 7-size Windows `icon.ico` (`16`–`256px`), and 4-size Retina macOS `icon.icns` (`ic07`–`ic10`); updated titlebar logo and favicon to `oxenv-logo.svg`.
+- **Clearer release artifact naming**: renamed CLI release archives from `oxenv-*` to `oxenv-cli-*` (`oxenv-cli-windows-x86_64.zip`, `oxenv-cli-macos-*.tar.gz`, `oxenv-cli-linux-x86_64.tar.gz`) to distinguish them cleanly from desktop installers.
+
 ## [0.1.1] - 2026-12-22
 
 ### Added

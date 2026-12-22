@@ -19,22 +19,22 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            archive: oxenv-linux-x86_64.tar.gz
+            archive: oxenv-cli-linux-x86_64.tar.gz
             bin: oxenv
             helper: oxenv-helper
           - os: macos-latest
             target: aarch64-apple-darwin
-            archive: oxenv-macos-arm64.tar.gz
+            archive: oxenv-cli-macos-arm64.tar.gz
             bin: oxenv
             helper: oxenv-helper
           - os: macos-latest
             target: x86_64-apple-darwin
-            archive: oxenv-macos-x86_64.tar.gz
+            archive: oxenv-cli-macos-x86_64.tar.gz
             bin: oxenv
             helper: oxenv-helper
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            archive: oxenv-windows-x86_64.zip
+            archive: oxenv-cli-windows-x86_64.zip
             bin: oxenv.exe
             helper: oxenv-helper.exe
     steps:
