@@ -52,9 +52,7 @@ export function Sidebar({
     tab === "sites" ||
     tab === "projects" ||
     tab === "ports" ||
-    tab === "versions" ||
-    tab === "services" ||
-    tab === "logs";
+    tab === "versions";
 
   return (
     <aside className="flex w-[224px] shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950 px-3 py-3">

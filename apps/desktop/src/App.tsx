@@ -1022,14 +1022,7 @@ export default function App() {
     [services]
   );
 
-  const TOOLBOX_TABS: Tab[] = [
-    "sites",
-    "projects",
-    "ports",
-    "services",
-    "versions",
-    "logs",
-  ];
+  const TOOLBOX_TABS: Tab[] = ["sites", "projects", "ports", "versions"];
   const isToolboxTab = TOOLBOX_TABS.includes(tab);
 
   return (
@@ -1069,8 +1062,8 @@ export default function App() {
         />
 
         <main className="flex flex-1 flex-col overflow-hidden bg-[#0f0f13]">
-          <header className="flex h-12 shrink-0 items-center justify-between border-b border-zinc-800/60 px-6">
-            <div className="flex items-baseline gap-3">
+          <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-zinc-800/60 px-6">
+            <div className="flex items-center gap-4">
               <h1 className="text-[15px] font-semibold tracking-tight text-zinc-100">
                 {tab === "workspace"
                   ? (activeService?.name ?? t.nav.services)
@@ -1084,6 +1077,23 @@ export default function App() {
                     ? `${summary.os} · ${summary.arch} · ${summary.cpu_count} CPUs`
                     : t.inspectingHost}
                 </span>
+              )}
+              {isToolboxTab && (
+                <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-0.5">
+                  {TOOLBOX_TABS.map((item) => (
+                    <button
+                      key={item}
+                      onClick={() => setTab(item)}
+                      className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
+                        tab === item
+                          ? "bg-zinc-800 text-zinc-100 shadow-sm ring-1 ring-zinc-700/80"
+                          : "text-zinc-400 hover:text-zinc-200"
+                      }`}
+                    >
+                      {t.nav[item as keyof typeof t.nav]}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
             {!api.isDesktop() && (
@@ -1109,23 +1119,6 @@ export default function App() {
           </header>
 
           <div className="oxenv-scroll flex-1 overflow-y-auto px-6 py-5">
-            {isToolboxTab && (
-              <div className="mb-5 inline-flex flex-wrap items-center gap-1 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-1">
-                {TOOLBOX_TABS.map((item) => (
-                  <button
-                    key={item}
-                    onClick={() => setTab(item)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      tab === item
-                        ? "bg-orange-500 text-zinc-950"
-                        : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
-                    }`}
-                  >
-                    {t.nav[item as keyof typeof t.nav]}
-                  </button>
-                ))}
-              </div>
-            )}
             {error && (
               <div className="mb-4 flex items-start justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
                 <span className="break-words">{error}</span>

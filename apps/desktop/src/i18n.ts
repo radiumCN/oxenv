@@ -18,7 +18,7 @@ export const MESSAGES = {
     nav: {
       overview: "Overview",
       services: "Services",
-      versions: "Versions",
+      versions: "Packages",
       sites: "Sites",
       projects: "Projects",
       ports: "Ports",
@@ -302,7 +302,7 @@ export const MESSAGES = {
     nav: {
       overview: "概览",
       services: "服务",
-      versions: "版本",
+      versions: "软件库",
       sites: "站点",
       projects: "项目",
       ports: "端口",

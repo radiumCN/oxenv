@@ -194,19 +194,19 @@ export function ServiceWorkspaceTab({
 
   return (
     <div className="space-y-5">
-      {/* Top FlyEnv-style pill switcher */}
+      {/* Calm elevated segmented tab bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-1">
+        <div className="inline-flex items-center gap-0.5 rounded-lg border border-zinc-800/80 bg-zinc-950/70 p-0.5">
           {tabs
             .filter((item) => item.show)
             .map((item) => (
               <button
                 key={item.id}
                 onClick={() => onSelectSubTab(item.id)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-all ${
                   subTab === item.id
-                    ? "bg-orange-500 text-zinc-950"
-                    : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
+                    ? "bg-zinc-800 text-zinc-100 shadow-sm ring-1 ring-zinc-700/80"
+                    : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {item.label}
