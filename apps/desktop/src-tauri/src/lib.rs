@@ -1812,6 +1812,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             } = event
                 && let Some(window) = tray.app_handle().get_webview_window("main")
             {
+                let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
             }
@@ -1923,6 +1924,18 @@ pub fn run() {
             check_for_update,
             download_and_launch_update,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running OxEnv desktop application");
+        .build(tauri::generate_context!())
+        .expect("error while building OxEnv desktop application")
+        .run(|app_handle, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event
+                && let Some(window) = app_handle.get_webview_window("main")
+            {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app_handle, event);
+        });
 }

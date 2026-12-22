@@ -24,6 +24,9 @@ export function Titlebar({
   onStopAll: () => void;
 }) {
   const t = MESSAGES[locale];
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
   return (
     <div
       data-tauri-drag-region
@@ -38,7 +41,9 @@ export function Titlebar({
         if (target?.closest("button")) return;
         void getCurrentWindow().toggleMaximize();
       }}
-      className="flex h-10 shrink-0 cursor-default select-none items-center justify-between bg-transparent pl-4"
+      className={`flex h-10 shrink-0 cursor-default select-none items-center justify-between bg-transparent ${
+        isMac ? "pl-[76px] pr-3" : "pl-4"
+      }`}
     >
       <div className="pointer-events-none flex items-center gap-2 text-xs">
         <img
@@ -57,7 +62,11 @@ export function Titlebar({
 
       <div className="flex h-full items-center">
         {/* Compact running status pill + quick batch controls */}
-        <div className="mr-4 flex items-center gap-1 rounded-full border border-[var(--ox-surface-border)] bg-[var(--ox-surface)] px-2 py-0.5">
+        <div
+          className={`flex items-center gap-1 rounded-full border border-[var(--ox-surface-border)] bg-[var(--ox-surface)] px-2 py-0.5 ${
+            isMac ? "" : "mr-4"
+          }`}
+        >
           <span className="mr-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium tabular-nums text-zinc-400">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
@@ -102,34 +111,38 @@ export function Titlebar({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void getCurrentWindow().minimize()}
-          aria-label={t.window.minimize}
-          className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-[var(--ox-hover)] hover:text-zinc-100"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => void getCurrentWindow().toggleMaximize()}
-          aria-label={t.window.maximize}
-          className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-[var(--ox-hover)] hover:text-zinc-100"
-        >
-          {isMaximized ? (
-            <Copy className="h-3 w-3" />
-          ) : (
-            <Square className="h-3 w-3" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => void getCurrentWindow().close()}
-          aria-label={t.window.close}
-          className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-red-600 hover:text-white"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
+        {!isMac && (
+          <>
+            <button
+              type="button"
+              onClick={() => void getCurrentWindow().minimize()}
+              aria-label={t.window.minimize}
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-[var(--ox-hover)] hover:text-zinc-100"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void getCurrentWindow().toggleMaximize()}
+              aria-label={t.window.maximize}
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-[var(--ox-hover)] hover:text-zinc-100"
+            >
+              {isMaximized ? (
+                <Copy className="h-3 w-3" />
+              ) : (
+                <Square className="h-3 w-3" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void getCurrentWindow().close()}
+              aria-label={t.window.close}
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-red-600 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
