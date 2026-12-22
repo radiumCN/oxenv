@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `oxenv manifest sample` command to emit a ready-to-edit custom mirror manifest JSON template.
 - Expanded built-in service catalog to 24 entries including Apache, Tomcat, HTTP Server, Bun, Flutter, Java, Node.js, PHP, Python, Ruby, Rust, MariaDB, MongoDB, MySQL, PostgreSQL, Redis, RabbitMQ, Memcached, Go, Deno, Nginx, Caddy, Mailpit, and mkcert, with a new `queue` category.
 - One-click service enable/disable & batch startup/shutdown (`oxenv enable`/`disable`/`start-all`/`stop-all`, plus desktop `一键启用` / `停止全部托管` toolbar and per-card enable toggle).
+- Persistent user-level environment variables & PATH management (`oxenv-core::sysenv`, `oxenv sys-env {list,set,remove,add-path,remove-path}`): uses Windows `[Environment]::SetEnvironmentVariable(..., 'User')` (zero 1024-char truncation) and Unix `# BEGIN OXENV ENV` rc blocks; exposed in desktop `Settings` and one-click `Add to PATH` in `Versions`.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

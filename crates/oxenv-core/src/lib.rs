@@ -13,6 +13,7 @@ pub mod process;
 pub mod project;
 pub mod proxy;
 pub mod state;
+pub mod sysenv;
 pub mod template;
 pub mod version;
 
@@ -63,6 +64,11 @@ pub use proxy::{
     render_caddyfile, render_nginx_conf, sync_proxy_configs, validate_upstream,
 };
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
+pub use sysenv::{
+    ENV_BEGIN_MARKER, ENV_END_MARKER, merge_unix_rc_content, read_user_path_entries,
+    render_unix_env_block, update_user_path, validate_env_key, validate_env_value,
+    write_user_env_var,
+};
 pub use template::{
     ServiceLaunchPlan, init_postgres_data_dir, prepare_service_launch, render_base_nginx_conf,
 };
@@ -93,6 +99,14 @@ pub struct HostSummary {
 pub struct OxEnvSettings {
     pub oxenv_home: String,
     pub manifest_url: Option<String>,
+}
+
+/// Snapshot of user-level environment variables and PATH entries managed by OxEnv.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserEnvSnapshot {
+    pub vars: std::collections::BTreeMap<String, String>,
+    pub managed_paths: Vec<std::path::PathBuf>,
+    pub os_user_path: Vec<String>,
 }
 
 /// Result returned by `oxenv up`.
@@ -510,6 +524,60 @@ impl OxEnvEngine {
             oxenv_home: self.paths.root().display().to_string(),
             manifest_url: normalized,
         })
+    }
+
+    pub fn get_user_env(&self) -> Result<UserEnvSnapshot> {
+        let state = self.load_state()?;
+        Ok(UserEnvSnapshot {
+            vars: state.user_env,
+            managed_paths: state.user_path_entries,
+            os_user_path: read_user_path_entries(),
+        })
+    }
+
+    pub fn set_user_env_var(&self, key: &str, value: &str) -> Result<UserEnvSnapshot> {
+        let key = validate_env_key(key)?;
+        validate_env_value(value)?;
+        let mut state = self.load_state()?;
+        state.user_env.insert(key.clone(), value.to_string());
+        write_user_env_var(&key, Some(value))?;
+        #[cfg(not(windows))]
+        sysenv::sync_unix_rc_env(&state.user_env, &state.user_path_entries)?;
+        state.save(&self.paths)?;
+        self.get_user_env()
+    }
+
+    pub fn remove_user_env_var(&self, key: &str) -> Result<UserEnvSnapshot> {
+        let key = validate_env_key(key)?;
+        let mut state = self.load_state()?;
+        state.user_env.remove(&key);
+        write_user_env_var(&key, None)?;
+        #[cfg(not(windows))]
+        sysenv::sync_unix_rc_env(&state.user_env, &state.user_path_entries)?;
+        state.save(&self.paths)?;
+        self.get_user_env()
+    }
+
+    pub fn add_user_path(&self, dir: &Path) -> Result<UserEnvSnapshot> {
+        let mut state = self.load_state()?;
+        if !state.user_path_entries.iter().any(|p| p == dir) {
+            state.user_path_entries.push(dir.to_path_buf());
+        }
+        let _ = update_user_path(dir, true)?;
+        #[cfg(not(windows))]
+        sysenv::sync_unix_rc_env(&state.user_env, &state.user_path_entries)?;
+        state.save(&self.paths)?;
+        self.get_user_env()
+    }
+
+    pub fn remove_user_path(&self, dir: &Path) -> Result<UserEnvSnapshot> {
+        let mut state = self.load_state()?;
+        state.user_path_entries.retain(|p| p != dir);
+        let _ = update_user_path(dir, false)?;
+        #[cfg(not(windows))]
+        sysenv::sync_unix_rc_env(&state.user_env, &state.user_path_entries)?;
+        state.save(&self.paths)?;
+        self.get_user_env()
     }
 
     /// Bring up all services and reverse proxy mappings declared in the nearest `.oxenv.toml`.

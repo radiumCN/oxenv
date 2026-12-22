@@ -16,6 +16,7 @@ import type {
   ProxySyncResult,
   ResolvedEnv,
   SiteRecord,
+  UserEnvSnapshot,
 } from "../types";
 
 const isTauriRuntime = () =>
@@ -319,6 +320,11 @@ let previewSitesState: SiteRecord[] = [
 
 let previewVersionsState: InstalledVersion[] = [...previewVersions];
 let previewManifestUrl: string | null = null;
+let previewUserEnvState: UserEnvSnapshot = {
+  vars: {},
+  managed_paths: [],
+  os_user_path: [],
+};
 
 export const api = {
   isDesktop: isTauriRuntime,
@@ -743,5 +749,61 @@ export const api = {
       };
     }
     return invoke<ProjectDownReport>("project_down", { path });
+  },
+
+  async getUserEnv(): Promise<UserEnvSnapshot> {
+    if (!isTauriRuntime()) {
+      return {
+        vars: { ...previewUserEnvState.vars },
+        managed_paths: [...previewUserEnvState.managed_paths],
+        os_user_path: [...previewUserEnvState.os_user_path],
+      };
+    }
+    return invoke<UserEnvSnapshot>("get_user_env");
+  },
+
+  async setUserEnvVar(key: string, value: string): Promise<UserEnvSnapshot> {
+    if (!isTauriRuntime()) {
+      previewUserEnvState = {
+        ...previewUserEnvState,
+        vars: { ...previewUserEnvState.vars, [key]: value },
+      };
+      return api.getUserEnv();
+    }
+    return invoke<UserEnvSnapshot>("set_user_env_var", { key, value });
+  },
+
+  async removeUserEnvVar(key: string): Promise<UserEnvSnapshot> {
+    if (!isTauriRuntime()) {
+      const next = { ...previewUserEnvState.vars };
+      delete next[key];
+      previewUserEnvState = { ...previewUserEnvState, vars: next };
+      return api.getUserEnv();
+    }
+    return invoke<UserEnvSnapshot>("remove_user_env_var", { key });
+  },
+
+  async addUserPath(dir: string): Promise<UserEnvSnapshot> {
+    if (!isTauriRuntime()) {
+      if (!previewUserEnvState.managed_paths.includes(dir)) {
+        previewUserEnvState = {
+          ...previewUserEnvState,
+          managed_paths: [dir, ...previewUserEnvState.managed_paths],
+        };
+      }
+      return api.getUserEnv();
+    }
+    return invoke<UserEnvSnapshot>("add_user_path", { dir });
+  },
+
+  async removeUserPath(dir: string): Promise<UserEnvSnapshot> {
+    if (!isTauriRuntime()) {
+      previewUserEnvState = {
+        ...previewUserEnvState,
+        managed_paths: previewUserEnvState.managed_paths.filter((p) => p !== dir),
+      };
+      return api.getUserEnv();
+    }
+    return invoke<UserEnvSnapshot>("remove_user_path", { dir });
   },
 };

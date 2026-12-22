@@ -125,6 +125,11 @@ enum Commands {
         #[command(subcommand)]
         action: ConfigAction,
     },
+    /// Manage persistent user-level environment variables and PATH entries
+    SysEnv {
+        #[command(subcommand)]
+        action: SysEnvAction,
+    },
     /// Initialize an isolated database data directory under OXENV_HOME/data
     InitDb {
         /// Database service id (currently supported: postgres)
@@ -193,6 +198,20 @@ enum HostsAction {
 enum ManifestAction {
     /// Print a sample JSON manifest for hosting self-managed or mirror packages
     Sample,
+}
+
+#[derive(Debug, Subcommand)]
+enum SysEnvAction {
+    /// List OxEnv-managed user env vars and PATH entries
+    List,
+    /// Write a persistent user-level environment variable
+    Set { key: String, value: String },
+    /// Remove a persistent user-level environment variable
+    Remove { key: String },
+    /// Prepend a directory to the user-level PATH
+    AddPath { dir: PathBuf },
+    /// Remove a directory from the user-level PATH
+    RemovePath { dir: PathBuf },
 }
 
 #[derive(Debug, Subcommand)]
@@ -764,6 +783,66 @@ fn main() -> Result<()> {
                     "{}",
                     serde_json::to_string_pretty(&sample_remote_manifest())?
                 );
+            }
+        },
+        Commands::SysEnv { action } => match action {
+            SysEnvAction::List => {
+                let snap = engine.get_user_env()?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&snap)?);
+                } else {
+                    println!("Managed Env Vars:");
+                    if snap.vars.is_empty() {
+                        println!("  (none)");
+                    } else {
+                        for (k, v) in snap.vars {
+                            println!("  {k} = {v}");
+                        }
+                    }
+                    println!("Managed PATH Entries:");
+                    if snap.managed_paths.is_empty() {
+                        println!("  (none)");
+                    } else {
+                        for p in snap.managed_paths {
+                            println!("  {}", p.display());
+                        }
+                    }
+                }
+            }
+            SysEnvAction::Set { key, value } => {
+                let snap = engine.set_user_env_var(&key, &value)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&snap)?);
+                } else {
+                    println!("Set user env var '{key}' (restart terminal to pick up changes).");
+                }
+            }
+            SysEnvAction::Remove { key } => {
+                let snap = engine.remove_user_env_var(&key)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&snap)?);
+                } else {
+                    println!("Removed user env var '{key}'.");
+                }
+            }
+            SysEnvAction::AddPath { dir } => {
+                let snap = engine.add_user_path(&dir)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&snap)?);
+                } else {
+                    println!(
+                        "Added '{}' to user PATH (restart terminal to pick up changes).",
+                        dir.display()
+                    );
+                }
+            }
+            SysEnvAction::RemovePath { dir } => {
+                let snap = engine.remove_user_path(&dir)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&snap)?);
+                } else {
+                    println!("Removed '{}' from user PATH.", dir.display());
+                }
             }
         },
         Commands::Project { action } => match action {

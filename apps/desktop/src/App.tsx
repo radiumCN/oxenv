@@ -41,6 +41,7 @@ import type {
   ServiceCategory,
   ServiceStatus,
   SiteRecord,
+  UserEnvSnapshot,
 } from "./types";
 
 type Tab =
@@ -125,6 +126,10 @@ export default function App() {
     useState<InstallProgress | null>(null);
   const [settings, setSettings] = useState<OxEnvSettings | null>(null);
   const [manifestInput, setManifestInput] = useState<string>("");
+  const [userEnv, setUserEnv] = useState<UserEnvSnapshot | null>(null);
+  const [envKeyInput, setEnvKeyInput] = useState<string>("");
+  const [envValInput, setEnvValInput] = useState<string>("");
+  const [envPathInput, setEnvPathInput] = useState<string>("");
   const [notice, setNotice] = useState<string | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -164,7 +169,7 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, vers, prts, projs, env, stList, cfg] =
+      const [sum, svcs, vers, prts, projs, env, stList, cfg, uenv] =
         await Promise.all([
           api.getHostSummary(),
           api.listServices(),
@@ -174,6 +179,7 @@ export default function App() {
           api.resolveCurrentEnv(),
           api.listSites(),
           api.getSettings(),
+          api.getUserEnv(),
         ]);
       setSummary(sum);
       setServices(svcs);
@@ -184,6 +190,7 @@ export default function App() {
       setSites(stList);
       setSettings(cfg);
       setManifestInput(cfg.manifest_url ?? "");
+      setUserEnv(uenv);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -545,6 +552,60 @@ export default function App() {
     try {
       await api.removeProject(p.id);
       await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSaveUserEnv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!envKeyInput.trim()) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const snap = await api.setUserEnvVar(envKeyInput.trim(), envValInput);
+      setUserEnv(snap);
+      setNotice(t.settings.envSavedNotice(envKeyInput.trim()));
+      setEnvKeyInput("");
+      setEnvValInput("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRemoveUserEnv = async (key: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const snap = await api.removeUserEnvVar(key);
+      setUserEnv(snap);
+      setNotice(t.settings.envRemovedNotice(key));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleAddUserPath = async (dir: string) => {
+    if (!dir.trim()) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const snap = await api.addUserPath(dir.trim());
+      setUserEnv(snap);
+      setNotice(t.settings.envPathAddedNotice(dir.trim()));
+      setEnvPathInput("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRemoveUserPath = async (dir: string) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const snap = await api.removeUserPath(dir);
+      setUserEnv(snap);
+      setNotice(t.settings.envPathRemovedNotice(dir));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -1054,6 +1115,12 @@ export default function App() {
                                   {t.versions.setDefault}
                                 </button>
                               )}
+                              <button
+                                onClick={() => void handleAddUserPath(v.bin_dir)}
+                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                              >
+                                {t.settings.envAddPath}
+                              </button>
                               <button
                                 onClick={() => void handleUninstallVersion(v)}
                                 className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
@@ -1580,6 +1647,105 @@ export default function App() {
                   </button>
                 </div>
               </form>
+
+              <section className="space-y-4 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                <div>
+                  <div className="text-sm font-medium">
+                    {t.settings.envTitle}
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {t.settings.envDesc}
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={handleSaveUserEnv}
+                  className="flex flex-col gap-2 sm:flex-row"
+                >
+                  <input
+                    value={envKeyInput}
+                    onChange={(e) => setEnvKeyInput(e.target.value)}
+                    placeholder={t.settings.envKeyPlaceholder}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50 sm:w-56"
+                  />
+                  <input
+                    value={envValInput}
+                    onChange={(e) => setEnvValInput(e.target.value)}
+                    placeholder={t.settings.envValPlaceholder}
+                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+                  >
+                    {t.settings.envSave}
+                  </button>
+                </form>
+
+                {Object.keys(userEnv?.vars ?? {}).length === 0 ? (
+                  <div className="text-xs text-zinc-500">
+                    {t.settings.envEmptyVars}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-zinc-800/60 rounded-lg border border-zinc-800/80 bg-zinc-950/60">
+                    {Object.entries(userEnv?.vars ?? {}).map(([k, v]) => (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1 truncate font-mono">
+                          <span className="text-orange-300">{k}</span>
+                          <span className="text-zinc-500"> = </span>
+                          <span className="text-zinc-200">{v}</span>
+                        </div>
+                        <button
+                          onClick={() => void handleRemoveUserEnv(k)}
+                          className="shrink-0 rounded border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                        >
+                          {t.settings.removeBtn}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2 border-t border-zinc-800/60 pt-3 sm:flex-row">
+                  <input
+                    value={envPathInput}
+                    onChange={(e) => setEnvPathInput(e.target.value)}
+                    placeholder={t.settings.envPathPlaceholder}
+                    className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleAddUserPath(envPathInput)}
+                    className="rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                  >
+                    {t.settings.envAddPath}
+                  </button>
+                </div>
+
+                {(userEnv?.managed_paths ?? []).length > 0 && (
+                  <div className="divide-y divide-zinc-800/60 rounded-lg border border-zinc-800/80 bg-zinc-950/60">
+                    {(userEnv?.managed_paths ?? []).map((dir) => (
+                      <div
+                        key={dir}
+                        className="flex items-center justify-between gap-3 px-3 py-2 text-xs"
+                      >
+                        <span className="truncate font-mono text-zinc-300">
+                          {dir}
+                        </span>
+                        <button
+                          onClick={() => void handleRemoveUserPath(dir)}
+                          className="shrink-0 rounded border border-zinc-800 px-2 py-0.5 text-[11px] text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                        >
+                          {t.settings.removeBtn}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
 
               <section className="flex items-center justify-between rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
                 <div>

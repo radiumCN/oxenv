@@ -158,6 +158,23 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `Cache cleaned (freed ${mb} MB).`,
       languageTitle: "Language",
       languageDesc: "Switch display language for the entire OxEnv interface.",
+      envTitle: "User Environment Variables & PATH",
+      envDesc:
+        "Writes to your current user environment (Windows HKCU / Unix shell profile). Restart open terminals to pick up changes.",
+      envKeyPlaceholder: "KEY (e.g. JAVA_HOME)",
+      envValPlaceholder: "Value",
+      envSave: "Write",
+      envPathPlaceholder: "Directory to add to user PATH",
+      envAddPath: "Add to PATH",
+      envEmptyVars: "No OxEnv-managed environment variables yet.",
+      envSavedNotice: (key: string) =>
+        `Wrote user env var '${key}' (restart terminal to apply).`,
+      envRemovedNotice: (key: string) => `Removed user env var '${key}'.`,
+      envPathAddedNotice: (dir: string) =>
+        `Added '${dir}' to user PATH (restart terminal to apply).`,
+      envPathRemovedNotice: (dir: string) =>
+        `Removed '${dir}' from user PATH.`,
+      removeBtn: "Remove",
     },
   },
   zh: {
@@ -316,6 +333,23 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `缓存已清理（释放 ${mb} MB）。`,
       languageTitle: "界面语言",
       languageDesc: "切换整个 OxEnv 界面的显示语言。",
+      envTitle: "用户环境变量与 PATH",
+      envDesc:
+        "仅写入当前用户级环境（Windows HKCU / Unix Shell 配置，无需管理员权限）。重启终端后生效。",
+      envKeyPlaceholder: "变量名（如 JAVA_HOME）",
+      envValPlaceholder: "变量值",
+      envSave: "写入",
+      envPathPlaceholder: "要加入用户 PATH 的目录路径",
+      envAddPath: "加入 PATH",
+      envEmptyVars: "暂未通过 OxEnv 写入任何环境变量。",
+      envSavedNotice: (key: string) =>
+        `已写入用户环境变量 '${key}'（重启终端后生效）。`,
+      envRemovedNotice: (key: string) => `已移除用户环境变量 '${key}'。`,
+      envPathAddedNotice: (dir: string) =>
+        `已将 '${dir}' 加入用户 PATH（重启终端后生效）。`,
+      envPathRemovedNotice: (dir: string) =>
+        `已将 '${dir}' 从用户 PATH 移除。`,
+      removeBtn: "移除",
     },
   },
 } as const;

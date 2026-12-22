@@ -52,6 +52,12 @@ pub struct OxEnvState {
     /// Daemon service ids toggled on by the user for one-click startup.
     #[serde(default)]
     pub enabled_services: Vec<String>,
+    /// User-level environment variables persisted by OxEnv.
+    #[serde(default)]
+    pub user_env: BTreeMap<String, String>,
+    /// Extra bin directories added by OxEnv to user-level PATH.
+    #[serde(default)]
+    pub user_path_entries: Vec<PathBuf>,
 }
 
 impl OxEnvState {

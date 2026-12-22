@@ -161,3 +161,9 @@ export interface ProjectDownReport {
   stopped_services: string[];
   skipped_services: string[];
 }
+
+export interface UserEnvSnapshot {
+  vars: Record<string, string>;
+  managed_paths: string[];
+  os_user_path: string[];
+}

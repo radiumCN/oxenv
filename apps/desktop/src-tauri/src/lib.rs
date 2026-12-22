@@ -8,7 +8,7 @@ use std::time::Duration;
 use oxenv_core::{
     AvailableRelease, BatchServiceReport, DetectedService, HostSummary, InstalledVersion,
     OxEnvEngine, OxEnvSettings, PortStatus, ProjectDownReport, ProjectRecord, ProjectUpReport,
-    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord,
+    ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord, UserEnvSnapshot,
 };
 use serde::Serialize;
 use tauri::menu::{Menu, MenuItem};
@@ -328,6 +328,39 @@ fn project_down(path: String) -> Result<ProjectDownReport, String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn get_user_env() -> Result<UserEnvSnapshot, String> {
+    open_engine()?.get_user_env().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_user_env_var(key: String, value: String) -> Result<UserEnvSnapshot, String> {
+    open_engine()?
+        .set_user_env_var(&key, &value)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_user_env_var(key: String) -> Result<UserEnvSnapshot, String> {
+    open_engine()?
+        .remove_user_env_var(&key)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn add_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
+    open_engine()?
+        .add_user_path(&PathBuf::from(dir))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_user_path(dir: String) -> Result<UserEnvSnapshot, String> {
+    open_engine()?
+        .remove_user_path(&PathBuf::from(dir))
+        .map_err(|e| e.to_string())
+}
+
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let show_item = MenuItem::with_id(app, "show", "Open OxEnv", true, None::<&str>)?;
     let sync_item = MenuItem::with_id(app, "sync_proxy", "Sync Proxy Configs", true, None::<&str>)?;
@@ -418,6 +451,11 @@ pub fn run() {
             remove_project,
             project_up,
             project_down,
+            get_user_env,
+            set_user_env_var,
+            remove_user_env_var,
+            add_user_path,
+            remove_user_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");
