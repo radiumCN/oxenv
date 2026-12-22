@@ -4,9 +4,11 @@ import {
   Box,
   FolderKanban,
   Gauge,
+  Layers,
   Network,
   Play,
   RefreshCw,
+  RotateCw,
   ScrollText,
   Square,
   Terminal,
@@ -15,13 +17,16 @@ import { api } from "./lib/api";
 import type {
   DetectedService,
   HostSummary,
+  InstalledVersion,
   PortStatus,
+  ProcessOrigin,
   ProjectRecord,
+  ResolvedEnv,
   ServiceCategory,
   ServiceStatus,
 } from "./types";
 
-type Tab = "overview" | "services" | "projects" | "ports" | "logs";
+type Tab = "overview" | "services" | "versions" | "projects" | "ports" | "logs";
 
 const CATEGORY_LABELS: Record<ServiceCategory | "all", string> = {
   all: "All",
@@ -63,13 +68,28 @@ function StatusBadge({ status }: { status: ServiceStatus }) {
   );
 }
 
+function OriginBadge({ origin }: { origin: ProcessOrigin }) {
+  if (origin === "none") return null;
+  const cls =
+    origin === "managed"
+      ? "border-orange-500/30 bg-orange-500/10 text-orange-300"
+      : "border-zinc-700 bg-zinc-800/80 text-zinc-300";
+  return (
+    <span className={`rounded border px-1.5 py-0.5 text-[10px] uppercase tracking-wider ${cls}`}>
+      {origin}
+    </span>
+  );
+}
+
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
   const [category, setCategory] = useState<ServiceCategory | "all">("all");
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
+  const [versions, setVersions] = useState<InstalledVersion[]>([]);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [currentEnv, setCurrentEnv] = useState<ResolvedEnv | null>(null);
   const [selectedLogSvc, setSelectedLogSvc] = useState<string>("caddy");
   const [logs, setLogs] = useState<string[]>([]);
   const [projectPath, setProjectPath] = useState<string>("");
@@ -81,16 +101,20 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, prts, projs] = await Promise.all([
+      const [sum, svcs, vers, prts, projs, env] = await Promise.all([
         api.getHostSummary(),
         api.listServices(),
+        api.listVersions(),
         api.listPorts(),
         api.listProjects(),
+        api.resolveCurrentEnv(),
       ]);
       setSummary(sum);
       setServices(svcs);
+      setVersions(vers);
       setPorts(prts);
       setProjects(projs);
+      setCurrentEnv(env);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -142,6 +166,26 @@ export default function App() {
     }
   };
 
+  const handleRestartService = async (svc: DetectedService) => {
+    setError(null);
+    try {
+      await api.restartService(svc.id);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleUseVersion = async (v: InstalledVersion) => {
+    setError(null);
+    try {
+      await api.useVersion(v.service_id, v.version);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleInitProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!projectPath.trim()) return;
@@ -159,6 +203,7 @@ export default function App() {
   const navItems: { id: Tab; label: string; icon: typeof Gauge }[] = [
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "services", label: "Services", icon: Box },
+    { id: "versions", label: "Versions", icon: Layers },
     { id: "projects", label: "Projects", icon: FolderKanban },
     { id: "ports", label: "Ports", icon: Network },
     { id: "logs", label: "Logs", icon: ScrollText },
@@ -249,12 +294,12 @@ export default function App() {
                   {
                     label: "Running",
                     value: summary?.running_count ?? 0,
-                    sub: "active daemon services",
+                    sub: `${summary?.managed_running_count ?? 0} managed by OxEnv`,
                   },
                   {
-                    label: "Projects",
-                    value: summary?.project_count ?? 0,
-                    sub: ".oxenv.toml workspaces",
+                    label: "Local Versions",
+                    value: summary?.installed_version_count ?? 0,
+                    sub: "under OXENV_HOME/apps",
                   },
                   {
                     label: "Memory",
@@ -281,6 +326,38 @@ export default function App() {
                 ))}
               </div>
 
+              {currentEnv?.project_name && (
+                <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="text-sm font-medium">
+                      Active Workspace: {currentEnv.project_name}
+                    </div>
+                    <span className="font-mono text-[11px] text-zinc-500">
+                      {currentEnv.config_path}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {currentEnv.resolved_runtimes.map((r) => (
+                      <span
+                        key={r.service_id}
+                        className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-xs text-zinc-200"
+                      >
+                        {r.service_id} {r.resolved_version}{" "}
+                        <span className="text-zinc-500">({r.source})</span>
+                      </span>
+                    ))}
+                    {Object.entries(currentEnv.missing_runtimes).map(([id, ver]) => (
+                      <span
+                        key={id}
+                        className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-300"
+                      >
+                        {id} {ver} (missing)
+                      </span>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40">
                 <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
                   Detected Daemons
@@ -292,9 +369,14 @@ export default function App() {
                       className="flex items-center justify-between px-4 py-3"
                     >
                       <div>
-                        <div className="text-sm font-medium">{svc.name}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium">{svc.name}</span>
+                          <OriginBadge origin={svc.origin} />
+                        </div>
                         <div className="text-xs text-zinc-500">
-                          {svc.version ?? svc.description}
+                          {svc.owner_pid
+                            ? `PID ${svc.owner_pid}${svc.owner_process ? ` · ${svc.owner_process}` : ""}`
+                            : svc.version ?? svc.description}
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
@@ -344,6 +426,7 @@ export default function App() {
                           <span className="text-sm font-semibold">
                             {svc.name}
                           </span>
+                          <OriginBadge origin={svc.origin} />
                           <span className="text-[11px] uppercase tracking-wider text-zinc-500">
                             {CATEGORY_LABELS[svc.category]}
                           </span>
@@ -357,28 +440,97 @@ export default function App() {
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/60 pt-3 text-xs">
                       <span className="truncate font-mono text-zinc-500">
-                        {svc.version ?? "Not detected on PATH"}
+                        {svc.default_version
+                          ? `default: ${svc.default_version}`
+                          : svc.version ?? "Not detected on PATH"}
                       </span>
                       {svc.is_daemon && svc.installed && (
-                        <button
-                          onClick={() => void handleToggleService(svc)}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
-                        >
-                          {svc.managed_pid ? (
-                            <>
-                              <Square className="h-3 w-3" /> Stop
-                            </>
-                          ) : (
-                            <>
-                              <Play className="h-3 w-3" /> Start
-                            </>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {svc.managed_pid && (
+                            <button
+                              onClick={() => void handleRestartService(svc)}
+                              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                            >
+                              <RotateCw className="h-3 w-3" /> Restart
+                            </button>
                           )}
-                        </button>
+                          <button
+                            onClick={() => void handleToggleService(svc)}
+                            disabled={svc.origin === "external"}
+                            title={
+                              svc.origin === "external"
+                                ? "Running externally outside OxEnv"
+                                : undefined
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {svc.managed_pid ? (
+                              <>
+                                <Square className="h-3 w-3" /> Stop
+                              </>
+                            ) : (
+                              <>
+                                <Play className="h-3 w-3" /> Start
+                              </>
+                            )}
+                          </button>
+                        </div>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {tab === "versions" && (
+            <div className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+              {versions.length === 0 ? (
+                <div className="p-6 text-center text-xs text-zinc-500">
+                  No side-by-side versions installed under{" "}
+                  <code className="text-zinc-300">OXENV_HOME/apps</code> yet.
+                </div>
+              ) : (
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-zinc-800/80 text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Service</th>
+                      <th className="px-4 py-3 font-medium">Version</th>
+                      <th className="px-4 py-3 font-medium">Bin Directory</th>
+                      <th className="px-4 py-3 text-right font-medium">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60">
+                    {versions.map((v) => (
+                      <tr key={`${v.service_id}-${v.version}`}>
+                        <td className="px-4 py-3 font-medium text-zinc-200">
+                          {v.service_id}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-zinc-300">
+                          {v.version}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-zinc-500">
+                          {v.bin_dir}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {v.is_default ? (
+                            <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
+                              Default
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => void handleUseVersion(v)}
+                              className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                            >
+                              Set Default
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
 
@@ -448,6 +600,8 @@ export default function App() {
                   <tr>
                     <th className="px-4 py-3 font-medium">Port</th>
                     <th className="px-4 py-3 font-medium">Service</th>
+                    <th className="px-4 py-3 font-medium">Origin</th>
+                    <th className="px-4 py-3 font-medium">PID / Process</th>
                     <th className="px-4 py-3 font-medium">State</th>
                   </tr>
                 </thead>
@@ -459,6 +613,14 @@ export default function App() {
                       </td>
                       <td className="px-4 py-3 text-zinc-300">
                         {p.service_name ?? "-"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <OriginBadge origin={p.origin} />
+                      </td>
+                      <td className="px-4 py-3 font-mono text-zinc-400">
+                        {p.pid
+                          ? `${p.pid}${p.process_name ? ` (${p.process_name})` : ""}`
+                          : "-"}
                       </td>
                       <td className="px-4 py-3">
                         <span

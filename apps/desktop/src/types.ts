@@ -11,6 +11,8 @@ export type ServiceStatus =
   | "installed"
   | "not_installed";
 
+export type ProcessOrigin = "managed" | "external" | "none";
+
 export interface DetectedService {
   id: string;
   name: string;
@@ -21,9 +23,14 @@ export interface DetectedService {
   installed: boolean;
   binary_path: string | null;
   version: string | null;
+  default_version: string | null;
+  installed_versions: string[];
   port: number | null;
   port_active: boolean;
   managed_pid: number | null;
+  owner_pid: number | null;
+  owner_process: string | null;
+  origin: ProcessOrigin;
   status: ServiceStatus;
 }
 
@@ -37,7 +44,9 @@ export interface HostSummary {
   oxenv_home: string;
   installed_count: number;
   running_count: number;
+  managed_running_count: number;
   project_count: number;
+  installed_version_count: number;
 }
 
 export interface PortStatus {
@@ -45,6 +54,35 @@ export interface PortStatus {
   service_id: string | null;
   service_name: string | null;
   listening: boolean;
+  pid: number | null;
+  process_name: string | null;
+  origin: ProcessOrigin;
+}
+
+export interface InstalledVersion {
+  service_id: string;
+  version: string;
+  path: string;
+  bin_dir: string;
+  is_default: boolean;
+}
+
+export interface ResolvedRuntime {
+  service_id: string;
+  requested: string;
+  resolved_version: string;
+  bin_dir: string;
+  source: string;
+}
+
+export interface ResolvedEnv {
+  project_name: string | null;
+  project_root: string | null;
+  config_path: string | null;
+  prepend_paths: string[];
+  resolved_runtimes: ResolvedRuntime[];
+  missing_runtimes: Record<string, string>;
+  env_vars: Record<string, string>;
 }
 
 export interface ProjectRecord {

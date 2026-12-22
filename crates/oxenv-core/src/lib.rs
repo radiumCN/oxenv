@@ -1,26 +1,47 @@
+pub mod archive;
 pub mod catalog;
 pub mod config;
 pub mod detector;
+pub mod env;
 pub mod error;
 pub mod port;
 pub mod process;
 pub mod project;
 pub mod state;
+pub mod version;
+
+use std::path::Path;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use sysinfo::System;
 
+pub use archive::{
+    extract_archive_safe, extract_tar_gz_safe, extract_zip_safe, sanitize_archive_relative_path,
+    sha256_file, verify_sha256,
+};
 pub use catalog::{ServiceCategory, ServiceSpec, builtin_catalog, find_spec};
 pub use config::OxEnvPaths;
-pub use detector::{DetectedService, ServiceStatus, detect_all, detect_spec};
+pub use detector::{DetectedService, ProcessOrigin, ServiceStatus, detect_all, detect_spec};
+pub use env::{
+    ResolvedEnv, ResolvedRuntime, ShellKind, exec_in_env, merged_path, render_hook_script,
+    render_shell_script, resolve_env,
+};
 pub use error::{OxEnvError, Result};
-pub use port::{PortStatus, inspect_catalog_ports, is_port_listening};
+pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
 pub use process::{
     is_pid_alive, prune_stale_processes, start_managed_process, stop_managed_process,
-    tail_service_logs,
+    tail_service_logs, wait_until_ready,
 };
-pub use project::{PROJECT_CONFIG_FILE, ProjectConfig, sanitize_domain_label};
+pub use project::{
+    DiscoveredProject, PROJECT_CONFIG_FILE, ProjectConfig, ProxyConfig, find_project_config,
+    sanitize_domain_label,
+};
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
+pub use version::{
+    InstalledVersion, detect_bin_dir, list_all_installed_versions, list_installed_versions,
+    match_version, validate_version_name,
+};
 
 /// Lightweight host overview returned to both CLI and desktop dashboard.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,10 +55,12 @@ pub struct HostSummary {
     pub oxenv_home: String,
     pub installed_count: usize,
     pub running_count: usize,
+    pub managed_running_count: usize,
     pub project_count: usize,
+    pub installed_version_count: usize,
 }
 
-/// High-level facade combining paths, state, catalog detection, and process control.
+/// High-level facade combining paths, state, catalog detection, versions, and process control.
 pub struct OxEnvEngine {
     pub paths: OxEnvPaths,
 }
@@ -62,21 +85,32 @@ impl OxEnvEngine {
 
     pub fn list_services(&self) -> Result<Vec<DetectedService>> {
         let state = self.load_state()?;
-        Ok(detect_all(&state.managed_pids()))
+        Ok(detect_all(
+            &self.paths,
+            &state.managed_pids(),
+            &state.default_versions,
+        ))
     }
 
-    pub fn list_ports(&self) -> Vec<PortStatus> {
-        inspect_catalog_ports()
+    pub fn list_ports(&self) -> Result<Vec<PortStatus>> {
+        let state = self.load_state()?;
+        Ok(inspect_catalog_ports(&state.managed_pids()))
     }
 
     pub fn host_summary(&self) -> Result<HostSummary> {
         let state = self.load_state()?;
-        let services = detect_all(&state.managed_pids());
+        let services = detect_all(&self.paths, &state.managed_pids(), &state.default_versions);
         let installed_count = services.iter().filter(|s| s.installed).count();
         let running_count = services
             .iter()
             .filter(|s| s.status == ServiceStatus::Running)
             .count();
+        let managed_running_count = services
+            .iter()
+            .filter(|s| s.origin == ProcessOrigin::Managed)
+            .count();
+        let installed_version_count =
+            list_all_installed_versions(&self.paths, &state.default_versions)?.len();
 
         let mut sys = System::new();
         sys.refresh_memory();
@@ -92,8 +126,46 @@ impl OxEnvEngine {
             oxenv_home: self.paths.root().display().to_string(),
             installed_count,
             running_count,
+            managed_running_count,
             project_count: state.projects.len(),
+            installed_version_count,
         })
+    }
+
+    pub fn list_versions(&self, service_id: Option<&str>) -> Result<Vec<InstalledVersion>> {
+        let state = self.load_state()?;
+        match service_id {
+            Some(id) => {
+                let default_ver = state.default_versions.get(id).map(String::as_str);
+                list_installed_versions(&self.paths, id, default_ver)
+            }
+            None => list_all_installed_versions(&self.paths, &state.default_versions),
+        }
+    }
+
+    pub fn use_version(&self, service_id: &str, version: &str) -> Result<InstalledVersion> {
+        validate_version_name(version)?;
+        let installed = list_installed_versions(&self.paths, service_id, None)?;
+        let matched = match_version(&installed, version).cloned().ok_or_else(|| {
+            OxEnvError::VersionNotInstalled {
+                service: service_id.to_string(),
+                version: version.to_string(),
+            }
+        })?;
+
+        let mut state = self.load_state()?;
+        state.set_default_version(service_id, &matched.version);
+        state.save(&self.paths)?;
+
+        Ok(InstalledVersion {
+            is_default: true,
+            ..matched
+        })
+    }
+
+    pub fn resolve_env(&self, start_dir: &Path) -> Result<ResolvedEnv> {
+        let state = self.load_state()?;
+        resolve_env(&self.paths, &state, start_dir)
     }
 
     pub fn start_service(
@@ -112,12 +184,36 @@ impl OxEnvEngine {
                 .to_string(),
         };
         let mut state = self.load_state()?;
-        start_managed_process(&self.paths, &mut state, service_id, &command, &args)
+        let record = start_managed_process(&self.paths, &mut state, service_id, &command, &args)?;
+        let ready = wait_until_ready(record.pid, spec.default_port, Duration::from_millis(400));
+        if !ready && !is_pid_alive(record.pid) {
+            let tail = tail_service_logs(&self.paths, service_id, 10)
+                .unwrap_or_default()
+                .join("\n");
+            prune_stale_processes(&mut state, &self.paths);
+            let _ = state.save(&self.paths);
+            return Err(OxEnvError::Process(format!(
+                "service '{service_id}' exited immediately after start.\n{tail}"
+            )));
+        }
+        Ok(record)
     }
 
     pub fn stop_service(&self, service_id: &str) -> Result<u32> {
         let mut state = self.load_state()?;
         stop_managed_process(&self.paths, &mut state, service_id)
+    }
+
+    pub fn restart_service(&self, service_id: &str) -> Result<ManagedProcessRecord> {
+        let state = self.load_state()?;
+        let existing = state.managed_processes.get(service_id).cloned();
+        if existing.is_some() {
+            let _ = self.stop_service(service_id)?;
+        }
+        match existing {
+            Some(prev) => self.start_service(service_id, Some(prev.command), prev.args),
+            None => self.start_service(service_id, None, Vec::new()),
+        }
     }
 
     pub fn service_logs(&self, service_id: &str, max_lines: usize) -> Result<Vec<String>> {
@@ -126,7 +222,7 @@ impl OxEnvEngine {
 
     pub fn init_project(
         &self,
-        dir: &std::path::Path,
+        dir: &Path,
         name: Option<String>,
     ) -> Result<(ProjectRecord, std::path::PathBuf)> {
         let abs_dir = if dir.is_absolute() {

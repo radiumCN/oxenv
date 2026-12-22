@@ -18,8 +18,29 @@ pub enum OxEnvError {
     #[error("service '{service}' cannot be started without an executable command")]
     ServiceNotRunnable { service: String },
 
+    #[error("version '{version}' for '{service}' is not installed under OXENV_HOME/apps")]
+    VersionNotInstalled { service: String, version: String },
+
+    #[error("invalid version identifier: {0}")]
+    InvalidVersion(String),
+
+    #[error("sha256 mismatch: expected {expected}, got {actual}")]
+    ChecksumMismatch { expected: String, actual: String },
+
+    #[error("unsafe archive entry rejected: {0}")]
+    UnsafeArchivePath(String),
+
+    #[error("unsupported archive format: {0}")]
+    UnsupportedArchive(String),
+
+    #[error("unsupported shell '{0}' (supported: powershell, bash, zsh, fish)")]
+    UnsupportedShell(String),
+
     #[error("project not found: {0}")]
     ProjectNotFound(String),
+
+    #[error("project config '{0}' not found in current or parent directories")]
+    ProjectConfigNotFound(String),
 
     #[error("invalid path: {0}")]
     InvalidPath(String),
@@ -39,6 +60,9 @@ pub enum OxEnvError {
 
     #[error("toml parse error: {0}")]
     TomlDeserialize(#[from] toml::de::Error),
+
+    #[error("archive error: {0}")]
+    Archive(String),
 
     #[error("process error: {0}")]
     Process(String),

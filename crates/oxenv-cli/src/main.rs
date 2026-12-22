@@ -1,8 +1,11 @@
 use std::path::PathBuf;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use oxenv_core::{OxEnvEngine, ServiceStatus};
+use oxenv_core::{
+    OxEnvEngine, ProcessOrigin, ServiceStatus, ShellKind, exec_in_env, render_hook_script,
+    render_shell_script,
+};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -25,8 +28,35 @@ enum Commands {
     Doctor,
     /// List all supported runtimes, web servers, databases, and tools
     Services,
-    /// Check listening status of common local development ports
+    /// Check listening status and owning processes for default daemon ports
     Ports,
+    /// List locally installed runtime/service versions under OXENV_HOME/apps
+    Versions {
+        /// Optional service id filter (e.g. node, go, caddy)
+        service: Option<String>,
+    },
+    /// Set the global default version for a service installed under OXENV_HOME/apps
+    Use { service: String, version: String },
+    /// Resolve .oxenv.toml and default versions for a directory
+    Env {
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        /// Emit shell activation script (powershell, bash, zsh, fish)
+        #[arg(long)]
+        shell: Option<String>,
+    },
+    /// Execute a command with directory-scoped runtimes and .env variables injected
+    Exec {
+        #[arg(long, default_value = ".")]
+        dir: PathBuf,
+        #[arg(required = true, trailing_var_arg = true, allow_hyphen_values = true)]
+        command: Vec<String>,
+    },
+    /// Print a shell hook snippet for automatic directory switching
+    Hook {
+        /// Target shell (powershell, bash, zsh, fish)
+        shell: String,
+    },
     /// Start a managed background service (uses PATH binary or --cmd override)
     Start {
         service: String,
@@ -37,6 +67,8 @@ enum Commands {
     },
     /// Stop a managed background service started by OxEnv
     Stop { service: String },
+    /// Restart a managed background service
+    Restart { service: String },
     /// Show recent log lines for a managed service
     Logs {
         service: String,
@@ -63,6 +95,14 @@ enum ProjectAction {
     List,
     /// Unregister a project by id or name (does not delete project files)
     Remove { id_or_name: String },
+}
+
+fn origin_label(origin: ProcessOrigin) -> &'static str {
+    match origin {
+        ProcessOrigin::Managed => "managed",
+        ProcessOrigin::External => "external",
+        ProcessOrigin::None => "-",
+    }
 }
 
 fn main() -> Result<()> {
@@ -92,9 +132,10 @@ fn main() -> Result<()> {
                 println!("  CPUs        : {}", summary.cpu_count);
                 println!("  OXENV_HOME  : {}", summary.oxenv_home);
                 println!(
-                    "  Services    : {} installed, {} running",
-                    summary.installed_count, summary.running_count
+                    "  Services    : {} installed, {} running ({} managed)",
+                    summary.installed_count, summary.running_count, summary.managed_running_count
                 );
+                println!("  Versions    : {} local", summary.installed_version_count);
                 println!("  Projects    : {}", summary.project_count);
             }
         }
@@ -104,10 +145,10 @@ fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&services)?);
             } else {
                 println!(
-                    "{:<12} {:<12} {:<14} {:<8} VERSION",
-                    "ID", "CATEGORY", "STATUS", "PORT"
+                    "{:<12} {:<11} {:<10} {:<10} {:<7} {:<8} VERSION",
+                    "ID", "CATEGORY", "STATUS", "ORIGIN", "PORT", "PID"
                 );
-                println!("{}", "-".repeat(78));
+                println!("{}", "-".repeat(92));
                 for svc in services {
                     let status = match svc.status {
                         ServiceStatus::Running => "running",
@@ -119,36 +160,154 @@ fn main() -> Result<()> {
                         .port
                         .map(|p| p.to_string())
                         .unwrap_or_else(|| "-".into());
-                    let version = svc.version.unwrap_or_else(|| "-".into());
+                    let pid = svc
+                        .owner_pid
+                        .map(|p| p.to_string())
+                        .unwrap_or_else(|| "-".into());
+                    let version = svc
+                        .default_version
+                        .or(svc.version)
+                        .unwrap_or_else(|| "-".into());
                     println!(
-                        "{:<12} {:<12} {:<14} {:<8} {}",
+                        "{:<12} {:<11} {:<10} {:<10} {:<7} {:<8} {}",
                         svc.id,
                         svc.category.as_str(),
                         status,
+                        origin_label(svc.origin),
                         port,
+                        pid,
                         version
                     );
                 }
             }
         }
         Commands::Ports => {
-            let ports = engine.list_ports();
+            let ports = engine.list_ports()?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&ports)?);
             } else {
-                println!("{:<8} {:<12} {:<14} STATUS", "PORT", "ID", "SERVICE");
-                println!("{}", "-".repeat(48));
+                println!(
+                    "{:<7} {:<12} {:<11} {:<10} {:<8} PROCESS",
+                    "PORT", "ID", "STATUS", "ORIGIN", "PID"
+                );
+                println!("{}", "-".repeat(72));
                 for p in ports {
                     let state = if p.listening { "listening" } else { "free" };
+                    let pid = p.pid.map(|v| v.to_string()).unwrap_or_else(|| "-".into());
+                    let proc_name = p.process_name.unwrap_or_else(|| "-".into());
                     println!(
-                        "{:<8} {:<12} {:<14} {}",
+                        "{:<7} {:<12} {:<11} {:<10} {:<8} {}",
                         p.port,
                         p.service_id.unwrap_or_else(|| "-".into()),
-                        p.service_name.unwrap_or_else(|| "-".into()),
-                        state
+                        state,
+                        origin_label(p.origin),
+                        pid,
+                        proc_name
                     );
                 }
             }
+        }
+        Commands::Versions { service } => {
+            let versions = engine.list_versions(service.as_deref())?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&versions)?);
+            } else if versions.is_empty() {
+                println!("No local versions found under OXENV_HOME/apps.");
+            } else {
+                println!(
+                    "{:<12} {:<14} {:<9} BIN DIR",
+                    "SERVICE", "VERSION", "DEFAULT"
+                );
+                println!("{}", "-".repeat(72));
+                for v in versions {
+                    let default_mark = if v.is_default { "*" } else { "-" };
+                    println!(
+                        "{:<12} {:<14} {:<9} {}",
+                        v.service_id,
+                        v.version,
+                        default_mark,
+                        v.bin_dir.display()
+                    );
+                }
+            }
+        }
+        Commands::Use { service, version } => {
+            let active = engine.use_version(&service, &version)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&active)?);
+            } else {
+                println!(
+                    "Set default {} version to {} ({})",
+                    active.service_id,
+                    active.version,
+                    active.bin_dir.display()
+                );
+            }
+        }
+        Commands::Env { dir, shell } => {
+            let abs_dir = if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir()?.join(dir)
+            };
+            let resolved = engine.resolve_env(&abs_dir)?;
+            if let Some(shell_name) = shell {
+                let kind = ShellKind::parse(&shell_name)?;
+                let script = render_shell_script(&resolved, kind);
+                if !script.is_empty() {
+                    println!("{script}");
+                }
+            } else if cli.json {
+                println!("{}", serde_json::to_string_pretty(&resolved)?);
+            } else {
+                match (&resolved.project_name, &resolved.config_path) {
+                    (Some(name), Some(path)) => {
+                        println!("Project  : {name} ({})", path.display());
+                    }
+                    _ => println!("Project  : (none found in current or parent directories)"),
+                }
+                if !resolved.resolved_runtimes.is_empty() {
+                    println!("Runtimes :");
+                    for r in &resolved.resolved_runtimes {
+                        println!(
+                            "  - {} {} (requested {}, source: {}) -> {}",
+                            r.service_id,
+                            r.resolved_version,
+                            r.requested,
+                            r.source,
+                            r.bin_dir.display()
+                        );
+                    }
+                }
+                if !resolved.missing_runtimes.is_empty() {
+                    println!("Missing  :");
+                    for (id, ver) in &resolved.missing_runtimes {
+                        println!("  - {id} {ver} (not found under OXENV_HOME/apps)");
+                    }
+                }
+                if !resolved.env_vars.is_empty() {
+                    println!("Env Vars : {} keys", resolved.env_vars.len());
+                }
+            }
+        }
+        Commands::Exec { dir, command } => {
+            let (program, args) = command
+                .split_first()
+                .context("missing command after `oxenv exec`")?;
+            let abs_dir = if dir.is_absolute() {
+                dir
+            } else {
+                std::env::current_dir()?.join(dir)
+            };
+            let resolved = engine.resolve_env(&abs_dir)?;
+            let status = exec_in_env(&resolved, program, args)?;
+            if !status.success() {
+                std::process::exit(status.code().unwrap_or(1));
+            }
+        }
+        Commands::Hook { shell } => {
+            let kind = ShellKind::parse(&shell)?;
+            println!("{}", render_hook_script(kind));
         }
         Commands::Start { service, cmd, args } => {
             let record = engine.start_service(&service, cmd, args)?;
@@ -172,6 +331,19 @@ fn main() -> Result<()> {
                 );
             } else {
                 println!("Stopped '{service}' (pid {pid})");
+            }
+        }
+        Commands::Restart { service } => {
+            let record = engine.restart_service(&service)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&record)?);
+            } else {
+                println!(
+                    "Restarted '{}' (pid {}) -> logs: {}",
+                    record.service_id,
+                    record.pid,
+                    record.log_path.display()
+                );
             }
         }
         Commands::Logs { service, lines } => {

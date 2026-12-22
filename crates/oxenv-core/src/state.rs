@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
@@ -24,6 +24,8 @@ pub struct ProjectRecord {
 pub struct ManagedProcessRecord {
     pub service_id: String,
     pub pid: u32,
+    #[serde(default)]
+    pub executable_name: Option<String>,
     pub command: String,
     pub args: Vec<String>,
     pub started_at: DateTime<Utc>,
@@ -37,6 +39,9 @@ pub struct OxEnvState {
     pub managed_processes: HashMap<String, ManagedProcessRecord>,
     #[serde(default)]
     pub projects: Vec<ProjectRecord>,
+    /// Globally activated versions under `OXENV_HOME/apps/<service>/<version>`.
+    #[serde(default)]
+    pub default_versions: BTreeMap<String, String>,
 }
 
 impl OxEnvState {
@@ -93,6 +98,11 @@ impl OxEnvState {
             .position(|p| p.id == id_or_name || p.name == id_or_name)
             .ok_or_else(|| OxEnvError::ProjectNotFound(id_or_name.to_string()))?;
         Ok(self.projects.remove(pos))
+    }
+
+    pub fn set_default_version(&mut self, service_id: &str, version: &str) {
+        self.default_versions
+            .insert(service_id.to_string(), version.to_string());
     }
 
     pub fn managed_pids(&self) -> HashMap<String, u32> {

@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use oxenv_core::{DetectedService, HostSummary, OxEnvEngine, PortStatus, ProjectRecord};
+use oxenv_core::{
+    DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus, ProjectRecord,
+    ResolvedEnv,
+};
 
 fn open_engine() -> Result<OxEnvEngine, String> {
     OxEnvEngine::open().map_err(|e| e.to_string())
@@ -18,7 +21,30 @@ fn list_services() -> Result<Vec<DetectedService>, String> {
 
 #[tauri::command]
 fn list_ports() -> Result<Vec<PortStatus>, String> {
-    Ok(open_engine()?.list_ports())
+    open_engine()?.list_ports().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_versions(service_id: Option<String>) -> Result<Vec<InstalledVersion>, String> {
+    open_engine()?
+        .list_versions(service_id.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn use_version(service_id: String, version: String) -> Result<InstalledVersion, String> {
+    open_engine()?
+        .use_version(&service_id, &version)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn resolve_current_env(path: Option<String>) -> Result<ResolvedEnv, String> {
+    let target = match path {
+        Some(p) => PathBuf::from(p),
+        None => std::env::current_dir().map_err(|e| e.to_string())?,
+    };
+    open_engine()?.resolve_env(&target).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -50,6 +76,14 @@ fn stop_service(service_id: String) -> Result<u32, String> {
 }
 
 #[tauri::command]
+fn restart_service(service_id: String) -> Result<(), String> {
+    open_engine()?
+        .restart_service(&service_id)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn get_service_logs(service_id: String, lines: usize) -> Result<Vec<String>, String> {
     open_engine()?
         .service_logs(&service_id, lines)
@@ -63,10 +97,14 @@ pub fn run() {
             get_host_summary,
             list_services,
             list_ports,
+            list_versions,
+            use_version,
+            resolve_current_env,
             list_projects,
             init_project,
             start_service,
             stop_service,
+            restart_service,
             get_service_logs,
         ])
         .run(tauri::generate_context!())

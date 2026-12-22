@@ -1,10 +1,14 @@
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
+use sysinfo::{Pid, ProcessesToUpdate, System};
 
 use crate::catalog::{ServiceCategory, ServiceSpec, builtin_catalog};
-use crate::port::is_port_listening;
+use crate::config::OxEnvPaths;
+use crate::port::{discover_listening_pids, is_port_listening};
+use crate::version::list_installed_versions;
 
 /// Runtime status of a service or language runtime on the host machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,6 +18,15 @@ pub enum ServiceStatus {
     Stopped,
     Installed,
     NotInstalled,
+}
+
+/// Ownership of a running daemon process relative to OxEnv.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessOrigin {
+    Managed,
+    External,
+    None,
 }
 
 /// Snapshot of a catalog entry combined with live host detection.
@@ -28,41 +41,90 @@ pub struct DetectedService {
     pub installed: bool,
     pub binary_path: Option<PathBuf>,
     pub version: Option<String>,
+    pub default_version: Option<String>,
+    pub installed_versions: Vec<String>,
     pub port: Option<u16>,
     pub port_active: bool,
     pub managed_pid: Option<u32>,
+    pub owner_pid: Option<u32>,
+    pub owner_process: Option<String>,
+    pub origin: ProcessOrigin,
     pub status: ServiceStatus,
 }
 
 /// Inspect all services in the built-in catalog on the current host.
-pub fn detect_all(managed_pids: &std::collections::HashMap<String, u32>) -> Vec<DetectedService> {
+pub fn detect_all(
+    paths: &OxEnvPaths,
+    managed_pids: &HashMap<String, u32>,
+    default_versions: &BTreeMap<String, String>,
+) -> Vec<DetectedService> {
+    let listeners = discover_listening_pids();
+    let pids: Vec<Pid> = listeners.values().copied().map(Pid::from_u32).collect();
+    let mut sys = System::new();
+    if !pids.is_empty() {
+        sys.refresh_processes(ProcessesToUpdate::Some(&pids), true);
+    }
+
     builtin_catalog()
         .into_iter()
         .map(|spec| {
-            let pid = managed_pids.get(spec.id).copied();
-            detect_spec(&spec, pid)
+            let managed_pid = managed_pids.get(spec.id).copied();
+            let default_ver = default_versions.get(spec.id).map(String::as_str);
+            let installed_versions = list_installed_versions(paths, spec.id, default_ver)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|v| v.version)
+                .collect();
+            let listener_pid = spec
+                .default_port
+                .and_then(|port| listeners.get(&port).copied());
+            let owner_process = listener_pid
+                .and_then(|p| sys.process(Pid::from_u32(p)))
+                .map(|proc_| proc_.name().to_string_lossy().to_string());
+
+            detect_spec_with_context(
+                &spec,
+                managed_pid,
+                listener_pid,
+                owner_process,
+                default_ver.map(ToOwned::to_owned),
+                installed_versions,
+            )
         })
         .collect()
 }
 
 /// Inspect a single service specification on the host.
 pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedService {
+    detect_spec_with_context(spec, managed_pid, None, None, None, Vec::new())
+}
+
+fn detect_spec_with_context(
+    spec: &ServiceSpec,
+    managed_pid: Option<u32>,
+    listener_pid: Option<u32>,
+    owner_process: Option<String>,
+    default_version: Option<String>,
+    installed_versions: Vec<String>,
+) -> DetectedService {
     let binary_path = find_binary(spec.binaries);
     let version = binary_path
         .as_deref()
         .and_then(|path| probe_version(path, spec.version_args));
 
-    let installed = binary_path.is_some();
-    let port_active = spec.default_port.is_some_and(is_port_listening);
+    let installed = binary_path.is_some() || !installed_versions.is_empty();
+    let port_active = listener_pid.is_some() || spec.default_port.is_some_and(is_port_listening);
 
-    let status = if spec.is_daemon && (port_active || managed_pid.is_some()) {
-        ServiceStatus::Running
+    let (status, origin) = if spec.is_daemon && managed_pid.is_some() {
+        (ServiceStatus::Running, ProcessOrigin::Managed)
+    } else if spec.is_daemon && port_active {
+        (ServiceStatus::Running, ProcessOrigin::External)
     } else if installed && spec.is_daemon {
-        ServiceStatus::Stopped
+        (ServiceStatus::Stopped, ProcessOrigin::None)
     } else if installed {
-        ServiceStatus::Installed
+        (ServiceStatus::Installed, ProcessOrigin::None)
     } else {
-        ServiceStatus::NotInstalled
+        (ServiceStatus::NotInstalled, ProcessOrigin::None)
     };
 
     DetectedService {
@@ -75,9 +137,14 @@ pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedServ
         installed,
         binary_path,
         version,
+        default_version,
+        installed_versions,
         port: spec.default_port,
         port_active,
         managed_pid,
+        owner_pid: managed_pid.or(listener_pid),
+        owner_process,
+        origin,
         status,
     }
 }
@@ -93,7 +160,17 @@ pub fn find_binary(candidates: &[&str]) -> Option<PathBuf> {
 }
 
 fn probe_version(path: &std::path::Path, args: &[&str]) -> Option<String> {
-    let output = Command::new(path).args(args).output().ok()?;
+    let mut cmd = Command::new(path);
+    cmd.args(args);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd.output().ok()?;
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
 
