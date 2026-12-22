@@ -16,6 +16,12 @@ import { RedisBrowserPanel } from "../components/RedisBrowserPanel";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import { api } from "../lib/api";
+import {
+  extractSemver,
+  isNewerVersion,
+  isPathInside,
+  isSameVersion,
+} from "../lib/version";
 import type {
   AvailableRelease,
   DetectedService,
@@ -116,30 +122,36 @@ export function ServiceWorkspaceTab({
     "redis",
     "rabbitmq",
   ].includes(service.id);
-  const parseSemverParts = (ver: string) =>
-    ver
-      .trim()
-      .replace(/^v/i, "")
-      .split(/[-+]/)[0]
-      .split(".")
-      .map((part) => Number.parseInt(part, 10) || 0);
-  const isNewer = (candidate: string, current: string) => {
-    const a = parseSemverParts(candidate);
-    const b = parseSemverParts(current);
-    const len = Math.max(a.length, b.length);
-    for (let i = 0; i < len; i += 1) {
-      const av = a[i] ?? 0;
-      const bv = b[i] ?? 0;
-      if (av !== bv) return av > bv;
-    }
-    return false;
-  };
-  const currentManagedVer =
-    service.default_version ?? serviceVersions[0]?.version ?? null;
+  const isBinaryManaged =
+    Boolean(service.binary_path) &&
+    serviceVersions.some(
+      (v) =>
+        isPathInside(service.binary_path!, v.bin_dir) ||
+        isPathInside(service.binary_path!, v.path)
+    );
+  const hasExternalActive =
+    service.installed &&
+    !isBinaryManaged &&
+    (serviceVersions.length === 0 || !service.default_version);
+  const externalSemver = hasExternalActive
+    ? extractSemver(service.version)
+    : null;
+  const externalDisplayVer = hasExternalActive
+    ? (externalSemver ?? service.version ?? t.status.installed)
+    : null;
+  const currentActiveVer =
+    service.default_version ?? serviceVersions[0]?.version ?? externalSemver;
+  const isExternalUpgradeOnly =
+    !service.default_version &&
+    serviceVersions.length === 0 &&
+    Boolean(externalSemver);
   const upgradeCandidate =
-    currentManagedVer && releases.length > 0
+    currentActiveVer && releases.length > 0
       ? releases.find(
-          (r) => !r.installed && isNewer(r.version, currentManagedVer)
+          (r) =>
+            !r.installed &&
+            !isSameVersion(r.version, externalSemver) &&
+            isNewerVersion(r.version, currentActiveVer)
         ) ?? null
       : null;
   const hasConfig = [
@@ -559,37 +571,53 @@ export function ServiceWorkspaceTab({
 
       {subTab === "versions" && (
         <div className="space-y-5">
-          {upgradeCandidate && (
+          {upgradeCandidate && currentActiveVer && (
             <section className="flex flex-col gap-3 rounded-xl border border-orange-500/30 bg-orange-500/10 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-medium text-orange-200">
-                    {tw.upgradeAvailable(upgradeCandidate.version)}
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-orange-200">
+                    <span>{tw.upgradeAvailable(upgradeCandidate.version)}</span>
+                    <span className="rounded border border-[var(--ox-surface-border)] bg-zinc-950/60 px-1.5 py-0.5 font-mono text-[11px] font-normal text-zinc-300">
+                      {tw.upgradeCurrent(
+                        currentActiveVer,
+                        isExternalUpgradeOnly
+                      )}
+                    </span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-300">
-                    <label className="inline-flex items-center gap-1.5">
-                      <input
-                        type="checkbox"
-                        checked={removeOldOnUpgrade}
-                        onChange={(e) =>
-                          setRemoveOldOnUpgrade(e.target.checked)
-                        }
-                        className="accent-orange-500"
-                      />
-                      {tw.upgradeRemoveOld}
-                    </label>
-                  </div>
-                  {isStatefulDb && (
-                    <div className="mt-1 text-[11px] text-amber-300/90">
-                      {tw.upgradeDbMajorNote}
+                  {isExternalUpgradeOnly ? (
+                    <div className="mt-1 text-xs text-zinc-400">
+                      {tw.upgradeExternalNote}
                     </div>
+                  ) : (
+                    <>
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-zinc-300">
+                        <label className="inline-flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            checked={removeOldOnUpgrade}
+                            onChange={(e) =>
+                              setRemoveOldOnUpgrade(e.target.checked)
+                            }
+                            className="accent-orange-500"
+                          />
+                          {tw.upgradeRemoveOld}
+                        </label>
+                      </div>
+                      {isStatefulDb && (
+                        <div className="mt-1 text-[11px] text-amber-300/90">
+                          {tw.upgradeDbMajorNote}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
                 <button
                   type="button"
                   disabled={installProgress !== null}
                   onClick={() =>
-                    onUpgradeRelease(upgradeCandidate, removeOldOnUpgrade)
+                    isExternalUpgradeOnly
+                      ? onInstallRelease(upgradeCandidate)
+                      : onUpgradeRelease(upgradeCandidate, removeOldOnUpgrade)
                   }
                   className="shrink-0 rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
                 >
@@ -603,7 +631,7 @@ export function ServiceWorkspaceTab({
             <div className="border-b border-[var(--ox-divider)] px-4 py-3 text-sm font-medium">
               {t.versions.installedLocal}
             </div>
-            {serviceVersions.length === 0 ? (
+            {serviceVersions.length === 0 && !hasExternalActive ? (
               <div className="p-6 text-center text-xs text-zinc-500">
                 {t.versions.emptyLocal}{" "}
                 <code className="text-zinc-300">
@@ -611,78 +639,120 @@ export function ServiceWorkspaceTab({
                 </code>
               </div>
             ) : (
-              <table className="w-full text-left text-xs">
-                <tbody className="divide-y divide-[var(--ox-divider)]">
-                  {serviceVersions.map((v) => {
-                    const key = `${v.service_id}-${v.version}`;
-                    return (
-                      <tr key={key}>
-                        <td className="px-4 py-3 font-mono text-zinc-200">
-                          {v.version}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-zinc-500">
-                          {v.bin_dir}
-                        </td>
-                        <td className="px-4 py-3 text-right">
+              <>
+                <table className="w-full text-left text-xs">
+                  <tbody className="divide-y divide-[var(--ox-divider)]">
+                    {serviceVersions.map((v) => {
+                      const key = `${v.service_id}-${v.version}`;
+                      return (
+                        <tr key={key}>
+                          <td className="px-4 py-3 font-mono text-zinc-200">
+                            <div className="inline-flex items-center gap-2">
+                              <span>{v.version}</span>
+                              <OriginBadge origin="managed" locale={locale} />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 font-mono text-zinc-500">
+                            {v.bin_dir}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              {v.is_default ? (
+                                <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] text-orange-300">
+                                  {t.versions.defaultBadge}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => onUseVersion(v)}
+                                  className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+                                >
+                                  {t.versions.setDefault}
+                                </button>
+                              )}
+                              {(userEnv?.managed_paths ?? []).includes(
+                                v.bin_dir
+                              ) ? (
+                                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                                  {t.versions.inPathBadge}
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => onAddUserPath(v.bin_dir)}
+                                  className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
+                                >
+                                  {t.settings.envAddPath}
+                                </button>
+                              )}
+                              {confirmUninstallVerKey === key ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => onUninstallVersion(v)}
+                                    className="rounded-md bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-500"
+                                  >
+                                    {t.versions.confirmUninstall}
+                                  </button>
+                                  <button
+                                    onClick={() =>
+                                      setConfirmUninstallVerKey(null)
+                                    }
+                                    className="rounded-md border border-zinc-700 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
+                                  >
+                                    {t.versions.cancel}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => setConfirmUninstallVerKey(key)}
+                                  className="rounded-md border border-zinc-800 px-2.5 py-1 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                                >
+                                  {t.versions.uninstall}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {hasExternalActive && (
+                      <tr key="external-detected">
+                        <td className="px-4 py-3 font-mono text-zinc-100">
                           <div className="inline-flex items-center gap-2">
-                            {v.is_default ? (
-                              <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] text-orange-300">
-                                {t.versions.defaultBadge}
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => onUseVersion(v)}
-                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
-                              >
-                                {t.versions.setDefault}
-                              </button>
-                            )}
-                            {(userEnv?.managed_paths ?? []).includes(
-                              v.bin_dir
-                            ) ? (
-                              <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
-                                {t.versions.inPathBadge}
-                              </span>
-                            ) : (
-                              <button
-                                onClick={() => onAddUserPath(v.bin_dir)}
-                                className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-zinc-200 hover:bg-zinc-700"
-                              >
-                                {t.settings.envAddPath}
-                              </button>
-                            )}
-                            {confirmUninstallVerKey === key ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <button
-                                  onClick={() => onUninstallVersion(v)}
-                                  className="rounded-md bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-500"
-                                >
-                                  {t.versions.confirmUninstall}
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setConfirmUninstallVerKey(null)
-                                  }
-                                  className="rounded-md border border-zinc-700 px-2 py-1 text-zinc-300 hover:bg-zinc-800"
-                                >
-                                  {t.versions.cancel}
-                                </button>
-                              </div>
-                            ) : (
-                              <button
-                                onClick={() => setConfirmUninstallVerKey(key)}
-                                className="rounded-md border border-zinc-800 px-2.5 py-1 text-zinc-400 hover:border-red-500/40 hover:text-red-300"
-                              >
-                                {t.versions.uninstall}
-                              </button>
-                            )}
+                            <span className="font-semibold">
+                              {externalDisplayVer}
+                            </span>
+                            <OriginBadge origin="external" locale={locale} />
+                            <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                              {t.versions.currentBadge}
+                            </span>
                           </div>
                         </td>
+                        <td
+                          className="max-w-[360px] truncate px-4 py-3 font-mono text-zinc-500"
+                          title={service.version ?? undefined}
+                        >
+                          {service.binary_path ?? service.version ?? "-"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {service.binary_path && (
+                            <button
+                              type="button"
+                              onClick={() => onRevealPath(service.binary_path!)}
+                              className="oxenv-btn-quiet"
+                            >
+                              {t.services.openLocation}
+                            </button>
+                          )}
+                        </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    )}
+                  </tbody>
+                </table>
+                {serviceVersions.length === 0 && hasExternalActive && (
+                  <div className="border-t border-[var(--ox-divider)] px-4 py-2.5 text-[11px] text-zinc-500">
+                    {t.versions.externalNote}
+                  </div>
+                )}
+              </>
             )}
           </section>
 
@@ -725,36 +795,57 @@ export function ServiceWorkspaceTab({
             ) : (
               <table className="w-full text-left text-xs">
                 <tbody className="divide-y divide-[var(--ox-divider)]">
-                  {releases.map((rel) => (
-                    <tr key={`${rel.service_id}-${rel.version}`}>
-                      <td className="px-4 py-3 font-mono text-zinc-200">
-                        {rel.version}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-400">
-                        {rel.lts
-                          ? t.versions.channelLts
-                          : t.versions.channelStable}
-                      </td>
-                      <td className="px-4 py-3 text-zinc-500">
-                        {rel.released_at ?? "-"}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {rel.installed ? (
-                          <span className="text-[11px] text-emerald-400">
-                            {t.versions.installedBadge}
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => onInstallRelease(rel)}
-                            disabled={installProgress !== null}
-                            className="oxenv-btn-quiet"
-                          >
-                            {t.versions.install}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {releases.map((rel) => {
+                    const matchesExternal =
+                      !rel.installed &&
+                      Boolean(externalSemver) &&
+                      isSameVersion(rel.version, externalSemver);
+                    return (
+                      <tr key={`${rel.service_id}-${rel.version}`}>
+                        <td className="px-4 py-3 font-mono text-zinc-200">
+                          <div className="inline-flex items-center gap-2">
+                            <span>{rel.version}</span>
+                            {matchesExternal && (
+                              <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                                {t.versions.currentExternalBadge}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-zinc-400">
+                          {rel.lts
+                            ? t.versions.channelLts
+                            : t.versions.channelStable}
+                        </td>
+                        <td className="px-4 py-3 text-zinc-500">
+                          {rel.released_at ?? "-"}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          {rel.installed ? (
+                            <span className="text-[11px] text-emerald-400">
+                              {t.versions.installedBadge}
+                            </span>
+                          ) : matchesExternal ? (
+                            <button
+                              onClick={() => onInstallRelease(rel)}
+                              disabled={installProgress !== null}
+                              className="oxenv-btn-quiet"
+                            >
+                              {t.versions.installManaged}
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => onInstallRelease(rel)}
+                              disabled={installProgress !== null}
+                              className="oxenv-btn-quiet"
+                            >
+                              {t.versions.install}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}

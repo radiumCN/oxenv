@@ -1,6 +1,8 @@
 import { RefreshCw } from "lucide-react";
+import { OriginBadge } from "../components/Badges";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
+import { extractSemver, isPathInside, isSameVersion } from "../lib/version";
 import type {
   AvailableRelease,
   DetectedService,
@@ -56,6 +58,29 @@ export function VersionsTab({
   onRefreshManifest: () => void;
 }) {
   const t = MESSAGES[locale];
+  const selectedSvc = services.find((s) => s.id === releaseService) ?? null;
+  const selectedManagedVersions = versions.filter(
+    (v) => v.service_id === releaseService
+  );
+  const selectedBinaryManaged =
+    Boolean(selectedSvc?.binary_path) &&
+    selectedManagedVersions.some(
+      (v) =>
+        isPathInside(selectedSvc!.binary_path!, v.bin_dir) ||
+        isPathInside(selectedSvc!.binary_path!, v.path)
+    );
+  const selectedExternalActive =
+    Boolean(selectedSvc?.installed) &&
+    !selectedBinaryManaged &&
+    (selectedManagedVersions.length === 0 || !selectedSvc?.default_version);
+  const selectedExternalSemver = selectedExternalActive
+    ? extractSemver(selectedSvc?.version)
+    : null;
+  const selectedDisplayVer =
+    selectedSvc?.default_version ??
+    selectedManagedVersions[0]?.version ??
+    selectedExternalSemver ??
+    (selectedSvc?.installed ? selectedSvc.version : null);
   return (
     <div className="space-y-6">
       {installProgress && (
@@ -267,6 +292,36 @@ export function VersionsTab({
             </button>
           </div>
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--ox-divider)] bg-zinc-950/40 px-4 py-2 text-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-zinc-500">
+              {t.versions.currentInstalledLabel}
+            </span>
+            {selectedDisplayVer ? (
+              <>
+                <span className="font-mono font-medium text-zinc-100">
+                  {selectedDisplayVer}
+                </span>
+                <OriginBadge
+                  origin={selectedExternalActive ? "external" : "managed"}
+                  locale={locale}
+                />
+                {selectedSvc?.binary_path && (
+                  <span
+                    className="hidden truncate font-mono text-[11px] text-zinc-500 sm:inline"
+                    title={selectedSvc.version ?? undefined}
+                  >
+                    {selectedSvc.binary_path}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-zinc-500">
+                {t.versions.notInstalledLabel}
+              </span>
+            )}
+          </div>
+        </div>
         <div className="oxenv-scroll min-h-[320px] overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-[var(--ox-divider)] text-zinc-400">
@@ -311,36 +366,51 @@ export function VersionsTab({
                   </td>
                 </tr>
               ) : (
-                available.map((rel) => (
-                  <tr key={`${rel.service_id}-${rel.version}`}>
-                    <td className="px-4 py-3 font-mono text-zinc-200">
-                      {rel.version}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-400">
-                      {rel.lts
-                        ? t.versions.channelLts
-                        : t.versions.channelStable}
-                    </td>
-                    <td className="px-4 py-3 text-zinc-500">
-                      {rel.released_at ?? "-"}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {rel.installed ? (
-                        <span className="text-[11px] text-emerald-400">
-                          {t.versions.installedBadge}
-                        </span>
-                      ) : (
-                        <button
-                          onClick={() => onInstallRelease(rel)}
-                          disabled={installProgress !== null}
-                          className="oxenv-btn-quiet"
-                        >
-                          {t.versions.install}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                available.map((rel) => {
+                  const matchesExternal =
+                    !rel.installed &&
+                    Boolean(selectedExternalSemver) &&
+                    isSameVersion(rel.version, selectedExternalSemver);
+                  return (
+                    <tr key={`${rel.service_id}-${rel.version}`}>
+                      <td className="px-4 py-3 font-mono text-zinc-200">
+                        <div className="inline-flex items-center gap-2">
+                          <span>{rel.version}</span>
+                          {matchesExternal && (
+                            <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                              {t.versions.currentExternalBadge}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-zinc-400">
+                        {rel.lts
+                          ? t.versions.channelLts
+                          : t.versions.channelStable}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-500">
+                        {rel.released_at ?? "-"}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {rel.installed ? (
+                          <span className="text-[11px] text-emerald-400">
+                            {t.versions.installedBadge}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => onInstallRelease(rel)}
+                            disabled={installProgress !== null}
+                            className="oxenv-btn-quiet"
+                          >
+                            {matchesExternal
+                              ? t.versions.installManaged
+                              : t.versions.install}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

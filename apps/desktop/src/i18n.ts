@@ -100,6 +100,13 @@ export const MESSAGES = {
       ltsOnly: "LTS only",
       autoEnvInstall: "Auto-write PATH & env on install",
       inPathBadge: "In PATH",
+      currentBadge: "Current",
+      currentExternalBadge: "Current (External)",
+      installManaged: "Install Managed",
+      currentInstalledLabel: "Currently installed:",
+      notInstalledLabel: "Not installed",
+      externalNote:
+        "Detected from an external/system path. OxEnv will not delete existing files.",
       installedWithEnvNotice: (svc: string, ver: string) =>
         `Installed ${svc} ${ver} and updated user PATH / home env.`,
       installedNotice: (svc: string, ver: string) =>
@@ -309,6 +316,10 @@ export const MESSAGES = {
       modulesHint:
         "Toggle which modules appear in the left sidebar. Installed services are enabled by default.",
       upgradeAvailable: (ver: string) => `Newer version available: ${ver}`,
+      upgradeCurrent: (ver: string, external: boolean) =>
+        external ? `Current external version: ${ver}` : `Current version: ${ver}`,
+      upgradeExternalNote:
+        "Currently using an external/system installation (existing files will not be deleted). Installing creates an OxEnv-managed copy.",
       upgradeBtn: (ver: string) => `Upgrade to ${ver}`,
       upgradeRemoveOld: "Remove older managed versions after upgrade (data & config preserved)",
       upgradeDbMajorNote:
@@ -418,6 +429,13 @@ export const MESSAGES = {
       ltsOnly: "仅 LTS",
       autoEnvInstall: "安装时自动写入 PATH / 环境变量",
       inPathBadge: "已在 PATH",
+      currentBadge: "当前",
+      currentExternalBadge: "当前版本（外部）",
+      installManaged: "托管安装",
+      currentInstalledLabel: "当前已安装：",
+      notInstalledLabel: "尚未安装",
+      externalNote:
+        "检测到外部/系统安装，OxEnv 不会修改或删除原有文件。",
       installedWithEnvNotice: (svc: string, ver: string) =>
         `已安装 ${svc} ${ver} 并自动写入用户 PATH 与对应环境变量（重启终端生效）。`,
       installedNotice: (svc: string, ver: string) =>
@@ -624,6 +642,10 @@ export const MESSAGES = {
       modulesHint:
         "开关控制左侧栏显示的模块（已安装项默认开启，按需精简侧边栏）。",
       upgradeAvailable: (ver: string) => `发现可升级版本：${ver}`,
+      upgradeCurrent: (ver: string, external: boolean) =>
+        external ? `当前外部版本：${ver}` : `当前版本：${ver}`,
+      upgradeExternalNote:
+        "当前为外部/系统安装（OxEnv 不会删除原有文件），安装后将创建托管版本便于多版本切换。",
       upgradeBtn: (ver: string) => `一键升级至 ${ver}`,
       upgradeRemoveOld: "升级后自动卸载旧托管版本（保留数据与配置）",
       upgradeDbMajorNote:
