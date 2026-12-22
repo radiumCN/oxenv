@@ -956,15 +956,19 @@ export default function App() {
         </nav>
 
         <div className="mt-auto rounded-lg border border-zinc-800/80 bg-zinc-900/50 p-3 text-xs text-zinc-400">
-          <div className="flex items-center gap-1.5 font-medium text-zinc-200">
-            <Activity className="h-3.5 w-3.5 text-orange-400" />
-            {api.isDesktop() ? t.nativeEngine : t.browserPreview}
+          <div className="flex items-center justify-between gap-2 font-medium text-zinc-200">
+            <span className="inline-flex items-center gap-1.5">
+              <Activity className="h-3.5 w-3.5 text-orange-400" />
+              {api.isDesktop() ? t.nativeEngine : t.browserPreview}
+            </span>
+            <span className="font-mono text-[10px] text-zinc-500">
+              v{updateInfo?.current_version ?? "0.1.0"}
+            </span>
           </div>
-          <div
-            className="mt-1 truncate text-[11px] text-zinc-500"
-            title={summary?.oxenv_home}
-          >
-            {summary?.oxenv_home ?? t.loading}
+          <div className="mt-1 text-[11px] text-zinc-500">
+            {summary
+              ? `${summary.running_count} ${t.overview.running}`
+              : t.loading}
           </div>
         </div>
       </aside>
