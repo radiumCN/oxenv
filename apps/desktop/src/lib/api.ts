@@ -445,17 +445,18 @@ export const api = {
     return invoke<InstalledVersion[]>("list_versions", { serviceId });
   },
 
-  async listSupportedReleaseServices(): Promise<string[]> {
+  async listSupportedReleaseServices(useCache = true): Promise<string[]> {
     if (!isTauriRuntime()) {
       return Object.keys(previewAvailableByService);
     }
-    return invoke<string[]>("list_supported_release_services");
+    return invoke<string[]>("list_supported_release_services", { useCache });
   },
 
   async listAvailableVersions(
     serviceId?: string,
     ltsOnly = false,
-    limit = 12
+    limit = 12,
+    useCache = true
   ): Promise<AvailableRelease[]> {
     if (!isTauriRuntime()) {
       const key = serviceId || "node";
@@ -474,6 +475,7 @@ export const api = {
       serviceId,
       ltsOnly,
       limit,
+      useCache,
     });
   },
 

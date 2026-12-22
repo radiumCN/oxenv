@@ -1022,6 +1022,35 @@ export default function App() {
     [services]
   );
 
+  const handleRefreshManifest = useCallback(async () => {
+    const list = await api.listSupportedReleaseServices(false);
+    if (list.length > 0) {
+      setSupportedReleaseServices(list);
+      if (!list.includes(releaseService)) {
+        setReleaseService(list[0]);
+      }
+    }
+  }, [releaseService]);
+
+  const handleRefreshVersionsTab = useCallback(async () => {
+    setError(null);
+    setAvailableLoading(true);
+    try {
+      await handleRefreshManifest();
+      const rows = await api.listAvailableVersions(
+        releaseService,
+        releaseService === "node" && ltsOnly,
+        12,
+        false
+      );
+      setAvailable(rows);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAvailableLoading(false);
+    }
+  }, [handleRefreshManifest, releaseService, ltsOnly]);
+
   const TOOLBOX_TABS: Tab[] = ["sites", "projects", "ports", "versions"];
   const isToolboxTab = TOOLBOX_TABS.includes(tab);
 
@@ -1186,6 +1215,7 @@ export default function App() {
                 onUninstallVersion={(v) => void handleUninstallVersion(v)}
                 onToggleAutoWriteEnv={(en) => void handleToggleAutoWriteEnv(en)}
                 onInstallRelease={(rel) => void handleInstallRelease(rel)}
+                onRefreshManifest={handleRefreshManifest}
                 onCopyText={(txt) => void handleCopyText(txt)}
                 onNotice={setNotice}
                 onError={setError}
@@ -1241,6 +1271,7 @@ export default function App() {
                 onSelectReleaseService={setReleaseService}
                 onToggleLtsOnly={setLtsOnly}
                 onInstallRelease={(rel) => void handleInstallRelease(rel)}
+                onRefreshManifest={() => void handleRefreshVersionsTab()}
               />
             )}
 

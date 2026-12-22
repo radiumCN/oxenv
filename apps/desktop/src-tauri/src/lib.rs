@@ -157,10 +157,10 @@ fn list_versions(service_id: Option<String>) -> Result<Vec<InstalledVersion>, St
 }
 
 #[tauri::command]
-async fn list_supported_release_services() -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+async fn list_supported_release_services(use_cache: Option<bool>) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
         open_engine()?
-            .list_supported_release_services()
+            .list_supported_release_services_with_cache(use_cache.unwrap_or(true))
             .map_err(|e| e.to_string())
     })
     .await
@@ -172,6 +172,7 @@ async fn list_available_versions(
     service_id: Option<String>,
     lts_only: Option<bool>,
     limit: Option<usize>,
+    use_cache: Option<bool>,
 ) -> Result<Vec<AvailableRelease>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         open_engine()?
@@ -179,7 +180,7 @@ async fn list_available_versions(
                 service_id.as_deref(),
                 lts_only.unwrap_or(false),
                 limit.unwrap_or(12),
-                true,
+                use_cache.unwrap_or(true),
             )
             .map_err(|e| e.to_string())
     })

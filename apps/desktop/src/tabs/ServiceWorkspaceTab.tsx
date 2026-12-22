@@ -4,6 +4,7 @@ import {
   ExternalLink,
   FolderOpen,
   Play,
+  RefreshCw,
   RotateCw,
   Square,
   Trash2,
@@ -49,6 +50,7 @@ export function ServiceWorkspaceTab({
   onUninstallVersion,
   onToggleAutoWriteEnv,
   onInstallRelease,
+  onRefreshManifest,
   onCopyText,
   onNotice,
   onError,
@@ -77,6 +79,7 @@ export function ServiceWorkspaceTab({
   onUninstallVersion: (v: InstalledVersion) => void;
   onToggleAutoWriteEnv: (enabled: boolean) => void;
   onInstallRelease: (rel: AvailableRelease) => void;
+  onRefreshManifest: () => Promise<void>;
   onCopyText: (text: string) => void;
   onNotice: (msg: string | null) => void;
   onError: (msg: string | null) => void;
@@ -169,6 +172,20 @@ export function ServiceWorkspaceTab({
       }
     };
   }, [subTab, service.id, service.is_daemon, liveLogs, onError]);
+
+  const handleRefreshVersions = async () => {
+    setReleasesLoading(true);
+    onError(null);
+    try {
+      await onRefreshManifest();
+      const rows = await api.listAvailableVersions(service.id, false, 12, false);
+      setReleases(rows);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setReleasesLoading(false);
+    }
+  };
 
   const handleClearLogs = async () => {
     if (!confirmClearLogs) {
@@ -496,15 +513,28 @@ export function ServiceWorkspaceTab({
               <span className="text-sm font-medium">
                 {t.versions.availableReleases}
               </span>
-              <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
-                <input
-                  type="checkbox"
-                  checked={settings?.auto_write_env ?? true}
-                  onChange={(e) => onToggleAutoWriteEnv(e.target.checked)}
-                  className="accent-orange-500"
-                />
-                {t.versions.autoEnvInstall}
-              </label>
+              <div className="flex items-center gap-3">
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={settings?.auto_write_env ?? true}
+                    onChange={(e) => onToggleAutoWriteEnv(e.target.checked)}
+                    className="accent-orange-500"
+                  />
+                  {t.versions.autoEnvInstall}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleRefreshVersions()}
+                  disabled={releasesLoading}
+                  className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${releasesLoading ? "animate-spin" : ""}`}
+                  />
+                  {t.refresh}
+                </button>
+              </div>
             </div>
             {!hasReleases ? (
               <div className="p-6 text-center text-xs text-zinc-500">

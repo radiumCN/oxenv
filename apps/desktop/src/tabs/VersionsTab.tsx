@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type {
@@ -30,6 +31,7 @@ export function VersionsTab({
   onSelectReleaseService,
   onToggleLtsOnly,
   onInstallRelease,
+  onRefreshManifest,
 }: {
   locale: Locale;
   installProgress: InstallProgress | null;
@@ -51,6 +53,7 @@ export function VersionsTab({
   onSelectReleaseService: (svc: string) => void;
   onToggleLtsOnly: (val: boolean) => void;
   onInstallRelease: (rel: AvailableRelease) => void;
+  onRefreshManifest: () => void;
 }) {
   const t = MESSAGES[locale];
   return (
@@ -251,6 +254,17 @@ export function VersionsTab({
               />
               {t.versions.ltsOnly}
             </label>
+            <button
+              type="button"
+              onClick={onRefreshManifest}
+              disabled={availableLoading}
+              className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${availableLoading ? "animate-spin" : ""}`}
+              />
+              {t.refresh}
+            </button>
           </div>
         </div>
         <div className="oxenv-scroll min-h-[320px] overflow-x-auto">

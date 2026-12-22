@@ -199,44 +199,62 @@ async function fetchJava() {
 }
 
 async function fetchFlutter() {
-  const feeds = [
-    ["windows-x86_64", "windows", "zip"],
-    ["darwin-aarch64", "macos", "zip"],
-    ["linux-x86_64", "linux", "tar.xz"],
-  ];
   const byVersion = new Map();
-  for (const [plat, os, ext] of feeds) {
-    if (ext !== "zip") continue; // oxenv-core currently extracts zip & tar.gz
-    try {
-      const data = await getJson(
-        `https://storage.googleapis.com/flutter_infra_release/releases/releases_${os}.json`
-      );
-      const baseUrl = data.base_url;
-      const stable = (data.releases || [])
-        .filter((r) => r.channel === "stable" && r.sha256)
-        .filter((r) => (os === "macos" ? r.dart_sdk_arch === "arm64" : true))
-        .slice(0, 2);
-      for (const rel of stable) {
-        const cur = byVersion.get(rel.version) || {
-          service_id: "flutter",
-          version: rel.version,
-          lts: false,
-          released_at: rel.release_date?.split("T")[0],
-          assets: {},
-        };
-        cur.assets[plat] = {
-          url: `${baseUrl}/${rel.archive}`,
-          sha256: rel.sha256.toLowerCase(),
-          archive_type: "zip",
-          strip_components: 1,
-        };
-        byVersion.set(rel.version, cur);
-      }
-    } catch {
-      // Skip failing feed
+  const upsert = (plat, rel, baseUrl) => {
+    if (!rel?.sha256 || !rel?.archive) return;
+    const cur = byVersion.get(rel.version) || {
+      service_id: "flutter",
+      version: rel.version,
+      lts: false,
+      released_at: rel.release_date?.split("T")[0],
+      assets: {},
+    };
+    cur.assets[plat] = {
+      url: `${baseUrl}/${rel.archive}`,
+      sha256: rel.sha256.toLowerCase(),
+      archive_type: "zip",
+      strip_components: 1,
+    };
+    byVersion.set(rel.version, cur);
+  };
+
+  try {
+    const winData = await getJson(
+      "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json"
+    );
+    for (const rel of (winData.releases || [])
+      .filter((r) => r.channel === "stable" && r.sha256)
+      .slice(0, 2)) {
+      upsert("windows-x86_64", rel, winData.base_url);
     }
+  } catch {
+    // skip
   }
-  return [...byVersion.values()].slice(0, 3);
+
+  try {
+    const macData = await getJson(
+      "https://storage.googleapis.com/flutter_infra_release/releases/releases_macos.json"
+    );
+    const stable = (macData.releases || []).filter(
+      (r) => r.channel === "stable" && r.sha256
+    );
+    for (const rel of stable
+      .filter((r) => r.dart_sdk_arch === "arm64")
+      .slice(0, 2)) {
+      upsert("darwin-aarch64", rel, macData.base_url);
+    }
+    for (const rel of stable
+      .filter((r) => r.dart_sdk_arch === "x64")
+      .slice(0, 2)) {
+      upsert("darwin-x86_64", rel, macData.base_url);
+    }
+  } catch {
+    // skip
+  }
+
+  return [...byVersion.values()]
+    .sort((a, b) => (b.released_at || "").localeCompare(a.released_at || ""))
+    .slice(0, 3);
 }
 
 async function fetchFromAtomWithChecksums(serviceId, repo, checksumFn, assetMapFn, strip) {
@@ -560,23 +578,34 @@ async function fetchMariaDb() {
     const ver = rel.release_number;
     const det = await getJson(`https://downloads.mariadb.org/rest-api/mariadb/${ver}/`);
     const files = det.release_data?.[ver]?.files || [];
+    const assets = {};
     const win = files.find((f) => (f.file_name || "").endsWith("winx64.zip") && f.checksum?.sha256sum);
-    if (!win) continue;
-    const url = String(win.file_download_url || "").replace(/^http:\/\//i, "https://");
-    const sha256 = String(win.checksum.sha256sum).toLowerCase();
-    if (!url.startsWith("https://") || !/^[0-9a-f]{64}$/.test(sha256)) continue;
+    if (win) {
+      const url = String(win.file_download_url || "").replace(/^http:\/\//i, "https://");
+      const sha256 = String(win.checksum.sha256sum).toLowerCase();
+      if (url.startsWith("https://") && /^[0-9a-f]{64}$/.test(sha256)) {
+        assets["windows-x86_64"] = { url, sha256, archive_type: "zip", strip_components: 1 };
+      }
+    }
+    const linux = files.find(
+      (f) =>
+        (f.file_name || "").startsWith(`mariadb-${ver}-linux-systemd-x86_64`) &&
+        (f.file_name || "").endsWith(".tar.gz") &&
+        f.checksum?.sha256sum
+    );
+    if (linux) {
+      const url = String(linux.file_download_url || "").replace(/^http:\/\//i, "https://");
+      const sha256 = String(linux.checksum.sha256sum).toLowerCase();
+      if (url.startsWith("https://") && /^[0-9a-f]{64}$/.test(sha256)) {
+        assets["linux-x86_64"] = { url, sha256, archive_type: "tar.gz", strip_components: 1 };
+      }
+    }
+    if (Object.keys(assets).length === 0) continue;
     entries.push({
       service_id: "mariadb",
       version: ver,
       lts: rel.release_support_type === "Long Term Support",
-      assets: {
-        "windows-x86_64": {
-          url,
-          sha256,
-          archive_type: "zip",
-          strip_components: 1,
-        },
-      },
+      assets,
     });
   }
   return entries;

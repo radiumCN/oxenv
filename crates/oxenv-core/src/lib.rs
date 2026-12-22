@@ -232,11 +232,18 @@ impl OxEnvEngine {
     }
 
     pub fn list_supported_release_services(&self) -> Result<Vec<String>> {
+        self.list_supported_release_services_with_cache(true)
+    }
+
+    pub fn list_supported_release_services_with_cache(
+        &self,
+        use_cache: bool,
+    ) -> Result<Vec<String>> {
         let state = self.load_state()?;
         Ok(list_supported_release_services(
             &self.paths,
             state.manifest_url.as_deref(),
-            true,
+            use_cache,
         ))
     }
 
