@@ -214,6 +214,152 @@ const previewProjects: ProjectRecord[] = [
   },
 ];
 
+const previewAvailableByService: Record<string, AvailableRelease[]> = {
+  node: [
+    {
+      service_id: "node",
+      version: "26.15.1",
+      lts: true,
+      released_at: "2026-12-17",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "node",
+      version: "22.14.0",
+      lts: true,
+      released_at: "2026-02-11",
+      platform: "windows-x86_64",
+      installed: true,
+    },
+    {
+      service_id: "node",
+      version: "24.0.0",
+      lts: false,
+      released_at: "2026-05-06",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  go: [
+    {
+      service_id: "go",
+      version: "1.27.5",
+      lts: false,
+      released_at: null,
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "go",
+      version: "1.26.12",
+      lts: false,
+      released_at: null,
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  bun: [
+    {
+      service_id: "bun",
+      version: "1.3.4",
+      lts: false,
+      released_at: "2026-11-28",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "bun",
+      version: "1.3.3",
+      lts: false,
+      released_at: "2026-11-02",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  deno: [
+    {
+      service_id: "deno",
+      version: "2.6.2",
+      lts: false,
+      released_at: "2026-12-08",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "deno",
+      version: "2.6.1",
+      lts: false,
+      released_at: "2026-11-20",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  caddy: [
+    {
+      service_id: "caddy",
+      version: "2.11.9",
+      lts: false,
+      released_at: "2026-11-05",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "caddy",
+      version: "2.11.8",
+      lts: false,
+      released_at: "2026-11-04",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  mailpit: [
+    {
+      service_id: "mailpit",
+      version: "1.35.1",
+      lts: false,
+      released_at: "2026-12-13",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "mailpit",
+      version: "1.35.0",
+      lts: false,
+      released_at: "2026-12-11",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  mkcert: [
+    {
+      service_id: "mkcert",
+      version: "1.4.4",
+      lts: false,
+      released_at: "2022-04-28",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+};
+
+let previewSitesState: SiteRecord[] = [
+  {
+    id: "demo-site",
+    domain: "example-api.test",
+    upstream: "http://127.0.0.1:3000",
+    engine: "caddy",
+    tls: true,
+    cert_path: null,
+    key_path: null,
+    enabled: true,
+    created_at: new Date().toISOString(),
+  },
+];
+
+let previewVersionsState: InstalledVersion[] = [...previewVersions];
+let previewManifestUrl: string | null = null;
+
 export const api = {
   isDesktop: isTauriRuntime,
 
@@ -233,7 +379,11 @@ export const api = {
   },
 
   async listVersions(serviceId?: string): Promise<InstalledVersion[]> {
-    if (!isTauriRuntime()) return previewVersions;
+    if (!isTauriRuntime()) {
+      return serviceId
+        ? previewVersionsState.filter((v) => v.service_id === serviceId)
+        : [...previewVersionsState];
+    }
     return invoke<InstalledVersion[]>("list_versions", { serviceId });
   },
 
@@ -243,24 +393,17 @@ export const api = {
     limit = 12
   ): Promise<AvailableRelease[]> {
     if (!isTauriRuntime()) {
-      return [
-        {
-          service_id: serviceId || "node",
-          version: "22.14.0",
-          lts: true,
-          released_at: "2026-02-11",
-          platform: "windows-x86_64",
-          installed: true,
-        },
-        {
-          service_id: serviceId || "node",
-          version: "24.0.0",
-          lts: false,
-          released_at: "2026-05-06",
-          platform: "windows-x86_64",
-          installed: false,
-        },
-      ];
+      const key = serviceId || "node";
+      const rows = (previewAvailableByService[key] ?? [])
+        .filter((r) => !ltsOnly || r.lts)
+        .slice(0, limit)
+        .map((r) => ({
+          ...r,
+          installed: previewVersionsState.some(
+            (v) => v.service_id === r.service_id && v.version === r.version
+          ),
+        }));
+      return rows;
     }
     return invoke<AvailableRelease[]>("list_available_versions", {
       serviceId,
@@ -274,19 +417,26 @@ export const api = {
     version: string
   ): Promise<InstalledVersion> {
     if (!isTauriRuntime()) {
-      return {
+      const created: InstalledVersion = {
         service_id: serviceId,
         version,
         path: `~/.local/share/oxenv/apps/${serviceId}/${version}`,
         bin_dir: `~/.local/share/oxenv/apps/${serviceId}/${version}/bin`,
-        is_default: false,
+        is_default: !previewVersionsState.some((v) => v.service_id === serviceId),
       };
+      previewVersionsState = [created, ...previewVersionsState];
+      return created;
     }
     return invoke<InstalledVersion>("install_version", { serviceId, version });
   },
 
   async uninstallVersion(serviceId: string, version: string): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      previewVersionsState = previewVersionsState.filter(
+        (v) => !(v.service_id === serviceId && v.version === version)
+      );
+      return;
+    }
     await invoke("uninstall_version", { serviceId, version });
   },
 
@@ -301,13 +451,22 @@ export const api = {
 
   async useVersion(serviceId: string, version: string): Promise<InstalledVersion> {
     if (!isTauriRuntime()) {
-      return {
-        service_id: serviceId,
-        version,
-        path: `~/.local/share/oxenv/apps/${serviceId}/${version}`,
-        bin_dir: `~/.local/share/oxenv/apps/${serviceId}/${version}/bin`,
-        is_default: true,
-      };
+      previewVersionsState = previewVersionsState.map((v) =>
+        v.service_id === serviceId
+          ? { ...v, is_default: v.version === version }
+          : v
+      );
+      return (
+        previewVersionsState.find(
+          (v) => v.service_id === serviceId && v.version === version
+        ) ?? {
+          service_id: serviceId,
+          version,
+          path: `~/.local/share/oxenv/apps/${serviceId}/${version}`,
+          bin_dir: `~/.local/share/oxenv/apps/${serviceId}/${version}/bin`,
+          is_default: true,
+        }
+      );
     }
     return invoke<InstalledVersion>("use_version", { serviceId, version });
   },
@@ -399,21 +558,7 @@ export const api = {
   },
 
   async listSites(): Promise<SiteRecord[]> {
-    if (!isTauriRuntime()) {
-      return [
-        {
-          id: "demo-site",
-          domain: "example-api.test",
-          upstream: "http://127.0.0.1:3000",
-          engine: "caddy",
-          tls: true,
-          cert_path: null,
-          key_path: null,
-          enabled: true,
-          created_at: new Date().toISOString(),
-        },
-      ];
-    }
+    if (!isTauriRuntime()) return [...previewSitesState];
     return invoke<SiteRecord[]>("list_sites");
   },
 
@@ -424,7 +569,7 @@ export const api = {
     tls: boolean
   ): Promise<SiteRecord> {
     if (!isTauriRuntime()) {
-      return {
+      const created: SiteRecord = {
         id: crypto.randomUUID(),
         domain,
         upstream,
@@ -435,17 +580,29 @@ export const api = {
         enabled: true,
         created_at: new Date().toISOString(),
       };
+      previewSitesState = [...previewSitesState, created];
+      return created;
     }
     return invoke<SiteRecord>("add_site", { domain, upstream, engine, tls });
   },
 
   async removeSite(idOrDomain: string): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      previewSitesState = previewSitesState.filter(
+        (s) => s.id !== idOrDomain && s.domain !== idOrDomain
+      );
+      return;
+    }
     await invoke("remove_site", { idOrDomain });
   },
 
   async toggleSite(idOrDomain: string, enabled: boolean): Promise<void> {
-    if (!isTauriRuntime()) return;
+    if (!isTauriRuntime()) {
+      previewSitesState = previewSitesState.map((s) =>
+        s.id === idOrDomain || s.domain === idOrDomain ? { ...s, enabled } : s
+      );
+      return;
+    }
     await invoke("toggle_site", { idOrDomain, enabled });
   },
 
@@ -486,7 +643,7 @@ export const api = {
     if (!isTauriRuntime()) {
       return {
         oxenv_home: "~/.local/share/oxenv",
-        manifest_url: null,
+        manifest_url: previewManifestUrl,
       };
     }
     return invoke<OxEnvSettings>("get_settings");
@@ -494,6 +651,7 @@ export const api = {
 
   async setManifestUrl(url: string | null): Promise<OxEnvSettings> {
     if (!isTauriRuntime()) {
+      previewManifestUrl = url;
       return {
         oxenv_home: "~/.local/share/oxenv",
         manifest_url: url,
