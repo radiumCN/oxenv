@@ -840,7 +840,13 @@ export default function App() {
   ];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div
+      className={`flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100 ${
+        api.isDesktop() && !isMaximized
+          ? "border border-zinc-600/80 ring-1 ring-inset ring-white/5"
+          : ""
+      }`}
+    >
       {api.isDesktop() && (
         <div
           data-tauri-drag-region
@@ -855,7 +861,7 @@ export default function App() {
             if (target?.closest("button")) return;
             void getCurrentWindow().toggleMaximize();
           }}
-          className="flex h-9 shrink-0 cursor-default select-none items-center justify-between border-b border-zinc-800/80 bg-zinc-950 pl-3"
+          className="flex h-9 shrink-0 cursor-default select-none items-center justify-between border-b border-zinc-800 bg-zinc-900/90 pl-3"
         >
           <div className="pointer-events-none flex items-center gap-2 text-xs font-medium text-zinc-300">
             <div className="flex h-5 w-5 items-center justify-center rounded bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
@@ -894,7 +900,7 @@ export default function App() {
       )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950/90 px-3 py-4">
+      <aside className="flex w-56 shrink-0 flex-col border-r border-zinc-800 bg-zinc-950 px-3 py-4">
         <div className="mb-6 flex items-center gap-2.5 px-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
             <Terminal className="h-4 w-4" />
