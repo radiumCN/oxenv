@@ -137,6 +137,7 @@ where
             phase: InstallPhase::Downloading,
             downloaded_bytes: downloaded,
             total_bytes: total.or(asset.size_bytes),
+            message: None,
         });
     });
     if let Err(err) = dl_res {
@@ -151,6 +152,7 @@ where
             phase: InstallPhase::Verifying,
             downloaded_bytes: 0,
             total_bytes: None,
+            message: None,
         });
         if let Err(err) = verify_sha256(&part_path, expected) {
             let _ = fs::remove_file(&part_path);
@@ -172,6 +174,7 @@ where
         phase: InstallPhase::Done,
         downloaded_bytes: 0,
         total_bytes: None,
+        message: None,
     });
 
     Ok(final_path)

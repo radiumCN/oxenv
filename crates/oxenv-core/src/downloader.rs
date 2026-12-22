@@ -34,6 +34,8 @@ pub struct InstallProgress {
     pub phase: InstallPhase,
     pub downloaded_bytes: u64,
     pub total_bytes: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
 }
 
 /// Stream-download an asset URL to `dest_part` while invoking `on_progress`.
@@ -143,6 +145,7 @@ where
             phase: InstallPhase::Downloading,
             downloaded_bytes: downloaded,
             total_bytes: total,
+            message: None,
         });
     });
     if let Err(err) = download_result {
@@ -156,6 +159,7 @@ where
         phase: InstallPhase::Verifying,
         downloaded_bytes: 0,
         total_bytes: None,
+        message: None,
     });
     if let Err(err) = verify_sha256(&part_path, &asset.sha256) {
         let _ = fs::remove_file(&part_path);
@@ -176,6 +180,7 @@ where
         phase: InstallPhase::Extracting,
         downloaded_bytes: 0,
         total_bytes: None,
+        message: None,
     });
 
     let service_apps = paths.service_apps_dir(service_id);
@@ -244,6 +249,7 @@ where
         phase: InstallPhase::Activating,
         downloaded_bytes: 0,
         total_bytes: None,
+        message: None,
     });
 
     let is_default = if !state.default_versions.contains_key(service_id) {
@@ -260,6 +266,7 @@ where
         phase: InstallPhase::Done,
         downloaded_bytes: 0,
         total_bytes: None,
+        message: None,
     });
 
     Ok(InstalledVersion {

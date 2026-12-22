@@ -118,56 +118,59 @@ export function VersionsTab({
             <tbody className="divide-y divide-[var(--ox-divider)]">
               {versions.map((v) => (
                 <tr key={`${v.service_id}-${v.version}`}>
-                  <td className="px-4 py-3 font-medium text-zinc-200">
-                    <div className="flex items-center gap-2">
+                  <td className="whitespace-nowrap px-4 py-3 font-medium text-zinc-200">
+                    <div className="flex items-center gap-2 whitespace-nowrap">
                       <ServiceIcon id={v.service_id} size="xs" />
                       <span>{v.service_id}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-mono text-zinc-300">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-zinc-300">
                     {v.version}
                   </td>
-                  <td className="px-4 py-3 font-mono text-zinc-500">
+                  <td
+                    className="max-w-[320px] truncate px-4 py-3 font-mono text-zinc-500"
+                    title={v.bin_dir}
+                  >
                     {v.bin_dir}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-2">
+                  <td className="whitespace-nowrap px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-2 whitespace-nowrap">
                       {v.is_default ? (
-                        <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
+                        <span className="shrink-0 whitespace-nowrap rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium leading-none text-orange-300">
                           {t.versions.defaultBadge}
                         </span>
                       ) : (
                         <button
                           onClick={() => onUseVersion(v)}
-                          className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
+                          className="shrink-0 whitespace-nowrap rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                         >
                           {t.versions.setDefault}
                         </button>
                       )}
                       {(userEnv?.managed_paths ?? []).includes(v.bin_dir) ? (
-                        <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                        <span className="shrink-0 whitespace-nowrap rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium leading-none text-emerald-300">
                           {t.versions.inPathBadge}
                         </span>
                       ) : (
                         <button
                           onClick={() => onAddUserPath(v.bin_dir)}
-                          className="rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
+                          className="shrink-0 whitespace-nowrap rounded-md border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-2.5 py-1 text-xs text-zinc-200 hover:bg-[var(--ox-hover)]"
                         >
                           {t.settings.envAddPath}
                         </button>
                       )}
                       {confirmUninstallVersionKey ===
                       `${v.service_id}-${v.version}` ? (
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                           <button
                             onClick={() => onUninstallVersion(v)}
-                            className="rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-500"
+                            className="shrink-0 whitespace-nowrap rounded-md bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-500"
                           >
                             {t.versions.confirmUninstall}
                           </button>
                           <button
                             onClick={() => onConfirmUninstallVersionKey(null)}
-                            className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+                            className="shrink-0 whitespace-nowrap rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
                           >
                             {t.versions.cancel}
                           </button>
@@ -179,7 +182,7 @@ export function VersionsTab({
                               `${v.service_id}-${v.version}`
                             )
                           }
-                          className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                          className="shrink-0 whitespace-nowrap rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
                         >
                           {t.versions.uninstall}
                         </button>

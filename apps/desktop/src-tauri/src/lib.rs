@@ -379,39 +379,157 @@ async fn brew_install_or_upgrade(
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or(formula)
                 .to_string();
-            let _ = app.emit(
-                "oxenv://install-progress",
-                oxenv_core::InstallProgress {
-                    service_id: service_id.clone(),
-                    version: label.clone(),
-                    phase: oxenv_core::InstallPhase::Downloading,
-                    downloaded_bytes: 0,
-                    total_bytes: None,
-                },
+            let emit_progress = |phase: oxenv_core::InstallPhase, message: Option<String>| {
+                let _ = app.emit(
+                    "oxenv://install-progress",
+                    oxenv_core::InstallProgress {
+                        service_id: service_id.clone(),
+                        version: label.clone(),
+                        phase,
+                        downloaded_bytes: 0,
+                        total_bytes: None,
+                        message,
+                    },
+                );
+            };
+            emit_progress(
+                oxenv_core::InstallPhase::Downloading,
+                Some(format!("brew {brew_cmd} {formula}")),
             );
-            let output = std::process::Command::new(&brew)
+            let mut child = match std::process::Command::new(&brew)
                 .env("HOMEBREW_NO_AUTO_UPDATE", "1")
                 .env("HOMEBREW_NO_INSTALL_CLEANUP", "1")
                 .args([brew_cmd, formula])
-                .output();
-            let _ = app.emit(
-                "oxenv://install-progress",
-                oxenv_core::InstallProgress {
-                    service_id: service_id.clone(),
-                    version: label,
-                    phase: oxenv_core::InstallPhase::Done,
-                    downloaded_bytes: 0,
-                    total_bytes: None,
-                },
-            );
-            let output = output.map_err(|e| format!("failed to run brew: {e}"))?;
-            if !output.status.success() {
-                let stderr = String::from_utf8_lossy(&output.stderr);
-                let stdout = String::from_utf8_lossy(&output.stdout);
-                let detail = if !stderr.trim().is_empty() {
-                    stderr.trim().lines().last().unwrap_or_default().to_string()
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()
+            {
+                Ok(c) => c,
+                Err(e) => {
+                    emit_progress(oxenv_core::InstallPhase::Done, None);
+                    return Err(format!("failed to run brew: {e}"));
+                }
+            };
+
+            let last_line = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+            let last_err = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+            let phase_state = std::sync::Arc::new(std::sync::Mutex::new(
+                oxenv_core::InstallPhase::Downloading,
+            ));
+
+            let spawn_reader = |stream: Box<dyn std::io::Read + Send>,
+                                is_stderr: bool,
+                                app_handle: AppHandle,
+                                svc: String,
+                                ver: String,
+                                last_out: std::sync::Arc<std::sync::Mutex<String>>,
+                                last_e: std::sync::Arc<std::sync::Mutex<String>>,
+                                cur_phase: std::sync::Arc<
+                std::sync::Mutex<oxenv_core::InstallPhase>,
+            >| {
+                std::thread::spawn(move || {
+                    use std::io::{BufRead, BufReader};
+                    for raw in BufReader::new(stream).lines().map_while(Result::ok) {
+                        let line = raw.trim();
+                        if line.is_empty() {
+                            continue;
+                        }
+                        if is_stderr {
+                            if let Ok(mut g) = last_e.lock() {
+                                *g = line.to_string();
+                            }
+                        } else if let Ok(mut g) = last_out.lock() {
+                            *g = line.to_string();
+                        }
+                        let next_phase = {
+                            let lower = line.to_ascii_lowercase();
+                            if lower.contains("pouring ")
+                                || lower.contains("unpacking")
+                                || lower.contains("extracting")
+                            {
+                                Some(oxenv_core::InstallPhase::Extracting)
+                            } else if lower.contains("summary")
+                                || lower.contains("caveats")
+                                || lower.contains("linking")
+                                || lower.contains("🍺")
+                            {
+                                Some(oxenv_core::InstallPhase::Activating)
+                            } else {
+                                None
+                            }
+                        };
+                        let phase = {
+                            let mut g = cur_phase
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner());
+                            if let Some(np) = next_phase {
+                                *g = np;
+                            }
+                            *g
+                        };
+                        let _ = app_handle.emit(
+                            "oxenv://install-progress",
+                            oxenv_core::InstallProgress {
+                                service_id: svc.clone(),
+                                version: ver.clone(),
+                                phase,
+                                downloaded_bytes: 0,
+                                total_bytes: None,
+                                message: Some(line.to_string()),
+                            },
+                        );
+                    }
+                })
+            };
+
+            let stdout_handle = child.stdout.take().map(|s| {
+                spawn_reader(
+                    Box::new(s),
+                    false,
+                    app.clone(),
+                    service_id.clone(),
+                    label.clone(),
+                    last_line.clone(),
+                    last_err.clone(),
+                    phase_state.clone(),
+                )
+            });
+            let stderr_handle = child.stderr.take().map(|s| {
+                spawn_reader(
+                    Box::new(s),
+                    true,
+                    app.clone(),
+                    service_id.clone(),
+                    label.clone(),
+                    last_line.clone(),
+                    last_err.clone(),
+                    phase_state.clone(),
+                )
+            });
+
+            let status_res = child.wait();
+            if let Some(h) = stdout_handle {
+                let _ = h.join();
+            }
+            if let Some(h) = stderr_handle {
+                let _ = h.join();
+            }
+            emit_progress(oxenv_core::InstallPhase::Done, None);
+
+            let status = status_res.map_err(|e| format!("failed to wait for brew: {e}"))?;
+            if !status.success() {
+                let err_line = last_err
+                    .lock()
+                    .map(|g| g.clone())
+                    .unwrap_or_default();
+                let out_line = last_line
+                    .lock()
+                    .map(|g| g.clone())
+                    .unwrap_or_default();
+                let detail = if !err_line.is_empty() {
+                    err_line
                 } else {
-                    stdout.trim().lines().last().unwrap_or_default().to_string()
+                    out_line
                 };
                 return Err(format!("brew {brew_cmd} {formula} failed: {detail}"));
             }

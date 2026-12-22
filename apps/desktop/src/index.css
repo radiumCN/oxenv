@@ -400,9 +400,24 @@ input[type="checkbox"] {
   will-change: transform, opacity;
 }
 
+@keyframes oxenv-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.oxenv-progress-indeterminate {
+  animation: oxenv-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .oxenv-page-enter,
-  .oxenv-panel-enter {
+  .oxenv-panel-enter,
+  .oxenv-progress-indeterminate {
     animation: none;
   }
 }

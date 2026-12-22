@@ -97,6 +97,7 @@ export interface InstallProgress {
   phase: "downloading" | "verifying" | "extracting" | "activating" | "done";
   downloaded_bytes: number;
   total_bytes: number | null;
+  message?: string | null;
 }
 
 export interface ResolvedRuntime {

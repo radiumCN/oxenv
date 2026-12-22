@@ -50,9 +50,17 @@ export function InstallProgressBanner({
             style={{ width: `${pct}%` }}
           />
         ) : (
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-orange-400/80" />
+          <div className="oxenv-progress-indeterminate h-full w-1/3 rounded-full bg-orange-400/80" />
         )}
       </div>
+      {progress.message && (
+        <div
+          className="mt-2 truncate font-mono text-[11px] opacity-80"
+          title={progress.message}
+        >
+          {progress.message}
+        </div>
+      )}
     </div>
   );
 }
