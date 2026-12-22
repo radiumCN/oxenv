@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-22
+
+### Fixed
+- **Reopen hidden window from macOS Dock**: handled `tauri::RunEvent::Reopen` and called `unminimize()` + `show()` + `set_focus()` on both Dock reopen and tray click events so clicking the Dock icon restores OxEnv after closing to the menu bar tray.
+- **Native macOS window controls**: added `apps/desktop/src-tauri/tauri.macos.conf.json` (`decorations: true`, `titleBarStyle: "Overlay"`, `hiddenTitle: true`) so macOS builds render native top-left traffic lights while Windows/Linux remain frameless, and updated `Titlebar.tsx` to hide right-aligned Windows buttons and reserve left spacing on macOS.
+
 ## [0.1.8] - 2026-12-22
 
 ### Fixed
