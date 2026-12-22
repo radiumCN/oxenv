@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-22
+
+### Added
+- **macOS Homebrew fallback for services without prebuilt macOS manifest assets**: `Service Workspace → Versions` now detects Homebrew formula status (`brew info --json=v2`) for `nginx`, `apache` (`httpd`), `redis`, `php`, `mariadb`, `memcached`, `rabbitmq`, and `tomcat`, offering one-click **Install / Upgrade via Homebrew** with live progress feedback.
+
+### Fixed
+- **Safe internal symlink & hardlink extraction in `.tar.gz` archives**: replaced the blanket rejection of tar link entries with a two-pass extractor that allows relative symlinks and hardlinks whose resolved targets (including chained links) stay strictly inside the extraction root, fixing Python, Ruby, and PostgreSQL installs/upgrades on macOS/Linux while still rejecting absolute paths, `..` traversal, and symlink-chain escapes.
+- **Upgrade & install progress banner in Service Workspace**: extracted a shared `InstallProgressBanner` component (showing phase, MB downloaded/total, percentage, or pulse indicator for verifying/extracting/activating/unknown sizes) and displayed it in `Service Workspace` alongside optimistic instant feedback when starting installs or upgrades.
+- **Service detection now prefers the OxEnv-managed default version**: `detect_all` now resolves `OXENV_HOME/apps/<service>/<default_version>` via `find_managed_binary` before falling back to system `PATH`/Homebrew, so upgraded runtimes immediately reflect the new version in `Service` and the header badge even when macOS GUI apps do not inherit `~/.zshrc`.
+- **macOS Java stub detection & version badge layout**: `probe_version` now ignores non-zero exit codes so `/usr/bin/java` errors are never shown as version strings, falls back to keg-only Homebrew OpenJDK and `/Library/Java/JavaVirtualMachines` on macOS, prevents `External`/`Current`/`Open Folder` badges and buttons from wrapping vertically, filters `list_supported_release_services` by `current_platform()`, and adds an empty-state guard for `releases.length === 0`.
+- **Clean Adoptium Java version strings**: `scripts/update-manifest.mjs` and `manifest/packages.json` now prefer `openjdk_version` (e.g. `21.0.13.1`, `17.0.21.1`) instead of Adoptium's encoded `semver` field (`+100000002`).
+
 ## [0.1.6] - 2026-12-22
 
 ### Fixed
