@@ -559,12 +559,6 @@
           "sha256": "e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2",
           "archive_type": "zip",
           "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.4-stable.zip",
-          "sha256": "1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed",
-          "archive_type": "zip",
-          "strip_components": 1
         }
       }
     },
@@ -577,12 +571,6 @@
         "windows-x86_64": {
           "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip",
           "sha256": "83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip",
-          "sha256": "2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae",
           "archive_type": "zip",
           "strip_components": 1
         }
