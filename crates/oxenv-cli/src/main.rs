@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use oxenv_core::{
-    OxEnvEngine, ProcessOrigin, ServiceStatus, ShellKind, exec_in_env, render_hook_script,
-    render_shell_script,
+    InstallPhase, OxEnvEngine, ProcessOrigin, ServiceStatus, ShellKind, exec_in_env,
+    render_hook_script, render_shell_script,
 };
 
 #[derive(Debug, Parser)]
@@ -37,6 +37,31 @@ enum Commands {
     },
     /// Set the global default version for a service installed under OXENV_HOME/apps
     Use { service: String, version: String },
+    /// List installable remote releases for the current platform
+    Available {
+        /// Optional service filter (currently built-in: node, go)
+        service: Option<String>,
+        #[arg(long)]
+        lts: bool,
+        #[arg(long, default_value_t = 12)]
+        limit: usize,
+        #[arg(long)]
+        no_cache: bool,
+    },
+    /// Download, verify SHA-256, and install a runtime version under OXENV_HOME/apps
+    Install {
+        service: String,
+        version: String,
+        #[arg(long)]
+        no_cache: bool,
+    },
+    /// Remove a locally installed version under OXENV_HOME/apps
+    Uninstall { service: String, version: String },
+    /// Manage cached manifests and temporary download files
+    Cache {
+        #[command(subcommand)]
+        action: CacheAction,
+    },
     /// Resolve .oxenv.toml and default versions for a directory
     Env {
         #[arg(long, default_value = ".")]
@@ -80,6 +105,12 @@ enum Commands {
         #[command(subcommand)]
         action: ProjectAction,
     },
+}
+
+#[derive(Debug, Subcommand)]
+enum CacheAction {
+    /// Remove cached manifests and download archives
+    Clean,
 }
 
 #[derive(Debug, Subcommand)]
@@ -244,6 +275,116 @@ fn main() -> Result<()> {
                 );
             }
         }
+        Commands::Available {
+            service,
+            lts,
+            limit,
+            no_cache,
+        } => {
+            let releases =
+                engine.list_available_releases(service.as_deref(), lts, limit, !no_cache)?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&releases)?);
+            } else if releases.is_empty() {
+                println!("No matching releases found for current platform.");
+            } else {
+                println!(
+                    "{:<10} {:<14} {:<6} {:<11} RELEASED",
+                    "SERVICE", "VERSION", "LTS", "INSTALLED"
+                );
+                println!("{}", "-".repeat(60));
+                for r in releases {
+                    println!(
+                        "{:<10} {:<14} {:<6} {:<11} {}",
+                        r.service_id,
+                        r.version,
+                        if r.lts { "yes" } else { "-" },
+                        if r.installed { "yes" } else { "-" },
+                        r.released_at.unwrap_or_else(|| "-".into())
+                    );
+                }
+            }
+        }
+        Commands::Install {
+            service,
+            version,
+            no_cache,
+        } => {
+            let json_mode = cli.json;
+            let mut last_phase: Option<InstallPhase> = None;
+            let installed = engine.install_version(&service, &version, !no_cache, |progress| {
+                if json_mode {
+                    return;
+                }
+                match progress.phase {
+                    InstallPhase::Downloading => {
+                        let mb = progress.downloaded_bytes as f64 / (1024.0 * 1024.0);
+                        if let Some(total) = progress.total_bytes {
+                            let total_mb = total as f64 / (1024.0 * 1024.0);
+                            eprint!(
+                                "\rDownloading {service} {version}: {mb:.1} / {total_mb:.1} MB"
+                            );
+                        } else {
+                            eprint!("\rDownloading {service} {version}: {mb:.1} MB");
+                        }
+                    }
+                    phase if last_phase != Some(phase) => {
+                        if last_phase == Some(InstallPhase::Downloading) {
+                            eprintln!();
+                        }
+                        let label = match phase {
+                            InstallPhase::Verifying => "Verifying SHA-256...",
+                            InstallPhase::Extracting => "Extracting archive safely...",
+                            InstallPhase::Activating => "Activating...",
+                            InstallPhase::Done => "Done.",
+                            InstallPhase::Downloading => "",
+                        };
+                        if !label.is_empty() {
+                            eprintln!("{label}");
+                        }
+                    }
+                    _ => {}
+                }
+                last_phase = Some(progress.phase);
+            })?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&installed)?);
+            } else {
+                println!(
+                    "Installed {} {} -> {}{}",
+                    installed.service_id,
+                    installed.version,
+                    installed.bin_dir.display(),
+                    if installed.is_default {
+                        " (set as default)"
+                    } else {
+                        ""
+                    }
+                );
+            }
+        }
+        Commands::Uninstall { service, version } => {
+            let removed = engine.uninstall_version(&service, &version)?;
+            if cli.json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "service": service, "version": version, "removed": removed })
+                );
+            } else {
+                println!("Uninstalled {service} {version} ({})", removed.display());
+            }
+        }
+        Commands::Cache { action } => match action {
+            CacheAction::Clean => {
+                let freed = engine.clean_cache()?;
+                if cli.json {
+                    println!("{}", serde_json::json!({ "freed_bytes": freed }));
+                } else {
+                    let mb = freed as f64 / (1024.0 * 1024.0);
+                    println!("Cleaned cache (freed {mb:.2} MB).");
+                }
+            }
+        },
         Commands::Env { dir, shell } => {
             let abs_dir = if dir.is_absolute() {
                 dir

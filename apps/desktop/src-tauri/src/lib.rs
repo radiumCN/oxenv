@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 
 use oxenv_core::{
-    DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus, ProjectRecord,
-    ResolvedEnv,
+    AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus,
+    ProjectRecord, ResolvedEnv,
 };
+use tauri::{AppHandle, Emitter};
 
 fn open_engine() -> Result<OxEnvEngine, String> {
     OxEnvEngine::open().map_err(|e| e.to_string())
@@ -28,6 +29,51 @@ fn list_ports() -> Result<Vec<PortStatus>, String> {
 fn list_versions(service_id: Option<String>) -> Result<Vec<InstalledVersion>, String> {
     open_engine()?
         .list_versions(service_id.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn list_available_versions(
+    service_id: Option<String>,
+    lts_only: Option<bool>,
+    limit: Option<usize>,
+) -> Result<Vec<AvailableRelease>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .list_available_releases(
+                service_id.as_deref(),
+                lts_only.unwrap_or(false),
+                limit.unwrap_or(12),
+                true,
+            )
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn install_version(
+    app: AppHandle,
+    service_id: String,
+    version: String,
+) -> Result<InstalledVersion, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        open_engine()?
+            .install_version(&service_id, &version, true, |progress| {
+                let _ = app.emit("oxenv://install-progress", progress);
+            })
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn uninstall_version(service_id: String, version: String) -> Result<String, String> {
+    open_engine()?
+        .uninstall_version(&service_id, &version)
+        .map(|p| p.display().to_string())
         .map_err(|e| e.to_string())
 }
 
@@ -98,6 +144,9 @@ pub fn run() {
             list_services,
             list_ports,
             list_versions,
+            list_available_versions,
+            install_version,
+            uninstall_version,
             use_version,
             resolve_current_env,
             list_projects,

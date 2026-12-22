@@ -15,9 +15,11 @@ import {
 } from "lucide-react";
 import { api } from "./lib/api";
 import type {
+  AvailableRelease,
   DetectedService,
   HostSummary,
   InstalledVersion,
+  InstallProgress,
   PortStatus,
   ProcessOrigin,
   ProjectRecord,
@@ -87,6 +89,10 @@ export default function App() {
   const [summary, setSummary] = useState<HostSummary | null>(null);
   const [services, setServices] = useState<DetectedService[]>([]);
   const [versions, setVersions] = useState<InstalledVersion[]>([]);
+  const [available, setAvailable] = useState<AvailableRelease[]>([]);
+  const [releaseService, setReleaseService] = useState<"node" | "go">("node");
+  const [ltsOnly, setLtsOnly] = useState<boolean>(true);
+  const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [currentEnv, setCurrentEnv] = useState<ResolvedEnv | null>(null);
@@ -125,6 +131,37 @@ export default function App() {
   useEffect(() => {
     void refreshAll();
   }, [refreshAll]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    api
+      .onInstallProgress((progress) => {
+        setInstallProgress(progress.phase === "done" ? null : progress);
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      unlisten?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (tab !== "versions") return;
+    let active = true;
+    api
+      .listAvailableVersions(releaseService, releaseService === "node" && ltsOnly, 12)
+      .then((rows) => {
+        if (active) setAvailable(rows);
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab, releaseService, ltsOnly, versions]);
 
   useEffect(() => {
     if (tab !== "logs") return;
@@ -180,6 +217,27 @@ export default function App() {
     setError(null);
     try {
       await api.useVersion(v.service_id, v.version);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleInstallRelease = async (rel: AvailableRelease) => {
+    setError(null);
+    try {
+      await api.installVersion(rel.service_id, rel.version);
+      await refreshAll();
+    } catch (err) {
+      setInstallProgress(null);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleUninstallVersion = async (v: InstalledVersion) => {
+    setError(null);
+    try {
+      await api.uninstallVersion(v.service_id, v.version);
       await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -484,45 +542,170 @@ export default function App() {
           )}
 
           {tab === "versions" && (
-            <div className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
-              {versions.length === 0 ? (
-                <div className="p-6 text-center text-xs text-zinc-500">
-                  No side-by-side versions installed under{" "}
-                  <code className="text-zinc-300">OXENV_HOME/apps</code> yet.
+            <div className="space-y-6">
+              {installProgress && (
+                <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 text-xs text-orange-200">
+                  <div className="flex items-center justify-between font-medium">
+                    <span>
+                      {installProgress.phase}: {installProgress.service_id}{" "}
+                      {installProgress.version}
+                    </span>
+                    {installProgress.phase === "downloading" &&
+                      installProgress.total_bytes && (
+                        <span>
+                          {Math.round(
+                            (installProgress.downloaded_bytes /
+                              installProgress.total_bytes) *
+                              100
+                          )}
+                          %
+                        </span>
+                      )}
+                  </div>
+                  {installProgress.phase === "downloading" &&
+                    installProgress.total_bytes && (
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-900">
+                        <div
+                          className="h-full bg-orange-400 transition-all"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round(
+                                (installProgress.downloaded_bytes /
+                                  installProgress.total_bytes) *
+                                  100
+                              )
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    )}
                 </div>
-              ) : (
+              )}
+
+              <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+                <div className="border-b border-zinc-800/80 px-4 py-3 text-sm font-medium">
+                  Installed Local Versions
+                </div>
+                {versions.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500">
+                    No side-by-side versions installed under{" "}
+                    <code className="text-zinc-300">OXENV_HOME/apps</code> yet.
+                  </div>
+                ) : (
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-zinc-800/80 text-zinc-400">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Service</th>
+                        <th className="px-4 py-3 font-medium">Version</th>
+                        <th className="px-4 py-3 font-medium">Bin Directory</th>
+                        <th className="px-4 py-3 text-right font-medium">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {versions.map((v) => (
+                        <tr key={`${v.service_id}-${v.version}`}>
+                          <td className="px-4 py-3 font-medium text-zinc-200">
+                            {v.service_id}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-zinc-300">
+                            {v.version}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-zinc-500">
+                            {v.bin_dir}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-2">
+                              {v.is_default ? (
+                                <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
+                                  Default
+                                </span>
+                              ) : (
+                                <button
+                                  onClick={() => void handleUseVersion(v)}
+                                  className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                                >
+                                  Set Default
+                                </button>
+                              )}
+                              <button
+                                onClick={() => void handleUninstallVersion(v)}
+                                className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                              >
+                                Uninstall
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </section>
+
+              <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 px-4 py-3">
+                  <div className="text-sm font-medium">Available Releases</div>
+                  <div className="flex items-center gap-2 text-xs">
+                    {(["node", "go"] as const).map((svc) => (
+                      <button
+                        key={svc}
+                        onClick={() => setReleaseService(svc)}
+                        className={`rounded-md border px-2.5 py-1 font-medium transition-colors ${
+                          releaseService === svc
+                            ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                            : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {svc === "node" ? "Node.js" : "Go"}
+                      </button>
+                    ))}
+                    {releaseService === "node" && (
+                      <label className="ml-2 inline-flex items-center gap-1.5 text-zinc-400">
+                        <input
+                          type="checkbox"
+                          checked={ltsOnly}
+                          onChange={(e) => setLtsOnly(e.target.checked)}
+                          className="accent-orange-500"
+                        />
+                        LTS only
+                      </label>
+                    )}
+                  </div>
+                </div>
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-zinc-800/80 text-zinc-400">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Service</th>
                       <th className="px-4 py-3 font-medium">Version</th>
-                      <th className="px-4 py-3 font-medium">Bin Directory</th>
+                      <th className="px-4 py-3 font-medium">Channel</th>
+                      <th className="px-4 py-3 font-medium">Released</th>
                       <th className="px-4 py-3 text-right font-medium">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60">
-                    {versions.map((v) => (
-                      <tr key={`${v.service_id}-${v.version}`}>
-                        <td className="px-4 py-3 font-medium text-zinc-200">
-                          {v.service_id}
+                    {available.map((rel) => (
+                      <tr key={`${rel.service_id}-${rel.version}`}>
+                        <td className="px-4 py-3 font-mono text-zinc-200">
+                          {rel.version}
                         </td>
-                        <td className="px-4 py-3 font-mono text-zinc-300">
-                          {v.version}
+                        <td className="px-4 py-3 text-zinc-400">
+                          {rel.lts ? "LTS" : "Stable"}
                         </td>
-                        <td className="px-4 py-3 font-mono text-zinc-500">
-                          {v.bin_dir}
+                        <td className="px-4 py-3 text-zinc-500">
+                          {rel.released_at ?? "-"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {v.is_default ? (
-                            <span className="rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium text-orange-300">
-                              Default
+                          {rel.installed ? (
+                            <span className="text-[11px] text-emerald-400">
+                              Installed
                             </span>
                           ) : (
                             <button
-                              onClick={() => void handleUseVersion(v)}
-                              className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                              onClick={() => void handleInstallRelease(rel)}
+                              disabled={installProgress !== null}
+                              className="rounded-md bg-orange-500 px-2.5 py-1 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-40"
                             >
-                              Set Default
+                              Install
                             </button>
                           )}
                         </td>
@@ -530,7 +713,7 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
-              )}
+              </section>
             </div>
           )}
 

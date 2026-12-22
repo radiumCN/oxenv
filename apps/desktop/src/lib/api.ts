@@ -1,8 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type {
+  AvailableRelease,
   DetectedService,
   HostSummary,
   InstalledVersion,
+  InstallProgress,
   PortStatus,
   ProjectRecord,
   ResolvedEnv,
@@ -226,6 +229,68 @@ export const api = {
   async listVersions(serviceId?: string): Promise<InstalledVersion[]> {
     if (!isTauriRuntime()) return previewVersions;
     return invoke<InstalledVersion[]>("list_versions", { serviceId });
+  },
+
+  async listAvailableVersions(
+    serviceId?: string,
+    ltsOnly = false,
+    limit = 12
+  ): Promise<AvailableRelease[]> {
+    if (!isTauriRuntime()) {
+      return [
+        {
+          service_id: serviceId || "node",
+          version: "22.14.0",
+          lts: true,
+          released_at: "2026-02-11",
+          platform: "windows-x86_64",
+          installed: true,
+        },
+        {
+          service_id: serviceId || "node",
+          version: "24.0.0",
+          lts: false,
+          released_at: "2026-05-06",
+          platform: "windows-x86_64",
+          installed: false,
+        },
+      ];
+    }
+    return invoke<AvailableRelease[]>("list_available_versions", {
+      serviceId,
+      ltsOnly,
+      limit,
+    });
+  },
+
+  async installVersion(
+    serviceId: string,
+    version: string
+  ): Promise<InstalledVersion> {
+    if (!isTauriRuntime()) {
+      return {
+        service_id: serviceId,
+        version,
+        path: `~/.local/share/oxenv/apps/${serviceId}/${version}`,
+        bin_dir: `~/.local/share/oxenv/apps/${serviceId}/${version}/bin`,
+        is_default: false,
+      };
+    }
+    return invoke<InstalledVersion>("install_version", { serviceId, version });
+  },
+
+  async uninstallVersion(serviceId: string, version: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("uninstall_version", { serviceId, version });
+  },
+
+  async onInstallProgress(
+    cb: (progress: InstallProgress) => void
+  ): Promise<() => void> {
+    if (!isTauriRuntime()) return () => {};
+    return listen<InstallProgress>("oxenv://install-progress", (event) => {
+      cb(event.payload);
+    });
   },
 
   async useVersion(serviceId: string, version: string): Promise<InstalledVersion> {

@@ -67,6 +67,23 @@ export interface InstalledVersion {
   is_default: boolean;
 }
 
+export interface AvailableRelease {
+  service_id: string;
+  version: string;
+  lts: boolean;
+  released_at: string | null;
+  platform: string;
+  installed: boolean;
+}
+
+export interface InstallProgress {
+  service_id: string;
+  version: string;
+  phase: "downloading" | "verifying" | "extracting" | "activating" | "done";
+  downloaded_bytes: number;
+  total_bytes: number | null;
+}
+
 export interface ResolvedRuntime {
   service_id: string;
   requested: string;

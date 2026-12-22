@@ -2,8 +2,10 @@ pub mod archive;
 pub mod catalog;
 pub mod config;
 pub mod detector;
+pub mod downloader;
 pub mod env;
 pub mod error;
+pub mod manifest;
 pub mod port;
 pub mod process;
 pub mod project;
@@ -23,11 +25,20 @@ pub use archive::{
 pub use catalog::{ServiceCategory, ServiceSpec, builtin_catalog, find_spec};
 pub use config::OxEnvPaths;
 pub use detector::{DetectedService, ProcessOrigin, ServiceStatus, detect_all, detect_spec};
+pub use downloader::{
+    InstallPhase, InstallProgress, clean_cache, download_to_file, install_package_asset,
+    uninstall_version,
+};
 pub use env::{
     ResolvedEnv, ResolvedRuntime, ShellKind, exec_in_env, merged_path, render_hook_script,
     render_shell_script, resolve_env,
 };
 pub use error::{OxEnvError, Result};
+pub use manifest::{
+    AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
+    fetch_available_releases, fetch_custom_manifest, fetch_node_sha256, parse_shasums256,
+    validate_download_url,
+};
 pub use port::{PortStatus, discover_listening_pids, inspect_catalog_ports, is_port_listening};
 pub use process::{
     is_pid_alive, prune_stale_processes, start_managed_process, stop_managed_process,
@@ -141,6 +152,112 @@ impl OxEnvEngine {
             }
             None => list_all_installed_versions(&self.paths, &state.default_versions),
         }
+    }
+
+    pub fn list_available_releases(
+        &self,
+        service_id: Option<&str>,
+        lts_only: bool,
+        limit: usize,
+        use_cache: bool,
+    ) -> Result<Vec<AvailableRelease>> {
+        let platform = current_platform();
+        let entries = fetch_available_releases(&self.paths, service_id, use_cache)?;
+        let installed_all = self.list_versions(service_id)?;
+
+        let mut results = Vec::new();
+        for entry in entries {
+            if lts_only && !entry.lts {
+                continue;
+            }
+            let Some(asset) = entry.assets.get(platform).cloned() else {
+                continue;
+            };
+            let installed = installed_all
+                .iter()
+                .any(|v| v.service_id == entry.service_id && v.version == entry.version);
+            results.push(AvailableRelease {
+                service_id: entry.service_id,
+                version: entry.version,
+                lts: entry.lts,
+                released_at: entry.released_at,
+                platform: platform.to_string(),
+                installed,
+                asset,
+            });
+            if limit > 0 && results.len() >= limit {
+                break;
+            }
+        }
+        Ok(results)
+    }
+
+    pub fn install_version<F>(
+        &self,
+        service_id: &str,
+        requested_version: &str,
+        use_cache: bool,
+        on_progress: F,
+    ) -> Result<InstalledVersion>
+    where
+        F: FnMut(InstallProgress),
+    {
+        let platform = current_platform();
+        let entries = fetch_available_releases(&self.paths, Some(service_id), use_cache)?;
+        let req = requested_version.trim().trim_start_matches('v');
+        let prefix_dot = format!("{req}.");
+
+        let matched = entries
+            .into_iter()
+            .find(|e| {
+                let ver = e.version.trim_start_matches('v');
+                (ver == req || ver.starts_with(&prefix_dot)) && e.assets.contains_key(platform)
+            })
+            .ok_or_else(|| OxEnvError::ReleaseNotFound {
+                service: service_id.to_string(),
+                version: requested_version.to_string(),
+                platform: platform.to_string(),
+            })?;
+
+        let mut asset =
+            matched
+                .assets
+                .get(platform)
+                .cloned()
+                .ok_or_else(|| OxEnvError::ReleaseNotFound {
+                    service: service_id.to_string(),
+                    version: matched.version.clone(),
+                    platform: platform.to_string(),
+                })?;
+
+        // Lazily fetch Node.js official SHASUMS256.txt when digest isn't embedded in index.json.
+        if asset.sha256.trim().is_empty() && service_id == "node" {
+            let filename = asset
+                .url
+                .rsplit('/')
+                .next()
+                .ok_or_else(|| OxEnvError::InvalidPath(asset.url.clone()))?;
+            asset.sha256 = fetch_node_sha256(&matched.version, filename)?;
+        }
+
+        let mut state = self.load_state()?;
+        install_package_asset(
+            &self.paths,
+            &mut state,
+            service_id,
+            &matched.version,
+            &asset,
+            on_progress,
+        )
+    }
+
+    pub fn uninstall_version(&self, service_id: &str, version: &str) -> Result<std::path::PathBuf> {
+        let mut state = self.load_state()?;
+        uninstall_version(&self.paths, &mut state, service_id, version)
+    }
+
+    pub fn clean_cache(&self) -> Result<u64> {
+        clean_cache(&self.paths)
     }
 
     pub fn use_version(&self, service_id: &str, version: &str) -> Result<InstalledVersion> {

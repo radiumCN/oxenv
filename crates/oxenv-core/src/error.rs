@@ -36,6 +36,26 @@ pub enum OxEnvError {
     #[error("unsupported shell '{0}' (supported: powershell, bash, zsh, fish)")]
     UnsupportedShell(String),
 
+    #[error("network error: {0}")]
+    Network(String),
+
+    #[error("insecure download URL rejected: {0} (https required)")]
+    InsecureUrl(String),
+
+    #[error("no downloadable release found for '{service}' version '{version}' on {platform}")]
+    ReleaseNotFound {
+        service: String,
+        version: String,
+        platform: String,
+    },
+
+    #[error("version '{version}' for '{service}' is already installed at {path}")]
+    VersionAlreadyInstalled {
+        service: String,
+        version: String,
+        path: String,
+    },
+
     #[error("project not found: {0}")]
     ProjectNotFound(String),
 

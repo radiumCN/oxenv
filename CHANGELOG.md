@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pure-Rust SHA-256 verification and traversal-guarded `.zip`/`.tar.gz` extraction in `oxenv-core::archive`.
 - Port-to-PID ownership inspection (`netstat` on Windows, `lsof` on Unix) and `managed` vs `external` process origin tracking.
 - Graceful stop with executable-name PID reuse guard, startup readiness probe, and `oxenv restart`.
+- Remote release manifest fetchers (Node.js official index + `SHASUMS256.txt`, Go official JSON API, and custom `OXENV_MANIFEST_URL`) with local TTL caching.
+- Streaming HTTPS downloader with mandatory SHA-256 verification, single-root flattening, atomic install/uninstall, and cache cleanup (`oxenv available`, `oxenv install`, `oxenv uninstall`, `oxenv cache clean`).
+- Desktop UI `Versions` tab upgraded with remote release browser, `Install` / `Uninstall` actions, and live `oxenv://install-progress` bar.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

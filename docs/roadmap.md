@@ -8,14 +8,15 @@
 - [x] `.oxenv.toml` project config initialization & registry
 - [x] Tauri 2 + React + Tailwind desktop shell scaffold
 
-## v0.2 — Package & Version Manager (In Progress)
+## v0.2 — Package & Version Manager
 - [x] Side-by-side multi-version storage under `OXENV_HOME/apps` (`versions` / `use`)
 - [x] Ancestor `.oxenv.toml` lookup, `oxenv env` / `oxenv exec` / `oxenv hook`
 - [x] SHA-256 verification & traversal-guarded archive extraction (`.zip` / `.tar.gz`)
 - [x] Port-to-PID ownership detection and `managed` / `external` process distinction
 - [x] Graceful stop with PID reuse protection, readiness probe, and `restart`
-- [ ] Remote manifest fetching for Node.js, Go, Rust, Python, PHP, Nginx, Caddy, PostgreSQL, Redis
-- [ ] Streaming downloads with progress events in CLI and Tauri UI
+- [x] Remote manifest fetching (Node.js & Go official releases + custom `OXENV_MANIFEST_URL`) with TTL cache
+- [x] Streaming downloads with SHA-256 verification, atomic install/uninstall, and Tauri progress events
+- [ ] Built-in upstream manifests for Rust, Python, PHP, Nginx, Caddy, PostgreSQL, Redis
 
 ## v0.3 — Sites, Reverse Proxy & Local HTTPS
 - [ ] Embedded or Caddy-backed local reverse proxy configuration generator
