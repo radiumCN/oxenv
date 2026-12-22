@@ -86,6 +86,7 @@ pub fn detect_all(
                 .map(|proc_| proc_.name().to_string_lossy().to_string());
             let enabled = enabled_services.iter().any(|id| id == spec.id);
 
+            let has_listener_table = !listeners.is_empty();
             detect_spec_with_context(
                 &spec,
                 managed_pid,
@@ -94,6 +95,7 @@ pub fn detect_all(
                 default_ver.map(ToOwned::to_owned),
                 installed_versions,
                 enabled,
+                has_listener_table,
             )
         })
         .collect()
@@ -101,9 +103,19 @@ pub fn detect_all(
 
 /// Inspect a single service specification on the host.
 pub fn detect_spec(spec: &ServiceSpec, managed_pid: Option<u32>) -> DetectedService {
-    detect_spec_with_context(spec, managed_pid, None, None, None, Vec::new(), false)
+    detect_spec_with_context(
+        spec,
+        managed_pid,
+        None,
+        None,
+        None,
+        Vec::new(),
+        false,
+        false,
+    )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn detect_spec_with_context(
     spec: &ServiceSpec,
     managed_pid: Option<u32>,
@@ -112,6 +124,7 @@ fn detect_spec_with_context(
     default_version: Option<String>,
     installed_versions: Vec<String>,
     enabled: bool,
+    has_listener_table: bool,
 ) -> DetectedService {
     let binary_path = find_binary(spec.binaries);
     let version = binary_path
@@ -119,7 +132,11 @@ fn detect_spec_with_context(
         .and_then(|path| probe_version(path, spec.version_args));
 
     let installed = binary_path.is_some() || !installed_versions.is_empty();
-    let port_active = listener_pid.is_some() || spec.default_port.is_some_and(is_port_listening);
+    let port_active = if has_listener_table {
+        listener_pid.is_some()
+    } else {
+        listener_pid.is_some() || spec.default_port.is_some_and(is_port_listening)
+    };
     // Avoid falsely marking uninstalled services that share a default port (e.g. 80/3306/8080) as running.
     let owner_matches_spec = owner_process.as_deref().is_some_and(|proc_name| {
         let p = proc_name.to_ascii_lowercase();

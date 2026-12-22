@@ -259,28 +259,17 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, vers, prts, projs, env, stList, cfg, uenv] =
-        await Promise.all([
-          api.getHostSummary(),
-          api.listServices(),
-          api.listVersions(),
-          api.listPorts(),
-          api.listProjects(),
-          api.resolveCurrentEnv(),
-          api.listSites(),
-          api.getSettings(),
-          api.getUserEnv(),
-        ]);
-      setSummary(sum);
-      setServices(svcs);
-      setVersions(vers);
-      setPorts(prts);
-      setProjects(projs);
-      setCurrentEnv(env);
-      setSites(stList);
-      setSettings(cfg);
-      setManifestInput(cfg.manifest_url ?? "");
-      setUserEnv(uenv);
+      const snap = await api.getBootstrapSnapshot();
+      setSummary(snap.summary);
+      setServices(snap.services);
+      setVersions(snap.versions);
+      setPorts(snap.ports);
+      setProjects(snap.projects);
+      setCurrentEnv(snap.current_env);
+      setSites(snap.sites);
+      setSettings(snap.settings);
+      setManifestInput(snap.settings.manifest_url ?? "");
+      setUserEnv(snap.user_env);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -313,6 +302,7 @@ export default function App() {
   }, [tab]);
 
   useEffect(() => {
+    if (tab !== "versions") return;
     let active = true;
     api
       .listSupportedReleaseServices()
@@ -328,7 +318,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [tab]);
 
   useEffect(() => {
     if (tab !== "versions") return;

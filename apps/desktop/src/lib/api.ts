@@ -358,6 +358,54 @@ let previewUserEnvState: UserEnvSnapshot = {
 export const api = {
   isDesktop: isTauriRuntime,
 
+  async getBootstrapSnapshot(): Promise<{
+    summary: HostSummary;
+    services: DetectedService[];
+    versions: InstalledVersion[];
+    ports: PortStatus[];
+    projects: ProjectRecord[];
+    current_env: ResolvedEnv;
+    sites: SiteRecord[];
+    settings: OxEnvSettings;
+    user_env: UserEnvSnapshot;
+  }> {
+    if (!isTauriRuntime()) {
+      const [
+        summary,
+        services,
+        versions,
+        ports,
+        projects,
+        current_env,
+        sites,
+        settings,
+        user_env,
+      ] = await Promise.all([
+        api.getHostSummary(),
+        api.listServices(),
+        api.listVersions(),
+        api.listPorts(),
+        api.listProjects(),
+        api.resolveCurrentEnv(),
+        api.listSites(),
+        api.getSettings(),
+        api.getUserEnv(),
+      ]);
+      return {
+        summary,
+        services,
+        versions,
+        ports,
+        projects,
+        current_env,
+        sites,
+        settings,
+        user_env,
+      };
+    }
+    return invoke("get_bootstrap_snapshot");
+  },
+
   async getHostSummary(): Promise<HostSummary> {
     if (!isTauriRuntime()) {
       return {

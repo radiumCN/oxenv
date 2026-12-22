@@ -24,7 +24,7 @@ pub struct PortStatus {
 /// Fast non-blocking check whether a local TCP port accepts connections on loopback.
 pub fn is_port_listening(port: u16) -> bool {
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
-    TcpStream::connect_timeout(&addr, Duration::from_millis(80)).is_ok()
+    TcpStream::connect_timeout(&addr, Duration::from_millis(25)).is_ok()
 }
 
 /// Inspect all default daemon ports defined in the built-in catalog.
@@ -41,7 +41,12 @@ pub fn inspect_catalog_ports(managed_pids: &HashMap<String, u32>) -> Vec<PortSta
         .filter_map(|spec| {
             let port = spec.default_port?;
             let pid = listeners.get(&port).copied();
-            let listening = pid.is_some() || is_port_listening(port);
+            // Trust the OS listener table when populated instead of blocking on refused loopback connects.
+            let listening = if !listeners.is_empty() {
+                pid.is_some()
+            } else {
+                is_port_listening(port)
+            };
             let process_name = pid
                 .and_then(|p| sys.process(Pid::from_u32(p)))
                 .map(|proc_| proc_.name().to_string_lossy().to_string());

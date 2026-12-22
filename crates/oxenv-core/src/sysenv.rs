@@ -275,24 +275,30 @@ pub fn read_user_path_entries() -> Vec<String> {
         use std::process::Command;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-        let Ok(output) = Command::new("powershell")
+        // `reg query` is ~50x faster than cold-starting powershell.exe on Windows.
+        let Ok(output) = Command::new("reg")
             .creation_flags(CREATE_NO_WINDOW)
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "[Environment]::GetEnvironmentVariable('Path', 'User')",
-            ])
+            .args(["query", "HKCU\\Environment", "/v", "Path"])
             .output()
         else {
             return Vec::new();
         };
-        String::from_utf8_lossy(&output.stdout)
-            .trim()
-            .split(';')
-            .filter(|s| !s.is_empty())
-            .map(ToOwned::to_owned)
-            .collect()
+        let text = String::from_utf8_lossy(&output.stdout);
+        for line in text.lines() {
+            let trimmed = line.trim();
+            if trimmed.to_ascii_lowercase().starts_with("path ") {
+                let parts: Vec<&str> = trimmed.splitn(3, char::is_whitespace).collect();
+                if let Some(val) = parts.get(2) {
+                    return val
+                        .trim()
+                        .split(';')
+                        .filter(|s| !s.is_empty())
+                        .map(ToOwned::to_owned)
+                        .collect();
+                }
+            }
+        }
+        Vec::new()
     }
     #[cfg(not(windows))]
     {

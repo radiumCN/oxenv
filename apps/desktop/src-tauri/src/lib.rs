@@ -30,19 +30,122 @@ fn open_engine() -> Result<OxEnvEngine, String> {
     OxEnvEngine::open().map_err(|e| e.to_string())
 }
 
-#[tauri::command]
-fn get_host_summary() -> Result<HostSummary, String> {
-    open_engine()?.host_summary().map_err(|e| e.to_string())
+#[derive(Serialize)]
+struct BootstrapSnapshot {
+    summary: HostSummary,
+    services: Vec<DetectedService>,
+    versions: Vec<InstalledVersion>,
+    ports: Vec<PortStatus>,
+    projects: Vec<ProjectRecord>,
+    current_env: ResolvedEnv,
+    sites: Vec<SiteRecord>,
+    settings: OxEnvSettings,
+    user_env: UserEnvSnapshot,
 }
 
 #[tauri::command]
-fn list_services() -> Result<Vec<DetectedService>, String> {
-    open_engine()?.list_services().map_err(|e| e.to_string())
+async fn get_bootstrap_snapshot() -> Result<BootstrapSnapshot, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let engine = open_engine()?;
+        let state = engine.load_state().map_err(|e| e.to_string())?;
+        let managed_pids = state.managed_pids();
+        let services = oxenv_core::detect_all(
+            &engine.paths,
+            &managed_pids,
+            &state.default_versions,
+            &state.enabled_services,
+        );
+        let versions =
+            oxenv_core::list_all_installed_versions(&engine.paths, &state.default_versions)
+                .map_err(|e| e.to_string())?;
+        let ports = oxenv_core::inspect_catalog_ports(&managed_pids);
+
+        let installed_count = services.iter().filter(|s| s.installed).count();
+        let running_count = services
+            .iter()
+            .filter(|s| s.status == oxenv_core::ServiceStatus::Running)
+            .count();
+        let managed_running_count = services
+            .iter()
+            .filter(|s| s.origin == oxenv_core::ProcessOrigin::Managed)
+            .count();
+
+        let mut sys = sysinfo::System::new();
+        sys.refresh_memory();
+        sys.refresh_cpu_list(sysinfo::CpuRefreshKind::nothing());
+
+        let summary = HostSummary {
+            os: sysinfo::System::long_os_version()
+                .unwrap_or_else(|| std::env::consts::OS.to_string()),
+            arch: std::env::consts::ARCH.to_string(),
+            hostname: sysinfo::System::host_name(),
+            total_memory_mb: sys.total_memory() / 1024 / 1024,
+            used_memory_mb: sys.used_memory() / 1024 / 1024,
+            cpu_count: sys.cpus().len().max(1),
+            oxenv_home: engine.paths.root().display().to_string(),
+            installed_count,
+            running_count,
+            managed_running_count,
+            project_count: state.projects.len(),
+            installed_version_count: versions.len(),
+        };
+
+        let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+        let current_env = oxenv_core::resolve_env(&engine.paths, &state, &cwd)
+            .unwrap_or_default();
+
+        let settings = OxEnvSettings {
+            oxenv_home: engine.paths.root().display().to_string(),
+            manifest_url: state.manifest_url.clone(),
+            auto_write_env: state.auto_write_env,
+        };
+        let user_env = UserEnvSnapshot {
+            vars: state.user_env,
+            managed_paths: state.user_path_entries,
+            os_user_path: Vec::new(),
+        };
+
+        Ok(BootstrapSnapshot {
+            summary,
+            services,
+            versions,
+            ports,
+            projects: state.projects,
+            current_env,
+            sites: state.sites,
+            settings,
+            user_env,
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn list_ports() -> Result<Vec<PortStatus>, String> {
-    open_engine()?.list_ports().map_err(|e| e.to_string())
+async fn get_host_summary() -> Result<HostSummary, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.host_summary().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn list_services() -> Result<Vec<DetectedService>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.list_services().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn list_ports() -> Result<Vec<PortStatus>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?.list_ports().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -539,6 +642,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            get_bootstrap_snapshot,
             get_host_summary,
             list_services,
             list_ports,
