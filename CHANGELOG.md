@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-22
+
+### Added
+- **MySQL / MariaDB / PostgreSQL init & full-screen IDE manager**: initialize isolated instances with custom credentials (temporary `--init-file` / `--pwfile`, removed immediately, passwords passed only via `MYSQL_PWD` / `PGPASSWORD`); full-height TablePlus-style split workbench with DB `<Select />` switcher, borderless table browser, instant `SELECT 100` preview, `Schema` / `COUNT(*)` quick actions, resizable SQL editor, query history, result filtering, cell full-value JSON modal inspector, CSV copy/export, create/drop database (system DB guard + 3s reset), password change, **Remember Password** with silent auto-reconnect, and anti-double-click busy states.
+- **Native pure-Rust Redis data browser**: zero external CLI dependency (`RESP2` over TCP), non-blocking `SCAN` with quick pattern chips, `DB 0–15` custom `<Select />` auto-refresh, structured views for `hash`/`zset`/`list`/`set`, JSON pretty-print toggle for `string`, TTL editing, key create/delete, raw command console, Remember Password & silent auto-reconnect.
+- **Floating Toast notifications & quick data shortcuts**: non-blocking bottom-right Toasts (auto-dismiss success, dismissible error) with zero layout shift, plus quick **DBs / Browse →** buttons on running services in `Overview` and `Service Workspace`.
+
+### Fixed
+- **Pure-Flex IDE height & global design token consistency**: replaced hardcoded `calc(100vh-146px)` with pure Flex height chains, wrapped `.oxenv-input` inside `@layer components` so icon padding utilities (`pl-7`/`pr-8`) never collide with text, migrated legacy cards/buttons across 9 views to `.oxenv-card` / `--ox-*` theme tokens, and removed hardcoded `min-w-[120px]` from `Select` that caused dropdown overlap in compact connection bars.
+
 ## [0.1.3] - 2026-12-22
 
 ### Added
