@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::OxEnvPaths;
 use crate::error::{OxEnvError, Result};
 
-const CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+const CACHE_TTL: Duration = Duration::from_secs(15 * 60);
 
 /// Default unified manifest hosted directly in the OxEnv GitHub repository.
 pub const DEFAULT_UNIFIED_MANIFEST_URL: &str =
