@@ -1,0 +1,423 @@
+#!/usr/bin/env node
+/**
+ * Updates `manifest/packages.json` from official / authoritative release APIs.
+ * Uses Node 20+ built-in fetch with zero external dependencies.
+ * Every asset written includes a verified SHA-256 checksum whenever upstream provides one.
+ */
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const OUT_PATH = resolve(__dirname, "../manifest/packages.json");
+
+const HEADERS = {
+  "User-Agent": "oxenv-manifest-updater/1.0",
+  Accept: "application/vnd.github+json, application/json, text/plain, */*",
+  ...(process.env.GITHUB_TOKEN
+    ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` }
+    : {}),
+};
+
+async function getText(url) {
+  const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return res.text();
+}
+
+async function getJson(url) {
+  const text = await getText(url);
+  return JSON.parse(text);
+}
+
+function parseShaSums(text, filename) {
+  for (const line of text.split(/\r?\n/)) {
+    const parts = line.trim().split(/\s+/);
+    if (parts.length < 2) continue;
+    const hash = parts[0];
+    const name = parts[1].replace(/^\*/, "");
+    if (name === filename && /^[0-9a-fA-F]{64}$/.test(hash)) {
+      return hash.toLowerCase();
+    }
+  }
+  return "";
+}
+
+function parseAtomEntries(xml) {
+  const out = [];
+  for (const chunk of xml.split("<entry>").slice(1)) {
+    const idMatch = chunk.match(/<id>[^<]*\/([^</]+)<\/id>/);
+    const updMatch = chunk.match(/<updated>([^<]+)<\/updated>/);
+    if (!idMatch) continue;
+    const tag = idMatch[1].trim();
+    const date = updMatch ? updMatch[1].split("T")[0] : undefined;
+    out.push({ tag, date });
+  }
+  return out;
+}
+
+async function fetchNode() {
+  const rows = await getJson("https://nodejs.org/dist/index.json");
+  const ltsRows = rows.filter((r) => Boolean(r.lts)).slice(0, 4);
+  const latestRows = rows.filter((r) => !r.lts).slice(0, 2);
+  const selected = [...latestRows, ...ltsRows];
+  const entries = [];
+  const plats = [
+    ["windows-x86_64", "win-x64-zip", "win-x64", "zip"],
+    ["windows-aarch64", "win-arm64-zip", "win-arm64", "zip"],
+    ["darwin-x86_64", "osx-x64-tar", "darwin-x64", "tar.gz"],
+    ["darwin-aarch64", "osx-arm64-tar", "darwin-arm64", "tar.gz"],
+    ["linux-x86_64", "linux-x64", "linux-x64", "tar.gz"],
+    ["linux-aarch64", "linux-arm64", "linux-arm64", "tar.gz"],
+  ];
+
+  for (const row of selected) {
+    const ver = row.version.replace(/^v/, "");
+    let shasums = "";
+    try {
+      shasums = await getText(`https://nodejs.org/dist/v${ver}/SHASUMS256.txt`);
+    } catch {
+      continue;
+    }
+    const assets = {};
+    for (const [plat, tag, slug, ext] of plats) {
+      if (!row.files?.includes(tag)) continue;
+      const filename = `node-v${ver}-${slug}.${ext}`;
+      const sha256 = parseShaSums(shasums, filename);
+      if (!sha256) continue;
+      assets[plat] = {
+        url: `https://nodejs.org/dist/v${ver}/${filename}`,
+        sha256,
+        archive_type: ext,
+        strip_components: 1,
+      };
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: "node",
+        version: ver,
+        lts: Boolean(row.lts),
+        released_at: row.date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
+async function fetchGo() {
+  const rows = await getJson("https://go.dev/dl/?mode=json");
+  const mapPlat = (os, arch) => {
+    const key = `${os}-${arch}`;
+    return {
+      "windows-amd64": "windows-x86_64",
+      "windows-arm64": "windows-aarch64",
+      "darwin-amd64": "darwin-x86_64",
+      "darwin-arm64": "darwin-aarch64",
+      "linux-amd64": "linux-x86_64",
+      "linux-arm64": "linux-aarch64",
+    }[key];
+  };
+  return rows
+    .filter((r) => r.stable)
+    .slice(0, 4)
+    .map((row) => {
+      const ver = row.version.replace(/^go/, "");
+      const assets = {};
+      for (const f of row.files || []) {
+        if (f.kind !== "archive") continue;
+        const plat = mapPlat(f.os, f.arch);
+        if (!plat || !f.sha256) continue;
+        assets[plat] = {
+          url: `https://go.dev/dl/${f.filename}`,
+          sha256: f.sha256.toLowerCase(),
+          archive_type: f.filename.endsWith(".zip") ? "zip" : "tar.gz",
+          strip_components: 1,
+        };
+      }
+      return { service_id: "go", version: ver, lts: false, assets };
+    })
+    .filter((e) => Object.keys(e.assets).length > 0);
+}
+
+async function fetchJava() {
+  const entries = [];
+  const targets = [
+    ["windows-x86_64", "windows", "x64", "zip"],
+    ["darwin-aarch64", "mac", "aarch64", "tar.gz"],
+    ["darwin-x86_64", "mac", "x64", "tar.gz"],
+    ["linux-x86_64", "linux", "x64", "tar.gz"],
+    ["linux-aarch64", "linux", "aarch64", "tar.gz"],
+  ];
+
+  for (const major of [21, 17]) {
+    const assets = {};
+    let version = "";
+    let released_at;
+    for (const [plat, os, arch, ext] of targets) {
+      try {
+        const rows = await getJson(
+          `https://api.adoptium.net/v3/assets/latest/${major}/hotspot?architecture=${arch}&image_type=jdk&os=${os}&vendor=eclipse`
+        );
+        const item = rows?.[0];
+        const pkg = item?.binary?.package;
+        if (!pkg?.link || !pkg?.checksum) continue;
+        version = item.version?.semver || String(major);
+        released_at = item.binary?.updated_at?.split("T")[0];
+        assets[plat] = {
+          url: pkg.link,
+          sha256: pkg.checksum.toLowerCase(),
+          archive_type: ext,
+          strip_components: 1,
+        };
+      } catch {
+        // Skip unavailable arch/platform
+      }
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({ service_id: "java", version, lts: true, released_at, assets });
+    }
+  }
+  return entries;
+}
+
+async function fetchFlutter() {
+  const feeds = [
+    ["windows-x86_64", "windows", "zip"],
+    ["darwin-aarch64", "macos", "zip"],
+    ["linux-x86_64", "linux", "tar.xz"],
+  ];
+  const byVersion = new Map();
+  for (const [plat, os, ext] of feeds) {
+    if (ext !== "zip") continue; // oxenv-core currently extracts zip & tar.gz
+    try {
+      const data = await getJson(
+        `https://storage.googleapis.com/flutter_infra_release/releases/releases_${os}.json`
+      );
+      const baseUrl = data.base_url;
+      const stable = (data.releases || [])
+        .filter((r) => r.channel === "stable" && r.sha256)
+        .filter((r) => (os === "macos" ? r.dart_sdk_arch === "arm64" : true))
+        .slice(0, 2);
+      for (const rel of stable) {
+        const cur = byVersion.get(rel.version) || {
+          service_id: "flutter",
+          version: rel.version,
+          lts: false,
+          released_at: rel.release_date?.split("T")[0],
+          assets: {},
+        };
+        cur.assets[plat] = {
+          url: `${baseUrl}/${rel.archive}`,
+          sha256: rel.sha256.toLowerCase(),
+          archive_type: "zip",
+          strip_components: 1,
+        };
+        byVersion.set(rel.version, cur);
+      }
+    } catch {
+      // Skip failing feed
+    }
+  }
+  return [...byVersion.values()].slice(0, 3);
+}
+
+async function fetchFromAtomWithChecksums(serviceId, repo, checksumFn, assetMapFn, strip) {
+  const xml = await getText(`https://github.com/${repo}/releases.atom`);
+  const tags = parseAtomEntries(xml)
+    .filter((t) => !/(alpha|beta|rc|nightly)/i.test(t.tag))
+    .slice(0, 4);
+  const entries = [];
+  for (const { tag, date } of tags) {
+    const ver = tag.replace(/^bun-v/, "").replace(/^v/, "");
+    const base = `https://github.com/${repo}/releases/download/${tag}`;
+    let checksumText = "";
+    const csUrl = checksumFn(base, tag, ver);
+    if (csUrl) {
+      try {
+        checksumText = await getText(csUrl);
+      } catch {
+        // Optional per-file checksums handled below
+      }
+    }
+    const specs = assetMapFn(tag, ver);
+    const assets = {};
+    for (const [plat, filename, ext, perFileCs] of specs) {
+      let sha256 = checksumText ? parseShaSums(checksumText, filename) : "";
+      if (!sha256 && perFileCs) {
+        try {
+          const single = await getText(`${base}/${perFileCs}`);
+          sha256 = parseShaSums(single, filename) || (single.trim().match(/^([0-9a-fA-F]{64})/)?.[1]?.toLowerCase() ?? "");
+        } catch {
+          // leave empty if unavailable
+        }
+      }
+      if (!sha256) continue;
+      assets[plat] = {
+        url: `${base}/${filename}`,
+        sha256,
+        archive_type: ext,
+        strip_components: strip,
+      };
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: serviceId,
+        version: ver,
+        lts: false,
+        released_at: date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
+async function fetchRedisWindows() {
+  const xml = await getText("https://github.com/redis-windows/redis-windows/releases.atom");
+  const tags = parseAtomEntries(xml)
+    .filter((t) => !/(alpha|beta|rc)/i.test(t.tag))
+    .slice(0, 3);
+  const entries = [];
+  for (const { tag, date } of tags) {
+    const ver = tag.replace(/^v/, "");
+    const filename = `Redis-${ver}-Windows-x64-msys2.zip`;
+    const base = `https://github.com/redis-windows/redis-windows/releases/download/${tag}`;
+    try {
+      const api = await getJson(`https://api.github.com/repos/redis-windows/redis-windows/releases/tags/${tag}`);
+      const asset = (api.assets || []).find((a) => a.name.toLowerCase().includes("x64") && a.name.endsWith(".zip"));
+      const sha256 = asset?.digest?.replace(/^sha256:/, "")?.toLowerCase();
+      if (!asset || !sha256) continue;
+      entries.push({
+        service_id: "redis",
+        version: ver,
+        lts: false,
+        released_at: date,
+        assets: {
+          "windows-x86_64": {
+            url: asset.browser_download_url,
+            sha256,
+            archive_type: "zip",
+            strip_components: 1,
+          },
+        },
+      });
+    } catch {
+      // Fallback skip when rate limited
+      void filename;
+      void base;
+    }
+  }
+  return entries;
+}
+
+async function runAdapter(name, fn) {
+  try {
+    const rows = await fn();
+    console.log(`[ok] ${name}: ${rows.length} releases`);
+    return rows;
+  } catch (err) {
+    console.warn(`[skip] ${name}: ${err.message}`);
+    return [];
+  }
+}
+
+async function main() {
+  const prev = existsSync(OUT_PATH)
+    ? JSON.parse(readFileSync(OUT_PATH, "utf8"))
+    : { packages: [] };
+
+  const results = [
+    ...(await runAdapter("node", fetchNode)),
+    ...(await runAdapter("go", fetchGo)),
+    ...(await runAdapter("java", fetchJava)),
+    ...(await runAdapter("flutter", fetchFlutter)),
+    ...(await runAdapter("bun", () =>
+      fetchFromAtomWithChecksums(
+        "bun",
+        "oven-sh/bun",
+        (base) => `${base}/SHASUMS256.txt`,
+        () => [
+          ["windows-x86_64", "bun-windows-x64.zip", "zip"],
+          ["darwin-aarch64", "bun-darwin-aarch64.zip", "zip"],
+          ["darwin-x86_64", "bun-darwin-x64.zip", "zip"],
+          ["linux-x86_64", "bun-linux-x64.zip", "zip"],
+          ["linux-aarch64", "bun-linux-aarch64.zip", "zip"],
+        ],
+        1
+      )
+    )),
+    ...(await runAdapter("deno", () =>
+      fetchFromAtomWithChecksums(
+        "deno",
+        "denoland/deno",
+        () => null,
+        () => [
+          ["windows-x86_64", "deno-x86_64-pc-windows-msvc.zip", "zip", "deno-x86_64-pc-windows-msvc.zip.sha256sum"],
+          ["darwin-aarch64", "deno-aarch64-apple-darwin.zip", "zip", "deno-aarch64-apple-darwin.zip.sha256sum"],
+          ["darwin-x86_64", "deno-x86_64-apple-darwin.zip", "zip", "deno-x86_64-apple-darwin.zip.sha256sum"],
+          ["linux-x86_64", "deno-x86_64-unknown-linux-gnu.zip", "zip", "deno-x86_64-unknown-linux-gnu.zip.sha256sum"],
+          ["linux-aarch64", "deno-aarch64-unknown-linux-gnu.zip", "zip", "deno-aarch64-unknown-linux-gnu.zip.sha256sum"],
+        ],
+        0
+      )
+    )),
+    ...(await runAdapter("caddy", () =>
+      fetchFromAtomWithChecksums(
+        "caddy",
+        "caddyserver/caddy",
+        (base, _tag, ver) => `${base}/caddy_${ver}_checksums.txt`,
+        (_tag, ver) => [
+          ["windows-x86_64", `caddy_${ver}_windows_amd64.zip`, "zip"],
+          ["windows-aarch64", `caddy_${ver}_windows_arm64.zip`, "zip"],
+          ["darwin-aarch64", `caddy_${ver}_mac_arm64.tar.gz`, "tar.gz"],
+          ["darwin-x86_64", `caddy_${ver}_mac_amd64.tar.gz`, "tar.gz"],
+          ["linux-x86_64", `caddy_${ver}_linux_amd64.tar.gz`, "tar.gz"],
+          ["linux-aarch64", `caddy_${ver}_linux_arm64.tar.gz`, "tar.gz"],
+        ],
+        0
+      )
+    )),
+    ...(await runAdapter("mailpit", () =>
+      fetchFromAtomWithChecksums(
+        "mailpit",
+        "axllent/mailpit",
+        (base) => `${base}/checksums.txt`,
+        () => [
+          ["windows-x86_64", "mailpit-windows-amd64.zip", "zip"],
+          ["windows-aarch64", "mailpit-windows-arm64.zip", "zip"],
+          ["darwin-aarch64", "mailpit-darwin-arm64.tar.gz", "tar.gz"],
+          ["darwin-x86_64", "mailpit-darwin-amd64.tar.gz", "tar.gz"],
+          ["linux-x86_64", "mailpit-linux-amd64.tar.gz", "tar.gz"],
+          ["linux-aarch64", "mailpit-linux-arm64.tar.gz", "tar.gz"],
+        ],
+        0
+      )
+    )),
+    ...(await runAdapter("redis", fetchRedisWindows)),
+  ];
+
+  // Preserve previous packages for any adapter that failed temporarily.
+  const fetchedIds = new Set(results.map((r) => r.service_id));
+  const merged = [
+    ...results,
+    ...(prev.packages || []).filter((p) => !fetchedIds.has(p.service_id)),
+  ];
+
+  if (merged.length === 0) {
+    console.error("No packages collected; aborting without overwriting manifest.");
+    process.exit(1);
+  }
+
+  const manifest = {
+    schema_version: 1,
+    updated_at: new Date().toISOString().split("T")[0],
+    packages: merged,
+  };
+
+  mkdirSync(dirname(OUT_PATH), { recursive: true });
+  writeFileSync(OUT_PATH, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+  console.log(`Wrote ${merged.length} release entries to ${OUT_PATH}`);
+}
+
+main();

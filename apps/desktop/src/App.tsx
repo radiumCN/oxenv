@@ -122,9 +122,20 @@ export default function App() {
   const [available, setAvailable] = useState<AvailableRelease[]>([]);
   const [availableLoading, setAvailableLoading] = useState<boolean>(false);
   const lastFetchedServiceRef = useRef<string | null>(null);
-  const [releaseService, setReleaseService] = useState<
-    "node" | "go" | "bun" | "deno" | "caddy" | "mailpit" | "mkcert"
-  >("node");
+  const [supportedReleaseServices, setSupportedReleaseServices] = useState<
+    string[]
+  >([
+    "node",
+    "go",
+    "java",
+    "flutter",
+    "bun",
+    "deno",
+    "caddy",
+    "mailpit",
+    "mkcert",
+  ]);
+  const [releaseService, setReleaseService] = useState<string>("node");
   const [ltsOnly, setLtsOnly] = useState<boolean>(true);
   const [liveLogs, setLiveLogs] = useState<boolean>(false);
   const [installProgress, setInstallProgress] =
@@ -300,6 +311,24 @@ export default function App() {
     setError(null);
     setNotice(null);
   }, [tab]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .listSupportedReleaseServices()
+      .then((list) => {
+        if (active && list.length > 0) {
+          setSupportedReleaseServices(list);
+          if (!list.includes(releaseService)) {
+            setReleaseService(list[0]);
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (tab !== "versions") return;
@@ -1337,41 +1366,24 @@ export default function App() {
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {(
-                      [
-                        "node",
-                        "go",
-                        "bun",
-                        "deno",
-                        "caddy",
-                        "mailpit",
-                        "mkcert",
-                      ] as const
-                    ).map((svc) => (
-                      <button
-                        key={svc}
-                        onClick={() => setReleaseService(svc)}
-                        className={`rounded-md border px-2.5 py-1 font-medium transition-colors ${
-                          releaseService === svc
-                            ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
-                            : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-                        }`}
-                      >
-                        {svc === "node"
-                          ? "Node.js"
-                          : svc === "go"
-                            ? "Go"
-                            : svc === "bun"
-                              ? "Bun"
-                              : svc === "deno"
-                                ? "Deno"
-                                : svc === "caddy"
-                                  ? "Caddy"
-                                  : svc === "mailpit"
-                                    ? "Mailpit"
-                                    : "mkcert"}
-                      </button>
-                    ))}
+                    {supportedReleaseServices.map((svc) => {
+                      const label =
+                        services.find((item) => item.id === svc)?.name ??
+                        svc.charAt(0).toUpperCase() + svc.slice(1);
+                      return (
+                        <button
+                          key={svc}
+                          onClick={() => setReleaseService(svc)}
+                          className={`rounded-md border px-2.5 py-1 font-medium transition-colors ${
+                            releaseService === svc
+                              ? "border-orange-500/40 bg-orange-500/15 text-orange-300"
+                              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
                     <label
                       className={`ml-2 inline-flex min-w-[4.5rem] items-center gap-1.5 text-zinc-400 ${
                         releaseService === "node"

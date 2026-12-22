@@ -9,6 +9,10 @@ use crate::error::{OxEnvError, Result};
 
 const CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
 
+/// Default unified manifest hosted directly in the OxEnv GitHub repository.
+pub const DEFAULT_UNIFIED_MANIFEST_URL: &str =
+    "https://raw.githubusercontent.com/radiumCN/oxenv/main/manifest/packages.json";
+
 /// A single downloadable archive asset for a given OS/architecture.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PackageAsset {
@@ -115,6 +119,21 @@ pub fn fetch_available_releases_with_url(
         return Ok(entries);
     }
 
+    // Try the unified repository manifest first (single cached request, zero API rate limits).
+    if let Ok(unified) = fetch_unified_manifest(paths, use_cache) {
+        let matched: Vec<ManifestEntry> = unified
+            .packages
+            .into_iter()
+            .filter(|e| service_filter.is_none_or(|f| e.service_id == f))
+            .collect();
+        if service_filter.is_some() && !matched.is_empty() {
+            return Ok(matched);
+        }
+        if service_filter.is_none() && !matched.is_empty() {
+            return Ok(matched);
+        }
+    }
+
     let mut out = Vec::new();
     match service_filter {
         Some("node") => out.extend(fetch_node_releases(paths, use_cache)?),
@@ -177,6 +196,60 @@ pub fn fetch_available_releases_with_url(
         }
     }
     Ok(out)
+}
+
+/// Fetch the default unified `manifest/packages.json` with local TTL caching and stale fallback.
+pub fn fetch_unified_manifest(paths: &OxEnvPaths, use_cache: bool) -> Result<RemoteManifest> {
+    let cache_path = paths.manifests_dir.join("unified.json");
+    let body = fetch_cached_text(&cache_path, DEFAULT_UNIFIED_MANIFEST_URL, use_cache)?;
+    Ok(serde_json::from_str(&body)?)
+}
+
+/// Return the ordered list of all installable service ids from the active manifest plus built-in fallbacks.
+pub fn list_supported_release_services(
+    paths: &OxEnvPaths,
+    configured_url: Option<&str>,
+    use_cache: bool,
+) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    let mut push_unique = |id: &str| {
+        if !ids.iter().any(|existing| existing == id) {
+            ids.push(id.to_string());
+        }
+    };
+
+    let custom_url = std::env::var("OXENV_MANIFEST_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            configured_url
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(ToOwned::to_owned)
+        });
+
+    if let Some(url) = custom_url {
+        if let Ok(manifest) = fetch_custom_manifest(paths, &url, use_cache) {
+            for pkg in manifest.packages {
+                push_unique(&pkg.service_id);
+            }
+        }
+        return ids;
+    }
+
+    if let Ok(manifest) = fetch_unified_manifest(paths, use_cache) {
+        for pkg in manifest.packages {
+            push_unique(&pkg.service_id);
+        }
+    }
+
+    for builtin in [
+        "node", "go", "java", "flutter", "bun", "deno", "caddy", "mailpit", "mkcert",
+    ] {
+        push_unique(builtin);
+    }
+
+    ids
 }
 
 /// Fetch a custom JSON manifest file from an HTTPS (or local loopback HTTP) URL.

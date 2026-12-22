@@ -53,6 +53,17 @@ fn list_versions(service_id: Option<String>) -> Result<Vec<InstalledVersion>, St
 }
 
 #[tauri::command]
+async fn list_supported_release_services() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        open_engine()?
+            .list_supported_release_services()
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn list_available_versions(
     service_id: Option<String>,
     lts_only: Option<bool>,
@@ -532,6 +543,7 @@ pub fn run() {
             list_services,
             list_ports,
             list_versions,
+            list_supported_release_services,
             list_available_versions,
             install_version,
             uninstall_version,

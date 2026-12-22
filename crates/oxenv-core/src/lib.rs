@@ -44,9 +44,10 @@ pub use hosts::{
     render_managed_hosts_block, sync_system_hosts, system_hosts_path,
 };
 pub use manifest::{
-    AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
-    fetch_available_releases, fetch_available_releases_with_url, fetch_checksum_from_url,
-    fetch_custom_manifest, fetch_github_asset_sha256, fetch_node_sha256, parse_shasums256,
+    AvailableRelease, DEFAULT_UNIFIED_MANIFEST_URL, ManifestEntry, PackageAsset, RemoteManifest,
+    current_platform, fetch_available_releases, fetch_available_releases_with_url,
+    fetch_checksum_from_url, fetch_custom_manifest, fetch_github_asset_sha256, fetch_node_sha256,
+    fetch_unified_manifest, list_supported_release_services, parse_shasums256,
     sample_remote_manifest, validate_download_url,
 };
 pub use mcp::{MCP_PROTOCOL_VERSION, handle_mcp_message, mcp_tool_definitions, run_mcp_stdio};
@@ -224,6 +225,15 @@ impl OxEnvEngine {
             }
             None => list_all_installed_versions(&self.paths, &state.default_versions),
         }
+    }
+
+    pub fn list_supported_release_services(&self) -> Result<Vec<String>> {
+        let state = self.load_state()?;
+        Ok(list_supported_release_services(
+            &self.paths,
+            state.manifest_url.as_deref(),
+            true,
+        ))
     }
 
     pub fn list_available_releases(

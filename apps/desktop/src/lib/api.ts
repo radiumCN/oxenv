@@ -220,6 +220,34 @@ const previewAvailableByService: Record<string, AvailableRelease[]> = {
       installed: false,
     },
   ],
+  java: [
+    {
+      service_id: "java",
+      version: "21.0.12+7",
+      lts: true,
+      released_at: "2026-10-20",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+    {
+      service_id: "java",
+      version: "17.0.19+10",
+      lts: true,
+      released_at: "2026-10-20",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
+  flutter: [
+    {
+      service_id: "flutter",
+      version: "3.41.0",
+      lts: false,
+      released_at: "2026-11-12",
+      platform: "windows-x86_64",
+      installed: false,
+    },
+  ],
   bun: [
     {
       service_id: "bun",
@@ -360,6 +388,13 @@ export const api = {
         : [...previewVersionsState];
     }
     return invoke<InstalledVersion[]>("list_versions", { serviceId });
+  },
+
+  async listSupportedReleaseServices(): Promise<string[]> {
+    if (!isTauriRuntime()) {
+      return Object.keys(previewAvailableByService);
+    }
+    return invoke<string[]>("list_supported_release_services");
   },
 
   async listAvailableVersions(

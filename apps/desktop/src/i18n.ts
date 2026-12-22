@@ -161,7 +161,7 @@ export const MESSAGES = {
       dataDir: "Data Directory",
       mirrorTitle: "Custom / Mirror Manifest URL",
       mirrorDesc:
-        "Leave empty to use official defaults (Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert). OXENV_MANIFEST_URL takes precedence.",
+        "Leave empty to use the unified OxEnv manifest (manifest/packages.json, auto-updated daily via GitHub Actions). OXENV_MANIFEST_URL takes precedence.",
       mirrorPlaceholder: "https://mirror.example.com/oxenv-manifest.json",
       save: "Save",
       cacheTitle: "Cache Management",
@@ -352,7 +352,7 @@ export const MESSAGES = {
       dataDir: "数据目录",
       mirrorTitle: "自定义 / 镜像清单 URL",
       mirrorDesc:
-        "留空则使用官方默认源（Node.js / Go / Bun / Deno / Caddy / Mailpit / mkcert）。环境变量 OXENV_MANIFEST_URL 优先级更高。",
+        "留空则使用仓库统一清单（manifest/packages.json，由 GitHub Actions 每日自动同步更新）。环境变量 OXENV_MANIFEST_URL 优先级更高。",
       mirrorPlaceholder: "https://mirror.example.com/oxenv-manifest.json",
       save: "保存",
       cacheTitle: "缓存管理",
