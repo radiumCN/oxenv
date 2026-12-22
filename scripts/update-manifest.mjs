@@ -453,6 +453,135 @@ async function fetchRedisWindows() {
   return entries;
 }
 
+async function fetchNginx() {
+  const xml = await getText("https://github.com/nginx/nginx/releases.atom");
+  const tags = parseAtomEntries(xml)
+    .filter((t) => /^release-\d+\.\d+\.\d+$/.test(t.tag))
+    .slice(0, 3);
+  const entries = [];
+  for (const { tag, date } of tags) {
+    const ver = tag.replace(/^release-/, "");
+    const digests = await fetchExpandedAssetDigests("nginx/nginx", tag);
+    const filename = `nginx-${ver}.zip`;
+    const sha256 = digests.get(filename);
+    if (!sha256) continue;
+    entries.push({
+      service_id: "nginx",
+      version: ver,
+      lts: false,
+      released_at: date,
+      assets: {
+        "windows-x86_64": {
+          url: `https://github.com/nginx/nginx/releases/download/${tag}/${filename}`,
+          sha256,
+          archive_type: "zip",
+          strip_components: 1,
+        },
+      },
+    });
+  }
+  return entries;
+}
+
+async function fetchPhpWindows() {
+  const data = await getJson("https://windows.php.net/downloads/releases/releases.json");
+  const entries = [];
+  const majors = Object.keys(data).filter((k) => /^8\.[23456]$/.test(k)).sort().reverse().slice(0, 4);
+  for (const k of majors) {
+    const row = data[k];
+    if (!row?.version) continue;
+    const buildKey = Object.keys(row).find((x) => /^ts-.*-x64$/.test(x)) || Object.keys(row).find((x) => /^nts-.*-x64$/.test(x));
+    const zip = buildKey ? row[buildKey]?.zip : null;
+    if (!zip?.path || !zip?.sha256 || !/^[0-9a-fA-F]{64}$/.test(zip.sha256)) continue;
+    entries.push({
+      service_id: "php",
+      version: row.version,
+      lts: false,
+      released_at: row[buildKey]?.mtime?.split("T")[0],
+      assets: {
+        "windows-x86_64": {
+          url: `https://windows.php.net/downloads/releases/${zip.path}`,
+          sha256: zip.sha256.toLowerCase(),
+          archive_type: "zip",
+          strip_components: 0,
+        },
+      },
+    });
+  }
+  return entries;
+}
+
+async function fetchRuby() {
+  const xml = await getText("https://github.com/ruby/ruby-builder/releases.atom");
+  const tags = parseAtomEntries(xml)
+    .filter((t) => /^ruby-\d+\.\d+\.\d+$/.test(t.tag))
+    .slice(0, 3);
+  const entries = [];
+  for (const { tag, date } of tags) {
+    const ver = tag.replace(/^ruby-/, "");
+    const digests = await fetchExpandedAssetDigests("ruby/ruby-builder", tag);
+    const specs = [
+      ["darwin-aarch64", `${tag}-darwin-arm64.tar.gz`],
+      ["darwin-x86_64", `${tag}-darwin-x64.tar.gz`],
+      ["linux-x86_64", `${tag}-ubuntu-24.04-x64.tar.gz`],
+      ["linux-aarch64", `${tag}-ubuntu-24.04-arm64.tar.gz`],
+    ];
+    const assets = {};
+    for (const [plat, filename] of specs) {
+      const sha256 = digests.get(filename);
+      if (!sha256) continue;
+      assets[plat] = {
+        url: `https://github.com/ruby/ruby-builder/releases/download/${tag}/${filename}`,
+        sha256,
+        archive_type: "tar.gz",
+        strip_components: 1,
+      };
+    }
+    if (Object.keys(assets).length > 0) {
+      entries.push({
+        service_id: "ruby",
+        version: ver,
+        lts: false,
+        released_at: date,
+        assets,
+      });
+    }
+  }
+  return entries;
+}
+
+async function fetchMariaDb() {
+  const data = await getJson("https://downloads.mariadb.org/rest-api/mariadb/all-releases/");
+  const stable = (data.releases || [])
+    .filter((r) => r.status === "stable" && !r.archived)
+    .slice(0, 3);
+  const entries = [];
+  for (const rel of stable) {
+    const ver = rel.release_number;
+    const det = await getJson(`https://downloads.mariadb.org/rest-api/mariadb/${ver}/`);
+    const files = det.release_data?.[ver]?.files || [];
+    const win = files.find((f) => (f.file_name || "").endsWith("winx64.zip") && f.checksum?.sha256sum);
+    if (!win) continue;
+    const url = String(win.file_download_url || "").replace(/^http:\/\//i, "https://");
+    const sha256 = String(win.checksum.sha256sum).toLowerCase();
+    if (!url.startsWith("https://") || !/^[0-9a-f]{64}$/.test(sha256)) continue;
+    entries.push({
+      service_id: "mariadb",
+      version: ver,
+      lts: rel.release_support_type === "Long Term Support",
+      assets: {
+        "windows-x86_64": {
+          url,
+          sha256,
+          archive_type: "zip",
+          strip_components: 1,
+        },
+      },
+    });
+  }
+  return entries;
+}
+
 async function runAdapter(name, fn) {
   try {
     const rows = await fn();
@@ -523,6 +652,10 @@ async function main() {
     )),
     ...(await runAdapter("postgres", fetchPostgres)),
     ...(await runAdapter("redis", fetchRedisWindows)),
+    ...(await runAdapter("nginx", fetchNginx)),
+    ...(await runAdapter("php", fetchPhpWindows)),
+    ...(await runAdapter("ruby", fetchRuby)),
+    ...(await runAdapter("mariadb", fetchMariaDb)),
     ...(await runAdapter("mailpit", () =>
       fetchFromExpandedAssets(
         "mailpit",

@@ -1,5 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import {
+  disable as autostartDisable,
+  enable as autostartEnable,
+  isEnabled as autostartIsEnabled,
+} from "@tauri-apps/plugin-autostart";
 import type {
   AvailableRelease,
   BatchServiceReport,
@@ -1017,6 +1022,21 @@ export const api = {
       return;
     }
     await invoke("import_config_backup", { raw });
+  },
+
+  async getAutostartEnabled(): Promise<boolean> {
+    if (!isTauriRuntime()) return false;
+    return autostartIsEnabled();
+  },
+
+  async setAutostartEnabled(enabled: boolean): Promise<boolean> {
+    if (!isTauriRuntime()) return enabled;
+    if (enabled) {
+      await autostartEnable();
+    } else {
+      await autostartDisable();
+    }
+    return autostartIsEnabled();
   },
 
   async checkForUpdate(): Promise<UpdateInfo> {

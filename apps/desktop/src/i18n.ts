@@ -216,6 +216,11 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `Cache cleaned (freed ${mb} MB).`,
       languageTitle: "Language",
       languageDesc: "Switch display language for the entire OxEnv interface.",
+      autostartTitle: "Launch on Startup",
+      autostartDesc:
+        "Automatically start OxEnv in the background when you sign in to your computer (Windows / macOS / Linux).",
+      autostartEnabledNotice: "Launch on startup enabled.",
+      autostartDisabledNotice: "Launch on startup disabled.",
       updateTitle: "Updates",
       updateCurrent: (ver: string) => `Current version: v${ver}`,
       checkUpdateBtn: "Check for Updates",
@@ -459,6 +464,11 @@ export const MESSAGES = {
       cacheCleaned: (mb: string) => `缓存已清理（释放 ${mb} MB）。`,
       languageTitle: "界面语言",
       languageDesc: "切换整个 OxEnv 界面的显示语言。",
+      autostartTitle: "开机自启",
+      autostartDesc:
+        "登录系统时自动在后台启动 OxEnv（支持 Windows / macOS LaunchAgent / Linux）。",
+      autostartEnabledNotice: "已开启开机自启。",
+      autostartDisabledNotice: "已关闭开机自启。",
       updateTitle: "版本与更新",
       updateCurrent: (ver: string) => `当前版本：v${ver}`,
       checkUpdateBtn: "检查更新",
