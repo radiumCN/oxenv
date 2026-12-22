@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use oxenv_core::{
-    InstallPhase, OxEnvEngine, ProcessOrigin, ServiceStatus, ShellKind, exec_in_env,
+    InstallPhase, OxEnvEngine, ProcessOrigin, ProxyEngine, ServiceStatus, ShellKind, exec_in_env,
     render_hook_script, render_shell_script,
 };
 
@@ -105,6 +105,49 @@ enum Commands {
         #[command(subcommand)]
         action: ProjectAction,
     },
+    /// Manage local virtual host sites and reverse proxy configs (Caddy/Nginx)
+    Site {
+        #[command(subcommand)]
+        action: SiteAction,
+    },
+    /// Preview or sync the managed OxEnv block in the system hosts file
+    Hosts {
+        #[command(subcommand)]
+        action: HostsAction,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum SiteAction {
+    /// List configured local sites
+    List,
+    /// Add or update a local reverse proxy site
+    Add {
+        domain: String,
+        upstream: String,
+        #[arg(long, default_value = "caddy")]
+        engine: String,
+        #[arg(long)]
+        no_tls: bool,
+    },
+    /// Remove a site by domain or id
+    Remove { id_or_domain: String },
+    /// Enable a site
+    Enable { id_or_domain: String },
+    /// Disable a site
+    Disable { id_or_domain: String },
+    /// Issue a trusted local TLS certificate using mkcert
+    Cert { id_or_domain: String },
+    /// Generate Caddyfile and Nginx virtual host configs under OXENV_HOME/config
+    Sync,
+}
+
+#[derive(Debug, Subcommand)]
+enum HostsAction {
+    /// Preview the merged hosts file content without modifying the system file
+    Preview,
+    /// Write the managed OxEnv block to the system hosts file
+    Sync,
 }
 
 #[derive(Debug, Subcommand)]
@@ -544,6 +587,128 @@ fn main() -> Result<()> {
                         removed.name,
                         removed.path.display()
                     );
+                }
+            }
+        },
+        Commands::Site { action } => match action {
+            SiteAction::List => {
+                let sites = engine.list_sites()?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&sites)?);
+                } else if sites.is_empty() {
+                    println!("No sites configured. Run `oxenv site add <domain> <upstream>`.");
+                } else {
+                    println!(
+                        "{:<24} {:<8} {:<6} {:<8} UPSTREAM",
+                        "DOMAIN", "ENGINE", "TLS", "ENABLED"
+                    );
+                    println!("{}", "-".repeat(76));
+                    for s in sites {
+                        let eng = match s.engine {
+                            ProxyEngine::Caddy => "caddy",
+                            ProxyEngine::Nginx => "nginx",
+                        };
+                        println!(
+                            "{:<24} {:<8} {:<6} {:<8} {}",
+                            s.domain,
+                            eng,
+                            if s.tls { "yes" } else { "no" },
+                            if s.enabled { "yes" } else { "no" },
+                            s.upstream
+                        );
+                    }
+                }
+            }
+            SiteAction::Add {
+                domain,
+                upstream,
+                engine: proxy_engine,
+                no_tls,
+            } => {
+                let eng = ProxyEngine::parse(&proxy_engine)?;
+                let site = engine.add_site(domain, upstream, eng, !no_tls)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&site)?);
+                } else {
+                    println!(
+                        "Configured site {} -> {} ({:?}, tls: {})",
+                        site.domain, site.upstream, site.engine, site.tls
+                    );
+                }
+            }
+            SiteAction::Remove { id_or_domain } => {
+                let removed = engine.remove_site(&id_or_domain)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&removed)?);
+                } else {
+                    println!("Removed site '{}'", removed.domain);
+                }
+            }
+            SiteAction::Enable { id_or_domain } => {
+                let site = engine.toggle_site(&id_or_domain, true)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&site)?);
+                } else {
+                    println!("Enabled site '{}'", site.domain);
+                }
+            }
+            SiteAction::Disable { id_or_domain } => {
+                let site = engine.toggle_site(&id_or_domain, false)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&site)?);
+                } else {
+                    println!("Disabled site '{}'", site.domain);
+                }
+            }
+            SiteAction::Cert { id_or_domain } => {
+                let site = engine.issue_site_cert(&id_or_domain)?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&site)?);
+                } else {
+                    println!(
+                        "Issued certificate for {} -> {}",
+                        site.domain,
+                        site.cert_path
+                            .as_ref()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_default()
+                    );
+                }
+            }
+            SiteAction::Sync => {
+                let result = engine.sync_proxy_configs()?;
+                if cli.json {
+                    println!("{}", serde_json::to_string_pretty(&result)?);
+                } else {
+                    println!("Synced reverse proxy configs:");
+                    println!(
+                        "  Caddy ({} sites) : {}",
+                        result.caddy_site_count,
+                        result.caddyfile_path.display()
+                    );
+                    println!(
+                        "  Nginx ({} sites) : {}",
+                        result.nginx_site_count,
+                        result.nginx_conf_path.display()
+                    );
+                }
+            }
+        },
+        Commands::Hosts { action } => match action {
+            HostsAction::Preview => {
+                let preview = engine.preview_hosts()?;
+                if cli.json {
+                    println!("{}", serde_json::json!({ "content": preview }));
+                } else {
+                    print!("{preview}");
+                }
+            }
+            HostsAction::Sync => {
+                let path = engine.sync_hosts()?;
+                if cli.json {
+                    println!("{}", serde_json::json!({ "path": path, "synced": true }));
+                } else {
+                    println!("Synced managed OxEnv block into {}", path.display());
                 }
             }
         },

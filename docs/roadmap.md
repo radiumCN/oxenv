@@ -19,9 +19,12 @@
 - [ ] Built-in upstream manifests for Rust, Python, PHP, Nginx, Caddy, PostgreSQL, Redis
 
 ## v0.3 — Sites, Reverse Proxy & Local HTTPS
-- [ ] Embedded or Caddy-backed local reverse proxy configuration generator
-- [ ] `mkcert` integration for trusted local TLS certificates
-- [ ] Scoped privileged helper for ports `80`/`443` and hosts/local DNS entries
+- [x] Caddy & Nginx reverse proxy configuration generators (`oxenv site sync`)
+- [x] Strict domain/upstream validation preventing config & hosts injection
+- [x] `mkcert` integration for trusted local TLS certificates (`oxenv site cert`)
+- [x] Scoped `# BEGIN OXENV MANAGED` hosts block manager (`oxenv hosts preview/sync`)
+- [x] Desktop UI `Sites` tab with config & hosts preview
+- [ ] Scoped privileged helper (`oxenv-helper`) for ports `80`/`443` and elevated hosts writes
 
 ## v0.4 — Developer Experience & AI
 - [ ] System tray quick-start menu in desktop app

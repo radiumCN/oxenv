@@ -8,7 +8,10 @@ import type {
   InstallProgress,
   PortStatus,
   ProjectRecord,
+  ProxyEngine,
+  ProxySyncResult,
   ResolvedEnv,
+  SiteRecord,
 } from "../types";
 
 const isTauriRuntime = () =>
@@ -368,5 +371,84 @@ export const api = {
       return [`[preview] Logs for ${serviceId} will appear here in desktop mode.`];
     }
     return invoke<string[]>("get_service_logs", { serviceId, lines });
+  },
+
+  async listSites(): Promise<SiteRecord[]> {
+    if (!isTauriRuntime()) {
+      return [
+        {
+          id: "demo-site",
+          domain: "example-api.test",
+          upstream: "http://127.0.0.1:3000",
+          engine: "caddy",
+          tls: true,
+          cert_path: null,
+          key_path: null,
+          enabled: true,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    }
+    return invoke<SiteRecord[]>("list_sites");
+  },
+
+  async addSite(
+    domain: string,
+    upstream: string,
+    engine: ProxyEngine,
+    tls: boolean
+  ): Promise<SiteRecord> {
+    if (!isTauriRuntime()) {
+      return {
+        id: crypto.randomUUID(),
+        domain,
+        upstream,
+        engine,
+        tls,
+        cert_path: null,
+        key_path: null,
+        enabled: true,
+        created_at: new Date().toISOString(),
+      };
+    }
+    return invoke<SiteRecord>("add_site", { domain, upstream, engine, tls });
+  },
+
+  async removeSite(idOrDomain: string): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("remove_site", { idOrDomain });
+  },
+
+  async toggleSite(idOrDomain: string, enabled: boolean): Promise<void> {
+    if (!isTauriRuntime()) return;
+    await invoke("toggle_site", { idOrDomain, enabled });
+  },
+
+  async issueSiteCert(idOrDomain: string): Promise<SiteRecord> {
+    if (!isTauriRuntime()) {
+      throw new Error("Certificate issuance requires native desktop mode with mkcert.");
+    }
+    return invoke<SiteRecord>("issue_site_cert", { idOrDomain });
+  },
+
+  async syncProxyConfigs(): Promise<ProxySyncResult> {
+    if (!isTauriRuntime()) {
+      return {
+        caddyfile_path: "~/.local/share/oxenv/config/caddy/Caddyfile",
+        nginx_conf_path: "~/.local/share/oxenv/config/nginx/oxenv.conf",
+        caddy_site_count: 1,
+        nginx_site_count: 0,
+        caddyfile_preview: "example-api.test {\n  tls internal\n  reverse_proxy http://127.0.0.1:3000\n}\n",
+        nginx_preview: "# No enabled Nginx sites configured.\n",
+      };
+    }
+    return invoke<ProxySyncResult>("sync_proxy_configs");
+  },
+
+  async previewHosts(): Promise<string> {
+    if (!isTauriRuntime()) {
+      return "# BEGIN OXENV MANAGED\n127.0.0.1 example-api.test\n# END OXENV MANAGED\n";
+    }
+    return invoke<string>("preview_hosts");
   },
 };

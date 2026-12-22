@@ -110,3 +110,26 @@ export interface ProjectRecord {
   tls: boolean;
   created_at: string;
 }
+
+export type ProxyEngine = "caddy" | "nginx";
+
+export interface SiteRecord {
+  id: string;
+  domain: string;
+  upstream: string;
+  engine: ProxyEngine;
+  tls: boolean;
+  cert_path: string | null;
+  key_path: string | null;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface ProxySyncResult {
+  caddyfile_path: string;
+  nginx_conf_path: string;
+  caddy_site_count: number;
+  nginx_site_count: number;
+  caddyfile_preview: string;
+  nginx_preview: string;
+}

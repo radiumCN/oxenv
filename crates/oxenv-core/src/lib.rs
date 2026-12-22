@@ -5,10 +5,12 @@ pub mod detector;
 pub mod downloader;
 pub mod env;
 pub mod error;
+pub mod hosts;
 pub mod manifest;
 pub mod port;
 pub mod process;
 pub mod project;
+pub mod proxy;
 pub mod state;
 pub mod version;
 
@@ -34,6 +36,10 @@ pub use env::{
     render_shell_script, resolve_env,
 };
 pub use error::{OxEnvError, Result};
+pub use hosts::{
+    HOSTS_BEGIN_MARKER, HOSTS_END_MARKER, merge_hosts_content, preview_system_hosts,
+    render_managed_hosts_block, sync_system_hosts, system_hosts_path,
+};
 pub use manifest::{
     AvailableRelease, ManifestEntry, PackageAsset, RemoteManifest, current_platform,
     fetch_available_releases, fetch_custom_manifest, fetch_node_sha256, parse_shasums256,
@@ -47,6 +53,10 @@ pub use process::{
 pub use project::{
     DiscoveredProject, PROJECT_CONFIG_FILE, ProjectConfig, ProxyConfig, find_project_config,
     sanitize_domain_label,
+};
+pub use proxy::{
+    ProxyEngine, ProxySyncResult, SiteRecord, generate_mkcert_cert, normalize_domain,
+    render_caddyfile, render_nginx_conf, sync_proxy_configs, validate_upstream,
 };
 pub use state::{ManagedProcessRecord, OxEnvState, ProjectRecord};
 pub use version::{
@@ -379,5 +389,76 @@ impl OxEnvEngine {
         let removed = state.remove_project(id_or_name)?;
         state.save(&self.paths)?;
         Ok(removed)
+    }
+
+    pub fn list_sites(&self) -> Result<Vec<SiteRecord>> {
+        Ok(self.load_state()?.sites)
+    }
+
+    pub fn add_site(
+        &self,
+        domain: String,
+        upstream: String,
+        engine: ProxyEngine,
+        tls: bool,
+    ) -> Result<SiteRecord> {
+        let mut state = self.load_state()?;
+        let site = state.upsert_site(domain, upstream, engine, tls)?;
+        state.save(&self.paths)?;
+        Ok(site)
+    }
+
+    pub fn remove_site(&self, id_or_domain: &str) -> Result<SiteRecord> {
+        let mut state = self.load_state()?;
+        let removed = state.remove_site(id_or_domain)?;
+        state.save(&self.paths)?;
+        Ok(removed)
+    }
+
+    pub fn toggle_site(&self, id_or_domain: &str, enabled: bool) -> Result<SiteRecord> {
+        let mut state = self.load_state()?;
+        let site = state.find_site_mut(id_or_domain)?;
+        site.enabled = enabled;
+        let updated = site.clone();
+        state.save(&self.paths)?;
+        Ok(updated)
+    }
+
+    pub fn issue_site_cert(&self, id_or_domain: &str) -> Result<SiteRecord> {
+        let mut state = self.load_state()?;
+        let domain = state.find_site_mut(id_or_domain)?.domain.clone();
+        let (cert_path, key_path) = generate_mkcert_cert(&self.paths, &domain)?;
+        let site = state.find_site_mut(id_or_domain)?;
+        site.cert_path = Some(cert_path);
+        site.key_path = Some(key_path);
+        site.tls = true;
+        let updated = site.clone();
+        state.save(&self.paths)?;
+        Ok(updated)
+    }
+
+    pub fn sync_proxy_configs(&self) -> Result<ProxySyncResult> {
+        let state = self.load_state()?;
+        sync_proxy_configs(&self.paths, &state.sites)
+    }
+
+    pub fn enabled_site_domains(&self) -> Result<Vec<String>> {
+        let state = self.load_state()?;
+        Ok(state
+            .sites
+            .into_iter()
+            .filter(|s| s.enabled)
+            .map(|s| s.domain)
+            .collect())
+    }
+
+    pub fn preview_hosts(&self) -> Result<String> {
+        let domains = self.enabled_site_domains()?;
+        preview_system_hosts(&domains)
+    }
+
+    pub fn sync_hosts(&self) -> Result<std::path::PathBuf> {
+        let domains = self.enabled_site_domains()?;
+        sync_system_hosts(&domains)
     }
 }

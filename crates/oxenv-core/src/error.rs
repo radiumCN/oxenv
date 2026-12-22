@@ -59,6 +59,20 @@ pub enum OxEnvError {
     #[error("project not found: {0}")]
     ProjectNotFound(String),
 
+    #[error("site not found: {0}")]
+    SiteNotFound(String),
+
+    #[error("invalid domain name: {0}")]
+    InvalidDomain(String),
+
+    #[error("invalid upstream URL: {0}")]
+    InvalidUpstream(String),
+
+    #[error(
+        "permission denied accessing {path}; run with elevated privileges or use `oxenv hosts preview`"
+    )]
+    PermissionDenied { path: String },
+
     #[error("project config '{0}' not found in current or parent directories")]
     ProjectConfigNotFound(String),
 

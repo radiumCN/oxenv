@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use oxenv_core::{
     AvailableRelease, DetectedService, HostSummary, InstalledVersion, OxEnvEngine, PortStatus,
-    ProjectRecord, ResolvedEnv,
+    ProjectRecord, ProxyEngine, ProxySyncResult, ResolvedEnv, SiteRecord,
 };
 use tauri::{AppHandle, Emitter};
 
@@ -136,6 +136,57 @@ fn get_service_logs(service_id: String, lines: usize) -> Result<Vec<String>, Str
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn list_sites() -> Result<Vec<SiteRecord>, String> {
+    open_engine()?.list_sites().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn add_site(
+    domain: String,
+    upstream: String,
+    engine: String,
+    tls: bool,
+) -> Result<SiteRecord, String> {
+    let proxy_engine = ProxyEngine::parse(&engine).map_err(|e| e.to_string())?;
+    open_engine()?
+        .add_site(domain, upstream, proxy_engine, tls)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn remove_site(id_or_domain: String) -> Result<SiteRecord, String> {
+    open_engine()?
+        .remove_site(&id_or_domain)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn toggle_site(id_or_domain: String, enabled: bool) -> Result<SiteRecord, String> {
+    open_engine()?
+        .toggle_site(&id_or_domain, enabled)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn issue_site_cert(id_or_domain: String) -> Result<SiteRecord, String> {
+    open_engine()?
+        .issue_site_cert(&id_or_domain)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn sync_proxy_configs() -> Result<ProxySyncResult, String> {
+    open_engine()?
+        .sync_proxy_configs()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn preview_hosts() -> Result<String, String> {
+    open_engine()?.preview_hosts().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -155,6 +206,13 @@ pub fn run() {
             stop_service,
             restart_service,
             get_service_logs,
+            list_sites,
+            add_site,
+            remove_site,
+            toggle_site,
+            issue_site_cert,
+            sync_proxy_configs,
+            preview_hosts,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OxEnv desktop application");

@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Remote release manifest fetchers (Node.js official index + `SHASUMS256.txt`, Go official JSON API, and custom `OXENV_MANIFEST_URL`) with local TTL caching.
 - Streaming HTTPS downloader with mandatory SHA-256 verification, single-root flattening, atomic install/uninstall, and cache cleanup (`oxenv available`, `oxenv install`, `oxenv uninstall`, `oxenv cache clean`).
 - Desktop UI `Versions` tab upgraded with remote release browser, `Install` / `Uninstall` actions, and live `oxenv://install-progress` bar.
+- Local reverse proxy & site registry (`oxenv-core::proxy`): domain/upstream injection validation, `Caddyfile` and Nginx `oxenv.conf` generators, and `mkcert` certificate issuance.
+- Scoped managed `hosts` block manager (`oxenv-core::hosts`) with `# BEGIN OXENV MANAGED` / `# END OXENV MANAGED` markers, idempotent merging, CRLF/LF preservation, and least-privilege `PermissionDenied` handling.
+- CLI `oxenv site {list,add,remove,enable,disable,cert,sync}` and `oxenv hosts {preview,sync}` commands.
+- Desktop UI `Sites` tab with add/enable/remove site controls, `mkcert` certificate button, and live `Caddyfile` + managed `hosts` preview.
 - Desktop UI `Versions` tab, active workspace banner, managed/external badges, and port PID column.
 
 ## [0.1.0] - 2026-12-22

@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use crate::config::OxEnvPaths;
 use crate::error::{OxEnvError, Result};
+use crate::proxy::{ProxyEngine, SiteRecord, normalize_domain, validate_upstream};
 
 /// A user-registered project workspace tracked by OxEnv.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,6 +43,9 @@ pub struct OxEnvState {
     /// Globally activated versions under `OXENV_HOME/apps/<service>/<version>`.
     #[serde(default)]
     pub default_versions: BTreeMap<String, String>,
+    /// Managed local reverse proxy / virtual host sites.
+    #[serde(default)]
+    pub sites: Vec<SiteRecord>,
 }
 
 impl OxEnvState {
@@ -103,6 +107,44 @@ impl OxEnvState {
     pub fn set_default_version(&mut self, service_id: &str, version: &str) {
         self.default_versions
             .insert(service_id.to_string(), version.to_string());
+    }
+
+    pub fn upsert_site(
+        &mut self,
+        domain: String,
+        upstream: String,
+        engine: ProxyEngine,
+        tls: bool,
+    ) -> Result<SiteRecord> {
+        let domain = normalize_domain(&domain)?;
+        let upstream = validate_upstream(&upstream)?;
+        if let Some(existing) = self.sites.iter_mut().find(|s| s.domain == domain) {
+            existing.upstream = upstream;
+            existing.engine = engine;
+            existing.tls = tls;
+            return Ok(existing.clone());
+        }
+        let record = SiteRecord::new(domain, upstream, engine, tls)?;
+        self.sites.push(record.clone());
+        Ok(record)
+    }
+
+    pub fn remove_site(&mut self, id_or_domain: &str) -> Result<SiteRecord> {
+        let needle = id_or_domain.trim().to_ascii_lowercase();
+        let pos = self
+            .sites
+            .iter()
+            .position(|s| s.id == id_or_domain || s.domain == needle)
+            .ok_or_else(|| OxEnvError::SiteNotFound(id_or_domain.to_string()))?;
+        Ok(self.sites.remove(pos))
+    }
+
+    pub fn find_site_mut(&mut self, id_or_domain: &str) -> Result<&mut SiteRecord> {
+        let needle = id_or_domain.trim().to_ascii_lowercase();
+        self.sites
+            .iter_mut()
+            .find(|s| s.id == id_or_domain || s.domain == needle)
+            .ok_or_else(|| OxEnvError::SiteNotFound(id_or_domain.to_string()))
     }
 
     pub fn managed_pids(&self) -> HashMap<String, u32> {

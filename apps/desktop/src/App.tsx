@@ -4,12 +4,14 @@ import {
   Box,
   FolderKanban,
   Gauge,
+  Globe,
   Layers,
   Network,
   Play,
   RefreshCw,
   RotateCw,
   ScrollText,
+  ShieldCheck,
   Square,
   Terminal,
 } from "lucide-react";
@@ -23,12 +25,22 @@ import type {
   PortStatus,
   ProcessOrigin,
   ProjectRecord,
+  ProxyEngine,
+  ProxySyncResult,
   ResolvedEnv,
   ServiceCategory,
   ServiceStatus,
+  SiteRecord,
 } from "./types";
 
-type Tab = "overview" | "services" | "versions" | "projects" | "ports" | "logs";
+type Tab =
+  | "overview"
+  | "services"
+  | "versions"
+  | "sites"
+  | "projects"
+  | "ports"
+  | "logs";
 
 const CATEGORY_LABELS: Record<ServiceCategory | "all", string> = {
   all: "All",
@@ -95,6 +107,13 @@ export default function App() {
   const [installProgress, setInstallProgress] = useState<InstallProgress | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
+  const [sites, setSites] = useState<SiteRecord[]>([]);
+  const [siteDomain, setSiteDomain] = useState<string>("");
+  const [siteUpstream, setSiteUpstream] = useState<string>("http://127.0.0.1:3000");
+  const [siteEngine, setSiteEngine] = useState<ProxyEngine>("caddy");
+  const [siteTls, setSiteTls] = useState<boolean>(true);
+  const [syncResult, setSyncResult] = useState<ProxySyncResult | null>(null);
+  const [hostsPreview, setHostsPreview] = useState<string>("");
   const [currentEnv, setCurrentEnv] = useState<ResolvedEnv | null>(null);
   const [selectedLogSvc, setSelectedLogSvc] = useState<string>("caddy");
   const [logs, setLogs] = useState<string[]>([]);
@@ -107,13 +126,14 @@ export default function App() {
     setLoading(true);
     setError(null);
     try {
-      const [sum, svcs, vers, prts, projs, env] = await Promise.all([
+      const [sum, svcs, vers, prts, projs, env, stList] = await Promise.all([
         api.getHostSummary(),
         api.listServices(),
         api.listVersions(),
         api.listPorts(),
         api.listProjects(),
         api.resolveCurrentEnv(),
+        api.listSites(),
       ]);
       setSummary(sum);
       setServices(svcs);
@@ -121,6 +141,7 @@ export default function App() {
       setPorts(prts);
       setProjects(projs);
       setCurrentEnv(env);
+      setSites(stList);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -258,10 +279,68 @@ export default function App() {
     }
   };
 
+  const handleAddSite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!siteDomain.trim() || !siteUpstream.trim()) return;
+    setError(null);
+    try {
+      await api.addSite(siteDomain.trim(), siteUpstream.trim(), siteEngine, siteTls);
+      setSiteDomain("");
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleToggleSite = async (site: SiteRecord) => {
+    setError(null);
+    try {
+      await api.toggleSite(site.id, !site.enabled);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleRemoveSite = async (site: SiteRecord) => {
+    setError(null);
+    try {
+      await api.removeSite(site.id);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleIssueCert = async (site: SiteRecord) => {
+    setError(null);
+    try {
+      await api.issueSiteCert(site.id);
+      await refreshAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleSyncProxy = async () => {
+    setError(null);
+    try {
+      const [res, hosts] = await Promise.all([
+        api.syncProxyConfigs(),
+        api.previewHosts(),
+      ]);
+      setSyncResult(res);
+      setHostsPreview(hosts);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const navItems: { id: Tab; label: string; icon: typeof Gauge }[] = [
     { id: "overview", label: "Overview", icon: Gauge },
     { id: "services", label: "Services", icon: Box },
     { id: "versions", label: "Versions", icon: Layers },
+    { id: "sites", label: "Sites", icon: Globe },
     { id: "projects", label: "Projects", icon: FolderKanban },
     { id: "ports", label: "Ports", icon: Network },
     { id: "logs", label: "Logs", icon: ScrollText },
@@ -714,6 +793,138 @@ export default function App() {
                   </tbody>
                 </table>
               </section>
+            </div>
+          )}
+
+          {tab === "sites" && (
+            <div className="space-y-6">
+              <form
+                onSubmit={handleAddSite}
+                className="flex flex-col gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:flex-row sm:items-center"
+              >
+                <input
+                  value={siteDomain}
+                  onChange={(e) => setSiteDomain(e.target.value)}
+                  placeholder="api.test"
+                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                />
+                <input
+                  value={siteUpstream}
+                  onChange={(e) => setSiteUpstream(e.target.value)}
+                  placeholder="http://127.0.0.1:3000"
+                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 outline-none focus:border-orange-500/50"
+                />
+                <select
+                  value={siteEngine}
+                  onChange={(e) => setSiteEngine(e.target.value as ProxyEngine)}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 outline-none"
+                >
+                  <option value="caddy">Caddy</option>
+                  <option value="nginx">Nginx</option>
+                </select>
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={siteTls}
+                    onChange={(e) => setSiteTls(e.target.checked)}
+                    className="accent-orange-500"
+                  />
+                  TLS
+                </label>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-medium text-zinc-950 hover:bg-orange-400"
+                >
+                  Add Site
+                </button>
+              </form>
+
+              <section className="overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-900/40">
+                <div className="flex items-center justify-between border-b border-zinc-800/80 px-4 py-3">
+                  <span className="text-sm font-medium">Local Sites</span>
+                  <button
+                    onClick={() => void handleSyncProxy()}
+                    className="rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1 text-xs font-medium text-zinc-100 hover:bg-zinc-700"
+                  >
+                    Sync Proxy & Preview Hosts
+                  </button>
+                </div>
+                {sites.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500">
+                    No local sites configured yet. Add a `.test` domain above.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-zinc-800/60">
+                    {sites.map((site) => (
+                      <div
+                        key={site.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-sm font-medium text-zinc-100">
+                              {site.tls ? "https://" : "http://"}
+                              {site.domain}
+                            </span>
+                            <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase text-zinc-300">
+                              {site.engine}
+                            </span>
+                            {site.cert_path && (
+                              <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                                <ShieldCheck className="h-3 w-3" /> mkcert
+                              </span>
+                            )}
+                          </div>
+                          <div className="font-mono text-xs text-zinc-500">
+                            -&gt; {site.upstream}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => void handleIssueCert(site)}
+                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                          >
+                            Issue Cert
+                          </button>
+                          <button
+                            onClick={() => void handleToggleSite(site)}
+                            className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700"
+                          >
+                            {site.enabled ? "Disable" : "Enable"}
+                          </button>
+                          <button
+                            onClick={() => void handleRemoveSite(site)}
+                            className="rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:border-red-500/40 hover:text-red-300"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              {syncResult && (
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
+                    <div className="mb-2 text-xs font-medium text-zinc-300">
+                      Caddyfile ({syncResult.caddy_site_count} sites)
+                    </div>
+                    <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
+                      {syncResult.caddyfile_preview}
+                    </pre>
+                  </div>
+                  <div className="rounded-xl border border-zinc-800/80 bg-zinc-950 p-4">
+                    <div className="mb-2 text-xs font-medium text-zinc-300">
+                      Managed Hosts Preview
+                    </div>
+                    <pre className="overflow-x-auto font-mono text-[11px] text-zinc-400">
+                      {hostsPreview}
+                    </pre>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
