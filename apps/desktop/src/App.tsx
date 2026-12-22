@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Activity,
   Box,
+  Copy,
   FolderKanban,
   Gauge,
   Globe,
   Layers,
+  Minus,
   Network,
   Play,
   RefreshCw,
@@ -149,8 +152,78 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
 
   const t = MESSAGES[locale];
+
+  // Disable browser F-keys (F1-F12), reload/devtools shortcuts, and non-editable context menu.
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (/^F([1-9]|1[0-2])$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (api.isDesktop() && (e.ctrlKey || e.metaKey)) {
+        const lower = e.key.toLowerCase();
+        if (
+          lower === "r" ||
+          lower === "p" ||
+          lower === "f" ||
+          (e.shiftKey && (lower === "i" || lower === "j" || lower === "r"))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }
+    };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (!api.isDesktop()) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.closest("pre"))
+      ) {
+        return;
+      }
+      e.preventDefault();
+    };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+    window.addEventListener("contextmenu", handleContextMenu);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown, true);
+      window.removeEventListener("contextmenu", handleContextMenu);
+    };
+  }, []);
+
+  // Track maximized state for custom titlebar icon in desktop mode.
+  useEffect(() => {
+    if (!api.isDesktop()) return;
+    const win = getCurrentWindow();
+    let unlisten: (() => void) | undefined;
+    win
+      .isMaximized()
+      .then(setIsMaximized)
+      .catch(() => {});
+    win
+      .onResized(() => {
+        win
+          .isMaximized()
+          .then(setIsMaximized)
+          .catch(() => {});
+      })
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem("oxenv.locale", locale);
@@ -650,7 +723,55 @@ export default function App() {
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+      {api.isDesktop() && (
+        <div
+          data-tauri-drag-region
+          onDoubleClick={() => {
+            void getCurrentWindow().toggleMaximize();
+          }}
+          className="flex h-9 shrink-0 select-none items-center justify-between border-b border-zinc-800/80 bg-zinc-950 pl-3"
+        >
+          <div
+            data-tauri-drag-region
+            className="flex items-center gap-2 text-xs font-medium text-zinc-300"
+          >
+            <div className="flex h-5 w-5 items-center justify-center rounded bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
+              <Terminal className="h-3 w-3" />
+            </div>
+            <span data-tauri-drag-region>OxEnv</span>
+          </div>
+          <div className="flex h-full items-center">
+            <button
+              onClick={() => void getCurrentWindow().minimize()}
+              aria-label="Minimize"
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              onClick={() => void getCurrentWindow().toggleMaximize()}
+              aria-label="Maximize"
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-100"
+            >
+              {isMaximized ? (
+                <Copy className="h-3 w-3" />
+              ) : (
+                <Square className="h-3 w-3" />
+              )}
+            </button>
+            <button
+              onClick={() => void getCurrentWindow().close()}
+              aria-label="Close"
+              className="flex h-full w-11 items-center justify-center text-zinc-400 transition-colors hover:bg-red-600 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 overflow-hidden">
       <aside className="flex w-56 shrink-0 flex-col border-r border-zinc-800/80 bg-zinc-950/90 px-3 py-4">
         <div className="mb-6 flex items-center gap-2.5 px-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/15 text-orange-400 ring-1 ring-orange-500/30">
@@ -1815,6 +1936,7 @@ export default function App() {
           )}
         </div>
       </main>
+      </div>
     </div>
   );
 }
