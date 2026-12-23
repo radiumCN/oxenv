@@ -126,6 +126,7 @@ export const MESSAGES = {
       install: "Install",
       channelLts: "LTS",
       channelStable: "Stable",
+      channelPrerelease: "Prerelease",
       phaseLabels: {
         downloading: "Downloading",
         verifying: "Verifying SHA-256",
@@ -470,6 +471,7 @@ export const MESSAGES = {
       install: "安装",
       channelLts: "LTS",
       channelStable: "稳定版",
+      channelPrerelease: "预发布",
       phaseLabels: {
         downloading: "下载中",
         verifying: "校验 SHA-256",

@@ -5,7 +5,7 @@ import {
   Layers,
   PackageCheck,
 } from "lucide-react";
-import { OriginBadge, StatusBadge } from "../components/Badges";
+import { Badge, OriginBadge, StatusBadge } from "../components/Badges";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
 import type { DetectedService, HostSummary, ResolvedEnv } from "../types";
@@ -113,27 +113,21 @@ export function OverviewTab({
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {currentEnv.resolved_runtimes.map((r) => (
-              <span
-                key={r.service_id}
-                className="rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 font-mono text-xs text-zinc-200"
-              >
-                {r.service_id} {r.resolved_version}{" "}
-                <span className="text-zinc-500">
-                  (
+              <Badge key={r.service_id} tone="neutral" mono>
+                {r.service_id} {r.resolved_version}
+                <span className="font-sans opacity-65">
+                  ·{" "}
                   {r.source === "project"
                     ? t.overview.sourceProject
                     : t.overview.sourceDefault}
-                  )
                 </span>
-              </span>
+              </Badge>
             ))}
             {Object.entries(currentEnv.missing_runtimes).map(([id, ver]) => (
-              <span
-                key={id}
-                className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 font-mono text-xs text-amber-300"
-              >
-                {id} {ver} ({t.overview.missingTag})
-              </span>
+              <Badge key={id} tone="warning" mono>
+                {id} {ver}
+                <span className="font-sans">· {t.overview.missingTag}</span>
+              </Badge>
             ))}
           </div>
         </section>

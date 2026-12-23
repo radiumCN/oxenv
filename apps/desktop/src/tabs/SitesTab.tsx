@@ -1,4 +1,5 @@
 import { Copy, ExternalLink, Globe, ShieldCheck } from "lucide-react";
+import { Badge } from "../components/Badges";
 import { Select } from "../components/Select";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
@@ -176,13 +177,13 @@ export function SitesTab({
                       {site.tls ? "https://" : "http://"}
                       {site.domain}
                     </span>
-                    <span className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase text-zinc-300">
+                    <Badge tone="neutral" size="xs" className="uppercase">
                       {site.engine}
-                    </span>
+                    </Badge>
                     {site.cert_path && (
-                      <span className="inline-flex items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                      <Badge tone="success" size="xs">
                         <ShieldCheck className="h-3 w-3" /> mkcert
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <div className="font-mono text-xs text-zinc-500">

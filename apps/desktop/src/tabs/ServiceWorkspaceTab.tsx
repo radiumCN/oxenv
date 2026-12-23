@@ -9,7 +9,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
-import { OriginBadge, StatusBadge } from "../components/Badges";
+import { Badge, OriginBadge, StatusBadge } from "../components/Badges";
 import { ConfigEditor } from "../components/ConfigEditor";
 import { DatabaseManagerPanel } from "../components/DatabaseManagerPanel";
 import { InstallProgressBanner } from "../components/InstallProgressBanner";
@@ -21,6 +21,7 @@ import {
   extractSemver,
   isNewerVersion,
   isPathInside,
+  isPrereleaseVersion,
   isSameVersion,
 } from "../lib/version";
 import type {
@@ -155,12 +156,14 @@ export function ServiceWorkspaceTab({
     !service.default_version &&
     serviceVersions.length === 0 &&
     Boolean(externalSemver);
+  const currentIsPrerelease = isPrereleaseVersion(currentActiveVer);
   const upgradeCandidate =
     currentActiveVer && releases.length > 0
       ? releases.find(
           (r) =>
             !r.installed &&
             !isSameVersion(r.version, externalSemver) &&
+            (currentIsPrerelease || !isPrereleaseVersion(r.version)) &&
             isNewerVersion(r.version, currentActiveVer)
         ) ?? null
       : null;
@@ -346,9 +349,9 @@ export function ServiceWorkspaceTab({
                   {service.name}
                 </span>
                 {service.version && (
-                  <span className="truncate rounded-md bg-zinc-950/70 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 ring-1 ring-white/[0.06]">
+                  <Badge tone="neutral" size="xs" mono className="max-w-[260px] truncate">
                     {service.version}
-                  </span>
+                  </Badge>
                 )}
                 <OriginBadge origin={service.origin} locale={locale} />
                 <StatusBadge status={service.status} locale={locale} />
@@ -625,12 +628,12 @@ export function ServiceWorkspaceTab({
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-orange-200">
                     <span>{tw.upgradeAvailable(upgradeCandidate.version)}</span>
-                    <span className="rounded border border-[var(--ox-surface-border)] bg-zinc-950/60 px-1.5 py-0.5 font-mono text-[11px] font-normal text-zinc-300">
+                    <Badge tone="neutral" mono>
                       {tw.upgradeCurrent(
                         currentActiveVer,
                         isExternalUpgradeOnly
                       )}
-                    </span>
+                    </Badge>
                   </div>
                   {isExternalUpgradeOnly ? (
                     <div className="mt-1 text-xs text-zinc-400">
@@ -710,9 +713,9 @@ export function ServiceWorkspaceTab({
                           <td className="whitespace-nowrap px-4 py-3 text-right">
                             <div className="inline-flex items-center gap-2 whitespace-nowrap">
                               {v.is_default ? (
-                                <span className="shrink-0 whitespace-nowrap rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] leading-none text-orange-300">
+                                <Badge tone="accent">
                                   {t.versions.defaultBadge}
-                                </span>
+                                </Badge>
                               ) : (
                                 <button
                                   onClick={() => onUseVersion(v)}
@@ -724,9 +727,9 @@ export function ServiceWorkspaceTab({
                               {(userEnv?.managed_paths ?? []).includes(
                                 v.bin_dir
                               ) ? (
-                                <span className="shrink-0 whitespace-nowrap rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] leading-none text-emerald-300">
+                                <Badge tone="success">
                                   {t.versions.inPathBadge}
-                                </span>
+                                </Badge>
                               ) : (
                                 <button
                                   onClick={() => onAddUserPath(v.bin_dir)}
@@ -776,9 +779,7 @@ export function ServiceWorkspaceTab({
                               {externalDisplayVer}
                             </span>
                             <OriginBadge origin="external" locale={locale} />
-                            <span className="oxenv-badge-installed shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
-                              {t.versions.currentBadge}
-                            </span>
+                            <Badge tone="soft">{t.versions.currentBadge}</Badge>
                           </div>
                         </td>
                         <td
@@ -848,9 +849,7 @@ export function ServiceWorkspaceTab({
                 <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="shrink-0 whitespace-nowrap rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                        {tw.brewFallbackTitle}
-                      </span>
+                      <Badge tone="warning">{tw.brewFallbackTitle}</Badge>
                       <span className="font-mono text-zinc-300">
                         {tw.brewFormulaLabel(brewStatus.formula)}
                       </span>
@@ -886,9 +885,7 @@ export function ServiceWorkspaceTab({
                         {tw.brewUpgradeBtn(brewStatus.latest_version)}
                       </button>
                     ) : (
-                      <span className="shrink-0 whitespace-nowrap text-[11px] text-emerald-400">
-                        {tw.brewUpToDate}
-                      </span>
+                      <Badge tone="success">{tw.brewUpToDate}</Badge>
                     )
                   ) : (
                     <button
@@ -925,31 +922,42 @@ export function ServiceWorkspaceTab({
                       !rel.installed &&
                       Boolean(externalSemver) &&
                       isSameVersion(rel.version, externalSemver);
+                    const isPre = isPrereleaseVersion(rel.version);
                     return (
                       <tr key={`${rel.service_id}-${rel.version}`}>
                         <td className="px-4 py-3 font-mono text-zinc-200">
                           <div className="inline-flex items-center gap-2">
                             <span>{rel.version}</span>
                             {matchesExternal && (
-                              <span className="oxenv-badge-installed shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                              <Badge tone="soft">
                                 {t.versions.currentExternalBadge}
-                              </span>
+                              </Badge>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3 text-zinc-400">
-                          {rel.lts
-                            ? t.versions.channelLts
-                            : t.versions.channelStable}
+                          {rel.lts ? (
+                            <Badge tone="success">
+                              {t.versions.channelLts}
+                            </Badge>
+                          ) : isPre ? (
+                            <Badge tone="warning">
+                              {t.versions.channelPrerelease}
+                            </Badge>
+                          ) : (
+                            <Badge tone="neutral">
+                              {t.versions.channelStable}
+                            </Badge>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-zinc-500">
                           {rel.released_at ?? "-"}
                         </td>
                         <td className="px-4 py-3 text-right">
                           {rel.installed ? (
-                            <span className="text-[11px] text-emerald-400">
+                            <Badge tone="success" dot>
                               {t.versions.installedBadge}
-                            </span>
+                            </Badge>
                           ) : matchesExternal ? (
                             <button
                               onClick={() => onInstallRelease(rel)}

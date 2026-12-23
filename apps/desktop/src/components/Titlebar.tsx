@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Copy, Minus, Play, RefreshCw, Square, X } from "lucide-react";
+import { Badge } from "./Badges";
 import { MESSAGES, type Locale } from "../i18n";
 
 export function Titlebar({
@@ -55,9 +56,9 @@ export function Titlebar({
         <span className="font-semibold tracking-tight text-zinc-100">
           OxEnv
         </span>
-        <span className="rounded-md bg-zinc-900/90 px-1.5 py-0.5 font-mono text-[10px] text-zinc-500 ring-1 ring-zinc-800/80">
+        <Badge tone="neutral" size="xs" mono>
           v{appVersion}
-        </span>
+        </Badge>
       </div>
 
       <div className="flex h-full items-center">

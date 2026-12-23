@@ -216,6 +216,16 @@ html.ox-light .oxenv-svc-boxed {
   border-color: rgb(255 255 255 / 0.08);
   color: #737373;
 }
+.oxenv-badge-accent {
+  background-color: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.22);
+  color: #f5f5f5;
+}
+.oxenv-badge-warning {
+  background-color: rgb(217 119 6 / 0.12);
+  border-color: rgb(217 119 6 / 0.28);
+  color: #f6c473;
+}
 
 html.ox-light .oxenv-badge-running {
   background-color: rgb(43 138 96 / 0.09);
@@ -236,6 +246,16 @@ html.ox-light .oxenv-badge-missing {
   background-color: transparent;
   border-color: #e5e5e5;
   color: #8a8a8a;
+}
+html.ox-light .oxenv-badge-accent {
+  background-color: #171717;
+  border-color: #171717;
+  color: #ffffff;
+}
+html.ox-light .oxenv-badge-warning {
+  background-color: rgb(217 119 6 / 0.08);
+  border-color: rgb(217 119 6 / 0.24);
+  color: #9a5b13;
 }
 
 body {

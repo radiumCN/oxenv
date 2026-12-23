@@ -1,9 +1,14 @@
 import { RefreshCw } from "lucide-react";
-import { OriginBadge } from "../components/Badges";
+import { Badge, OriginBadge } from "../components/Badges";
 import { InstallProgressBanner } from "../components/InstallProgressBanner";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { MESSAGES, type Locale } from "../i18n";
-import { extractSemver, isPathInside, isSameVersion } from "../lib/version";
+import {
+  extractSemver,
+  isPathInside,
+  isPrereleaseVersion,
+  isSameVersion,
+} from "../lib/version";
 import type {
   AvailableRelease,
   DetectedService,
@@ -136,9 +141,7 @@ export function VersionsTab({
                   <td className="whitespace-nowrap px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-2 whitespace-nowrap">
                       {v.is_default ? (
-                        <span className="shrink-0 whitespace-nowrap rounded border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[11px] font-medium leading-none text-orange-300">
-                          {t.versions.defaultBadge}
-                        </span>
+                        <Badge tone="accent">{t.versions.defaultBadge}</Badge>
                       ) : (
                         <button
                           onClick={() => onUseVersion(v)}
@@ -148,9 +151,7 @@ export function VersionsTab({
                         </button>
                       )}
                       {(userEnv?.managed_paths ?? []).includes(v.bin_dir) ? (
-                        <span className="shrink-0 whitespace-nowrap rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium leading-none text-emerald-300">
-                          {t.versions.inPathBadge}
-                        </span>
+                        <Badge tone="success">{t.versions.inPathBadge}</Badge>
                       ) : (
                         <button
                           onClick={() => onAddUserPath(v.bin_dir)}
@@ -339,31 +340,40 @@ export function VersionsTab({
                     !rel.installed &&
                     Boolean(selectedExternalSemver) &&
                     isSameVersion(rel.version, selectedExternalSemver);
+                  const isPre = isPrereleaseVersion(rel.version);
                   return (
                     <tr key={`${rel.service_id}-${rel.version}`}>
                       <td className="px-4 py-3 font-mono text-zinc-200">
                         <div className="inline-flex items-center gap-2">
                           <span>{rel.version}</span>
                           {matchesExternal && (
-                            <span className="oxenv-badge-installed rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium leading-none">
+                            <Badge tone="soft">
                               {t.versions.currentExternalBadge}
-                            </span>
+                            </Badge>
                           )}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-zinc-400">
-                        {rel.lts
-                          ? t.versions.channelLts
-                          : t.versions.channelStable}
+                        {rel.lts ? (
+                          <Badge tone="success">{t.versions.channelLts}</Badge>
+                        ) : isPre ? (
+                          <Badge tone="warning">
+                            {t.versions.channelPrerelease}
+                          </Badge>
+                        ) : (
+                          <Badge tone="neutral">
+                            {t.versions.channelStable}
+                          </Badge>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-zinc-500">
                         {rel.released_at ?? "-"}
                       </td>
                       <td className="px-4 py-3 text-right">
                         {rel.installed ? (
-                          <span className="text-[11px] text-emerald-400">
+                          <Badge tone="success" dot>
                             {t.versions.installedBadge}
-                          </span>
+                          </Badge>
                         ) : (
                           <button
                             onClick={() => onInstallRelease(rel)}

@@ -38,6 +38,13 @@ export function isNewerVersion(candidate: string, current: string): boolean {
   return compareSemver(candidate, current) > 0;
 }
 
+export function isPrereleaseVersion(ver: string | null | undefined): boolean {
+  if (!ver) return false;
+  return /[-_](?:alpha|beta|rc|pre|preview|nightly|canary|dev)(?:[.\-\d]|$)/i.test(
+    ver.trim()
+  );
+}
+
 export function isSameVersion(
   a: string | null | undefined,
   b: string | null | undefined

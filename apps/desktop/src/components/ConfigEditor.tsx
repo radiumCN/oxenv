@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Badge } from "./Badges";
 import { FolderOpen, RotateCcw, RotateCw, Save } from "lucide-react";
 import { MESSAGES, type Locale } from "../i18n";
 import { api } from "../lib/api";
@@ -101,11 +102,7 @@ export function ConfigEditor({
         >
           {path ?? "..."}
         </span>
-        {dirty && (
-          <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-300">
-            {t.configUnsaved}
-          </span>
-        )}
+        {dirty && <Badge tone="warning">{t.configUnsaved}</Badge>}
       </div>
 
       <div className="flex h-[420px] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 font-mono text-xs">

@@ -10,6 +10,7 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
+import { Badge } from "./Badges";
 import { Select } from "./Select";
 import { api } from "../lib/api";
 import type {
@@ -325,10 +326,9 @@ export function RedisBrowserPanel({
           </div>
           {info && (
             <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
-              <span className="oxenv-badge-running inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-sans font-medium">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--ox-running)]" />
+              <Badge tone="success" mono dot>
                 {info.version ? `v${info.version}` : "OK"}
-              </span>
+              </Badge>
               {info.used_memory_human && <span>{info.used_memory_human}</span>}
               <span>· {info.db_size} keys</span>
             </div>
@@ -508,9 +508,9 @@ export function RedisBrowserPanel({
                     >
                       <span className="truncate font-mono">{k.key}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
-                        <span className="rounded border border-[var(--ox-surface-border)] px-1 py-0.5 font-mono text-[9px] uppercase text-zinc-500">
+                        <Badge tone="neutral" size="xs" mono className="uppercase">
                           {k.key_type}
-                        </span>
+                        </Badge>
                         {k.ttl > 0 && (
                           <span className="font-mono text-[10px] text-zinc-500">
                             {k.ttl}s

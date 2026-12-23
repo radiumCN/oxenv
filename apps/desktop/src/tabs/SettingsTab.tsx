@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Download, ExternalLink, FolderOpen, Monitor, Moon, Sun } from "lucide-react";
+import { Badge } from "../components/Badges";
 import { ServiceIcon } from "../components/ServiceIcon";
 import { Switch } from "../components/Switch";
 import type { ThemeMode } from "../lib/theme";
@@ -504,9 +505,9 @@ export function SettingsTab({
                 <div>
                   <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
                     <span>{t.settings.updateTitle}</span>
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+                    <Badge tone="neutral" size="xs" mono>
                       v{appVersion}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="mt-0.5 text-xs text-zinc-500">
                     {updateInfo
@@ -640,9 +641,9 @@ export function SettingsTab({
                     <span className="text-base font-semibold tracking-tight text-zinc-100">
                       OxEnv
                     </span>
-                    <span className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-[10px] text-zinc-300">
+                    <Badge tone="neutral" size="xs" mono>
                       v{appVersion}
-                    </span>
+                    </Badge>
                   </div>
                   <p className="mt-1 text-xs text-zinc-400">
                     {t.settings.aboutTagline}
