@@ -201,8 +201,7 @@ pub fn extract_tar_gz_safe(archive_path: &Path, dest_dir: &Path) -> Result<()> {
                         ))
                     })?
                     .into_owned();
-                if raw_target.as_os_str().is_empty()
-                    || raw_target.to_string_lossy().contains('\0')
+                if raw_target.as_os_str().is_empty() || raw_target.to_string_lossy().contains('\0')
                 {
                     return Err(OxEnvError::UnsafeArchivePath(format!(
                         "invalid symlink target for {}",

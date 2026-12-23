@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-23
+
+### Fixed
+- **Prevent tray context menu flicker on left click**: set `.show_menu_on_left_click(false)` on `TrayIconBuilder` so left-clicking the system tray icon directly restores and focuses the main window without briefly flashing the right-click menu.
+
 ## [0.1.9] - 2026-12-22
 
 ### Fixed
