@@ -57,6 +57,7 @@ export function ServiceWorkspaceTab({
   onToggleService,
   onRestartService,
   onOpenConfigDir,
+  pgNeedsInit,
   onInitPostgres,
   onUninstallService,
   onOpenSystemApps,
@@ -88,7 +89,8 @@ export function ServiceWorkspaceTab({
   onToggleService: (svc: DetectedService) => void;
   onRestartService: (svc: DetectedService) => void;
   onOpenConfigDir: (svcId: string) => void;
-  onInitPostgres: () => void;
+  pgNeedsInit?: boolean;
+  onInitPostgres: (autoStart?: boolean) => void;
   onUninstallService: (svc: DetectedService) => void;
   onOpenSystemApps: () => void;
   onRevealPath: (path: string) => void;
@@ -542,7 +544,7 @@ export function ServiceWorkspaceTab({
                     )}
                     {service.id === "postgres" && service.installed && (
                       <button
-                        onClick={onInitPostgres}
+                        onClick={() => onInitPostgres(false)}
                         disabled={isBusy("svc:postgres:initdb")}
                         className="rounded-lg border border-[var(--ox-input-border)] bg-[var(--ox-surface)] px-3 py-1.5 text-xs text-zinc-200 hover:bg-[var(--ox-hover)] disabled:opacity-60"
                       >
@@ -614,6 +616,36 @@ export function ServiceWorkspaceTab({
               </div>
             )}
           </section>
+
+          {service.id === "postgres" && pgNeedsInit && !service.managed_pid && (
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <div className="min-w-0 space-y-1">
+                <div className="text-sm font-medium text-amber-200">
+                  {t.services.pgInitRequiredTitle}
+                </div>
+                <div className="text-xs text-zinc-300">
+                  {t.services.pgInitRequiredDesc}
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSelectSubTab("data")}
+                  className="oxenv-btn-quiet"
+                >
+                  {t.services.pgInitSetPassword}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy("svc:postgres:initdb")}
+                  onClick={() => onInitPostgres(true)}
+                  className="rounded-lg bg-orange-500 px-3.5 py-1.5 text-xs font-medium text-zinc-950 hover:bg-orange-400 disabled:opacity-50"
+                >
+                  {t.services.pgInitAndStart}
+                </button>
+              </div>
+            </section>
+          )}
         </div>
       )}
 

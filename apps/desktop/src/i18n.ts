@@ -86,6 +86,13 @@ export const MESSAGES = {
       openConfig: "Config",
       initDb: "Init DB",
       initDbNotice: (dir: string) => `PostgreSQL initialized at ${dir}.`,
+      pgInitRequiredTitle: "PostgreSQL data directory is not initialized",
+      pgInitRequiredDesc:
+        "Initialize the local data directory before first start, or switch to the Databases tab to set a custom username and password first.",
+      pgInitRequiredToast:
+        "PostgreSQL is not initialized yet. Click \"Initialize & Start\" or open the Databases tab to set credentials.",
+      pgInitAndStart: "Initialize & Start",
+      pgInitSetPassword: "Set Password in Databases",
       startAll: "Enable All",
       stopAll: "Stop All Managed",
       startAllNotice: (started: number, skipped: number) =>
@@ -431,6 +438,13 @@ export const MESSAGES = {
       openConfig: "配置目录",
       initDb: "初始化库",
       initDbNotice: (dir: string) => `PostgreSQL 数据目录已初始化：${dir}`,
+      pgInitRequiredTitle: "PostgreSQL 数据目录尚未初始化",
+      pgInitRequiredDesc:
+        "首次启动前需先初始化本地数据目录，也可前往「数据库」子页自定义初始账号密码后再初始化。",
+      pgInitRequiredToast:
+        "PostgreSQL 尚未初始化，请点击「一键初始化并启动」或前往「数据库」子页设置账号密码。",
+      pgInitAndStart: "一键初始化并启动",
+      pgInitSetPassword: "前往数据库设置密码",
       startAll: "一键启用",
       stopAll: "停止全部托管",
       startAllNotice: (started: number, skipped: number) =>

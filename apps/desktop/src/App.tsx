@@ -107,6 +107,7 @@ export default function App() {
     string | null
   >(null);
   const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [pgNeedsInit, setPgNeedsInit] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [ports, setPorts] = useState<PortStatus[]>([]);
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -457,10 +458,23 @@ export default function App() {
           await api.stopService(svc.id);
         } else {
           await api.startService(svc.id);
+          if (svc.id === "postgres") setPgNeedsInit(false);
         }
         await refreshAll();
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        if (
+          svc.id === "postgres" &&
+          /PostgreSQL data directory.*not initialized/i.test(msg)
+        ) {
+          setPgNeedsInit(true);
+          setActiveServiceId("postgres");
+          setWorkspaceSubTab("service");
+          setTab("workspace");
+          setError(t.services.pgInitRequiredToast);
+        } else {
+          setError(msg);
+        }
       }
     });
   };
@@ -703,13 +717,18 @@ export default function App() {
     }
   };
 
-  const handleInitPostgres = async () => {
+  const handleInitPostgres = async (autoStart = false) => {
     if (isBusy("svc:postgres:initdb")) return;
     setError(null);
     setNotice(null);
     await runBusy("svc:postgres:initdb", async () => {
       try {
         const dir = await api.initPostgresDb();
+        setPgNeedsInit(false);
+        if (autoStart) {
+          await api.startService("postgres");
+          await refreshAll();
+        }
         setNotice(t.services.initDbNotice(dir));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -1368,7 +1387,8 @@ export default function App() {
                 onToggleService={(svc) => void handleToggleService(svc)}
                 onRestartService={(svc) => void handleRestartService(svc)}
                 onOpenConfigDir={(id) => void handleOpenConfigDir(id)}
-                onInitPostgres={() => void handleInitPostgres()}
+                pgNeedsInit={pgNeedsInit}
+                onInitPostgres={(autoStart) => void handleInitPostgres(autoStart)}
                 onUninstallService={(svc) => void handleUninstallService(svc)}
                 onOpenSystemApps={() => void handleOpenSystemApps()}
                 onRevealPath={(p) => void handleRevealPath(p)}
@@ -1410,7 +1430,7 @@ export default function App() {
                 onRestartService={(svc) => void handleRestartService(svc)}
                 onToggleService={(svc) => void handleToggleService(svc)}
                 onOpenConfigDir={(id) => void handleOpenConfigDir(id)}
-                onInitPostgres={() => void handleInitPostgres()}
+                onInitPostgres={() => void handleInitPostgres(false)}
                 onUninstallService={(svc) => void handleUninstallService(svc)}
                 onOpenSystemApps={() => void handleOpenSystemApps()}
                 onRevealPath={(p) => void handleRevealPath(p)}

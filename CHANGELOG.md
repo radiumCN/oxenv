@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-23
+
+### Fixed
+- **Scope install progress banner to the active service**: fixed `Service Workspace → Versions` rendering another service's active `InstallProgressBanner` (e.g. showing Rust extraction progress while viewing Node.js); buttons now show a tooltip explaining which service is currently installing.
+- **Keep install progress visible until UI state finishes refreshing**: deferred `InstallPhase::Done` in `install_version_with_options` until after user `PATH`/env updates complete, kept `InstallProgressBanner` visible (showing 100% emerald bar on `done`) until `refreshAll()` completes before displaying the success toast, and immediately reflected installed versions from local state in release lists.
+- **Filter prerelease versions from stable upgrade prompts**: added `isPrereleaseVersion` so stable installs (e.g. Node.js `26.15.1`) are no longer prompted to upgrade to `-alpha`/`-beta`/`-rc` builds, and labeled prerelease entries as `Prerelease` / `预发布`.
+- **Friendly PostgreSQL initialization guidance**: starting an uninitialized managed PostgreSQL instance now replaces the raw CLI `--cmd override` error with localized guidance and an inline **Initialize & Start** card (plus a shortcut to the **Databases** tab to set custom credentials first).
+
+### Changed
+- **Unified badge & tag system**: introduced a reusable `<Badge>` primitive (`Badges.tsx`) with theme-aware semantic tones (`success`, `soft`, `accent`, `neutral`, `warning`, `muted`) and migrated all tags across `StatusBadge`, `OriginBadge`, `ServiceWorkspaceTab`, `VersionsTab`, `OverviewTab`, `SitesTab`, `SettingsTab`, `Titlebar`, `ConfigEditor`, and `RedisBrowserPanel`.
+
 ## [0.1.10] - 2026-12-23
 
 ### Fixed
