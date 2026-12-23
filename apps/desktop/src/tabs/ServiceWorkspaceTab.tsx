@@ -164,6 +164,12 @@ export function ServiceWorkspaceTab({
             isNewerVersion(r.version, currentActiveVer)
         ) ?? null
       : null;
+  const otherInstallTitle =
+    installProgress && installProgress.service_id !== service.id
+      ? locale === "zh"
+        ? `正在安装 ${installProgress.service_id} ${installProgress.version}，完成后可操作`
+        : `Installing ${installProgress.service_id} ${installProgress.version}; please wait`
+      : undefined;
   const hasConfig = [
     "nginx",
     "caddy",
@@ -610,7 +616,7 @@ export function ServiceWorkspaceTab({
 
       {subTab === "versions" && (
         <div className="space-y-5">
-          {installProgress && (
+          {installProgress && installProgress.service_id === service.id && (
             <InstallProgressBanner progress={installProgress} locale={locale} />
           )}
           {upgradeCandidate && currentActiveVer && (
@@ -656,6 +662,7 @@ export function ServiceWorkspaceTab({
                 <button
                   type="button"
                   disabled={installProgress !== null}
+                  title={otherInstallTitle}
                   onClick={() =>
                     isExternalUpgradeOnly
                       ? onInstallRelease(upgradeCandidate)
@@ -866,6 +873,7 @@ export function ServiceWorkspaceTab({
                       <button
                         type="button"
                         disabled={installProgress !== null}
+                        title={otherInstallTitle}
                         onClick={() =>
                           onBrewAction(
                             service.id,
@@ -886,6 +894,7 @@ export function ServiceWorkspaceTab({
                     <button
                       type="button"
                       disabled={installProgress !== null}
+                      title={otherInstallTitle}
                       onClick={() =>
                         onBrewAction(
                           service.id,
@@ -945,6 +954,7 @@ export function ServiceWorkspaceTab({
                             <button
                               onClick={() => onInstallRelease(rel)}
                               disabled={installProgress !== null}
+                              title={otherInstallTitle}
                               className="oxenv-btn-quiet"
                             >
                               {t.versions.installManaged}
@@ -953,6 +963,7 @@ export function ServiceWorkspaceTab({
                             <button
                               onClick={() => onInstallRelease(rel)}
                               disabled={installProgress !== null}
+                              title={otherInstallTitle}
                               className="oxenv-btn-quiet"
                             >
                               {t.versions.install}
