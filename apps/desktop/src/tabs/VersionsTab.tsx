@@ -336,8 +336,15 @@ export function VersionsTab({
                 </tr>
               ) : (
                 available.map((rel) => {
+                  const isManagedInstalled =
+                    rel.installed ||
+                    versions.some(
+                      (v) =>
+                        v.service_id === rel.service_id &&
+                        v.version === rel.version
+                    );
                   const matchesExternal =
-                    !rel.installed &&
+                    !isManagedInstalled &&
                     Boolean(selectedExternalSemver) &&
                     isSameVersion(rel.version, selectedExternalSemver);
                   const isPre = isPrereleaseVersion(rel.version);
@@ -370,7 +377,7 @@ export function VersionsTab({
                         {rel.released_at ?? "-"}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        {rel.installed ? (
+                        {isManagedInstalled ? (
                           <Badge tone="success" dot>
                             {t.versions.installedBadge}
                           </Badge>

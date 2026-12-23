@@ -385,17 +385,38 @@ impl OxEnvEngine {
         }
 
         let mut state = self.load_state()?;
+        let mut progress_cb = on_progress;
         let installed = install_package_asset(
             &self.paths,
             &mut state,
             service_id,
             &matched.version,
             &asset,
-            on_progress,
+            |p| {
+                if p.phase != InstallPhase::Done {
+                    progress_cb(p);
+                }
+            },
         )?;
         if auto_env {
+            progress_cb(InstallProgress {
+                service_id: service_id.to_string(),
+                version: installed.version.clone(),
+                phase: InstallPhase::Activating,
+                downloaded_bytes: 0,
+                total_bytes: None,
+                message: Some("Updating user PATH & environment variables...".to_string()),
+            });
             self.apply_version_to_user_env(&installed)?;
         }
+        progress_cb(InstallProgress {
+            service_id: service_id.to_string(),
+            version: installed.version.clone(),
+            phase: InstallPhase::Done,
+            downloaded_bytes: 0,
+            total_bytes: None,
+            message: None,
+        });
         Ok(installed)
     }
 

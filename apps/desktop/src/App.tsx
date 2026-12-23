@@ -279,7 +279,8 @@ export default function App() {
     let unlisten: (() => void) | undefined;
     api
       .onInstallProgress((progress) => {
-        setInstallProgress(progress.phase === "done" ? null : progress);
+        // Keep the banner visible until the invoke handler finishes refreshing UI state.
+        setInstallProgress(progress);
       })
       .then((fn) => {
         unlisten = fn;
@@ -560,6 +561,7 @@ export default function App() {
         autoEnv,
         removeOld
       );
+      await refreshAll();
       setNotice(
         t.workspace.upgradeDoneNotice(
           rel.service_id,
@@ -568,7 +570,6 @@ export default function App() {
           rep.skipped_major_db
         )
       );
-      await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -590,12 +591,12 @@ export default function App() {
     });
     try {
       await api.installVersion(rel.service_id, rel.version, autoEnv);
+      await refreshAll();
       setNotice(
         autoEnv
           ? t.versions.installedWithEnvNotice(rel.service_id, rel.version)
           : t.versions.installedNotice(rel.service_id, rel.version)
       );
-      await refreshAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -624,8 +625,8 @@ export default function App() {
         action,
         targetVersion
       );
-      setNotice(t.workspace.brewDoneNotice(serviceId, action, formula));
       await refreshAll();
+      setNotice(t.workspace.brewDoneNotice(serviceId, action, formula));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

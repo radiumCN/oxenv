@@ -44,7 +44,9 @@ export function InstallProgressBanner({
         ) : null}
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-900">
-        {pct !== null ? (
+        {progress.phase === "done" ? (
+          <div className="h-full w-full bg-emerald-400 transition-all" />
+        ) : pct !== null ? (
           <div
             className="h-full bg-orange-400 transition-all"
             style={{ width: `${pct}%` }}

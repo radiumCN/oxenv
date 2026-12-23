@@ -918,8 +918,11 @@ export function ServiceWorkspaceTab({
               <table className="w-full text-left text-xs">
                 <tbody className="divide-y divide-[var(--ox-divider)]">
                   {releases.map((rel) => {
+                    const isManagedInstalled =
+                      rel.installed ||
+                      serviceVersions.some((v) => v.version === rel.version);
                     const matchesExternal =
-                      !rel.installed &&
+                      !isManagedInstalled &&
                       Boolean(externalSemver) &&
                       isSameVersion(rel.version, externalSemver);
                     const isPre = isPrereleaseVersion(rel.version);
@@ -954,7 +957,7 @@ export function ServiceWorkspaceTab({
                           {rel.released_at ?? "-"}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {rel.installed ? (
+                          {isManagedInstalled ? (
                             <Badge tone="success" dot>
                               {t.versions.installedBadge}
                             </Badge>
