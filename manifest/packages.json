@@ -1,7 +1,45 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-23",
+  "updated_at": "2026-12-24",
   "packages": [
+    {
+      "service_id": "node",
+      "version": "27.0.0-alpha.0.5.0",
+      "lts": false,
+      "released_at": "2026-12-23",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.5.0/node-v27.0.0-alpha.0.5.0-win-x64.zip",
+          "sha256": "b2b63e9ac0b527fb22150db8dfee5dce3013e9ed94941694621da0857a0b04b1",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "windows-aarch64": {
+          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.5.0/node-v27.0.0-alpha.0.5.0-win-arm64.zip",
+          "sha256": "131839611f47d3b27ea100ade583dd4465ddfe2a9979bb4b30a4e6df0ab8a0c6",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-aarch64": {
+          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.5.0/node-v27.0.0-alpha.0.5.0-darwin-arm64.tar.gz",
+          "sha256": "99af3f5bc6a8019ee7361f90559f7b9f6baf8a1e374640e215b4d3bc1d87a824",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-x86_64": {
+          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.5.0/node-v27.0.0-alpha.0.5.0-linux-x64.tar.gz",
+          "sha256": "99a3a32ff5e618a995c9fab3c604b0dabbeca95860c767babcf2ec106f8d4c37",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        },
+        "linux-aarch64": {
+          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.5.0/node-v27.0.0-alpha.0.5.0-linux-arm64.tar.gz",
+          "sha256": "72c7ad5a54cd83dd7827429b22c2c3387e474376944ec0759f463bd14a29b76a",
+          "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
     {
       "service_id": "node",
       "version": "27.0.0-alpha.0.4.0",
@@ -35,44 +73,6 @@
         "linux-aarch64": {
           "url": "https://nodejs.org/dist/v27.0.0-alpha.0.4.0/node-v27.0.0-alpha.0.4.0-linux-arm64.tar.gz",
           "sha256": "4b34ea3ab63941b3474e2185ec33e3fa6520ae95ed2920f02e01e5f6c0ae2c4c",
-          "archive_type": "tar.gz",
-          "strip_components": 1
-        }
-      }
-    },
-    {
-      "service_id": "node",
-      "version": "27.0.0-alpha.0.3.0",
-      "lts": false,
-      "released_at": "2026-12-09",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.3.0/node-v27.0.0-alpha.0.3.0-win-x64.zip",
-          "sha256": "4461253f122e105eb952b7573c997372a4d12713caca8072d48992533adc8e78",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "windows-aarch64": {
-          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.3.0/node-v27.0.0-alpha.0.3.0-win-arm64.zip",
-          "sha256": "ce46412b6b91d58881fd8fa78a258e32f4c4121d8c46c6c5a04537668af6ec88",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.3.0/node-v27.0.0-alpha.0.3.0-darwin-arm64.tar.gz",
-          "sha256": "faf720d7f3f801ddcfe60418d6534c25fadfd8fcab8fc4b5f84e2b3908b035bc",
-          "archive_type": "tar.gz",
-          "strip_components": 1
-        },
-        "linux-x86_64": {
-          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.3.0/node-v27.0.0-alpha.0.3.0-linux-x64.tar.gz",
-          "sha256": "2eab1d9f93b36331df2e46ab152d04d125cc377e936a57ba6e57b55d46a7011d",
-          "archive_type": "tar.gz",
-          "strip_components": 1
-        },
-        "linux-aarch64": {
-          "url": "https://nodejs.org/dist/v27.0.0-alpha.0.3.0/node-v27.0.0-alpha.0.3.0-linux-arm64.tar.gz",
-          "sha256": "9c119381fe08bb8fb57d1ef2528f118f9b8fd908906297c96c9daaa33cd63c3a",
           "archive_type": "tar.gz",
           "strip_components": 1
         }
@@ -735,18 +735,6 @@
           "sha256": "e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2",
           "archive_type": "zip",
           "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.4-stable.zip",
-          "sha256": "1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.4-stable.zip",
-          "sha256": "e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539",
-          "archive_type": "zip",
-          "strip_components": 1
         }
       }
     },
@@ -759,18 +747,6 @@
         "windows-x86_64": {
           "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip",
           "sha256": "83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip",
-          "sha256": "2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip",
-          "sha256": "f28ce50c8d1b6263bc9eba2f6e666e7d646a1d2d7e9260a8853e4c9618e38bde",
           "archive_type": "zip",
           "strip_components": 1
         }
