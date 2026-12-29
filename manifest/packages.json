@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-28",
+  "updated_at": "2026-12-29",
   "packages": [
     {
       "service_id": "node",
@@ -720,6 +720,46 @@
           "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21.1_2.tar.gz",
           "sha256": "1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58",
           "archive_type": "tar.gz",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "flutter",
+      "version": "3.50.4",
+      "lts": false,
+      "released_at": "2026-12-21",
+      "assets": {
+        "darwin-aarch64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.4-stable.zip",
+          "sha256": "1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.4-stable.zip",
+          "sha256": "e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539",
+          "archive_type": "zip",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "flutter",
+      "version": "3.50.3",
+      "lts": false,
+      "released_at": "2026-12-10",
+      "assets": {
+        "darwin-aarch64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip",
+          "sha256": "2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae",
+          "archive_type": "zip",
+          "strip_components": 1
+        },
+        "darwin-x86_64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip",
+          "sha256": "f28ce50c8d1b6263bc9eba2f6e666e7d646a1d2d7e9260a8853e4c9618e38bde",
+          "archive_type": "zip",
           "strip_components": 1
         }
       }
@@ -1834,58 +1874,6 @@
           "sha256": "0561a0dd94fa42836854c10eaadce02d176e8ff0cbfb556243d92ccc5dbf473b",
           "archive_type": "tar.gz",
           "strip_components": 0
-        }
-      }
-    },
-    {
-      "service_id": "flutter",
-      "version": "3.50.4",
-      "lts": false,
-      "released_at": "2026-12-21",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip",
-          "sha256": "e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.4-stable.zip",
-          "sha256": "1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.4-stable.zip",
-          "sha256": "e8bda45ddb055a6358e5d466f98390a713e52de3703980fd248e9660be03a539",
-          "archive_type": "zip",
-          "strip_components": 1
-        }
-      }
-    },
-    {
-      "service_id": "flutter",
-      "version": "3.50.3",
-      "lts": false,
-      "released_at": "2026-12-10",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip",
-          "sha256": "83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-aarch64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_arm64_3.50.3-stable.zip",
-          "sha256": "2a6c9fef5472d4edf8ca56ac32ba9b09220146c10e07ca219cd4b7d65cb981ae",
-          "archive_type": "zip",
-          "strip_components": 1
-        },
-        "darwin-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.3-stable.zip",
-          "sha256": "f28ce50c8d1b6263bc9eba2f6e666e7d646a1d2d7e9260a8853e4c9618e38bde",
-          "archive_type": "zip",
-          "strip_components": 1
         }
       }
     }
