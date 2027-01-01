@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "packages": [
     {
       "service_id": "node",
@@ -720,34 +720,6 @@
           "url": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_linux_hotspot_17.0.21.1_2.tar.gz",
           "sha256": "1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58",
           "archive_type": "tar.gz",
-          "strip_components": 1
-        }
-      }
-    },
-    {
-      "service_id": "flutter",
-      "version": "3.50.4",
-      "lts": false,
-      "released_at": "2026-12-21",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip",
-          "sha256": "e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2",
-          "archive_type": "zip",
-          "strip_components": 1
-        }
-      }
-    },
-    {
-      "service_id": "flutter",
-      "version": "3.50.3",
-      "lts": false,
-      "released_at": "2026-12-10",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip",
-          "sha256": "83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3",
-          "archive_type": "zip",
           "strip_components": 1
         }
       }
@@ -1862,6 +1834,34 @@
           "sha256": "0561a0dd94fa42836854c10eaadce02d176e8ff0cbfb556243d92ccc5dbf473b",
           "archive_type": "tar.gz",
           "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "flutter",
+      "version": "3.50.4",
+      "lts": false,
+      "released_at": "2026-12-21",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.4-stable.zip",
+          "sha256": "e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2",
+          "archive_type": "zip",
+          "strip_components": 1
+        }
+      }
+    },
+    {
+      "service_id": "flutter",
+      "version": "3.50.3",
+      "lts": false,
+      "released_at": "2026-12-10",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.3-stable.zip",
+          "sha256": "83e0f5179acbef95a2f01db609753820296834fb7b4e15907a425726fb9963b3",
+          "archive_type": "zip",
+          "strip_components": 1
         }
       }
     }
