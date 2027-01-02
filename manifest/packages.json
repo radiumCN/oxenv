@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2027-01-01",
+  "updated_at": "2027-01-02",
   "packages": [
     {
       "service_id": "node",
@@ -1707,6 +1707,50 @@
     },
     {
       "service_id": "mailpit",
+      "version": "1.35.2",
+      "lts": false,
+      "released_at": "2027-01-01",
+      "assets": {
+        "windows-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-windows-amd64.zip",
+          "sha256": "34e63e5d6735f12c5dd9d65ed96806a86bd25dcca137b6fbc69908ef5c16f7e4",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "windows-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-windows-arm64.zip",
+          "sha256": "e2b0a01ae42b4c035386f5969b0a6e4208c5c1246aa93017bd0706c0bff55570",
+          "archive_type": "zip",
+          "strip_components": 0
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-darwin-arm64.tar.gz",
+          "sha256": "e4dc4c6d85249ac3f7dd553c96133fbc4e1bc93ca049539230f0b108df2e774c",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "darwin-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-darwin-amd64.tar.gz",
+          "sha256": "db3293988562e60bccc6e069ec9bce6c9635b4e5e7e61be5746992e8dec56494",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-x86_64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-linux-amd64.tar.gz",
+          "sha256": "b2d3ec5a46657ec37af21173cbc262540c708ee22200f8d67f6d329d8e9348d5",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        },
+        "linux-aarch64": {
+          "url": "https://github.com/axllent/mailpit/releases/download/v1.35.2/mailpit-linux-arm64.tar.gz",
+          "sha256": "934a43876bf2e508d00697556a2ba1a5d10c02635da831e4a79cdf0ca24e42c4",
+          "archive_type": "tar.gz",
+          "strip_components": 0
+        }
+      }
+    },
+    {
+      "service_id": "mailpit",
       "version": "1.35.1",
       "lts": false,
       "released_at": "2026-12-13",
@@ -1788,50 +1832,6 @@
         "linux-aarch64": {
           "url": "https://github.com/axllent/mailpit/releases/download/v1.35.0/mailpit-linux-arm64.tar.gz",
           "sha256": "506ae5fe69ccbc01b6c55fa346b9ee5da5b2c7a88d544619907c9133dcc37f6a",
-          "archive_type": "tar.gz",
-          "strip_components": 0
-        }
-      }
-    },
-    {
-      "service_id": "mailpit",
-      "version": "1.34.1",
-      "lts": false,
-      "released_at": "2026-11-30",
-      "assets": {
-        "windows-x86_64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-amd64.zip",
-          "sha256": "6a562cb4d37d5806fa024e0614de7513e0b132934d47bd9b249bed1ff31eced3",
-          "archive_type": "zip",
-          "strip_components": 0
-        },
-        "windows-aarch64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-windows-arm64.zip",
-          "sha256": "068687040bb9eb7deaf626406e73cec0ad139bd34079de10b5c8a7c2d737c822",
-          "archive_type": "zip",
-          "strip_components": 0
-        },
-        "darwin-aarch64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-darwin-arm64.tar.gz",
-          "sha256": "78d38a3a625d52133cc1542fda6f2936eae9e27b21996b89ca777a85d906144e",
-          "archive_type": "tar.gz",
-          "strip_components": 0
-        },
-        "darwin-x86_64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-darwin-amd64.tar.gz",
-          "sha256": "85521713bd38f73c6fce2ffdfd756df1644f6e6e294334aa944d485e76c45d56",
-          "archive_type": "tar.gz",
-          "strip_components": 0
-        },
-        "linux-x86_64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-linux-amd64.tar.gz",
-          "sha256": "018fb5d931f8d3725ea46839622fcb89ab2440a104186c7f410a74ada04895cc",
-          "archive_type": "tar.gz",
-          "strip_components": 0
-        },
-        "linux-aarch64": {
-          "url": "https://github.com/axllent/mailpit/releases/download/v1.34.1/mailpit-linux-arm64.tar.gz",
-          "sha256": "0561a0dd94fa42836854c10eaadce02d176e8ff0cbfb556243d92ccc5dbf473b",
           "archive_type": "tar.gz",
           "strip_components": 0
         }
